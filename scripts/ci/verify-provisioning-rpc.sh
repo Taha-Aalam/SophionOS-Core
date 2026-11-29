@@ -59,6 +59,24 @@ END $$;
 
 CREATE SCHEMA IF NOT EXISTS auth;
 
+-- GoTrue-era stubs: early migrations create tables with `REFERENCES
+-- auth.users(id)` (uuid FKs) and RLS validating `auth.uid()` at CREATE
+-- time; the Clerk rewrite (20260618000001) later drops those FKs/policies
+-- and moves everything onto auth.jwt()->>'sub'. A minimal users table plus
+-- a uid() stub let the full chain apply end-to-end; nothing in the
+-- provisioning chain calls uid() at runtime (it runs as the table owner,
+-- RLS bypassed).
+CREATE TABLE IF NOT EXISTS auth.users (
+  id                 uuid PRIMARY KEY,
+  email              text,
+  raw_user_meta_data jsonb NOT NULL DEFAULT '{}',
+  created_at         timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid
+LANGUAGE sql STABLE
+AS $f$ SELECT (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid $f$;
+
 -- Same shape as Supabase's own auth.jwt(): JWT claims from the GUC.
 CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
 LANGUAGE sql STABLE
