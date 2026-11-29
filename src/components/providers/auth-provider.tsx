@@ -100,7 +100,18 @@ export function AuthProvider({
         // interrupted initialization, exactly once.
         const needsSeed = !initialAreasSeededAt;
         if (needsSeed) await seedDefaultAreas();
-        await provisionSubscription();
+        // A failed provisioning call must not vanish silently: without a
+        // subscriptions row the tier gate 403s API/MCP until the next sign-in
+        // retries (the RPC is idempotent). Sign-in still proceeds — do NOT
+        // break bootstrap on this. Greppable tag: [provision_subscription].
+        try {
+          await provisionSubscription();
+        } catch (provisionError) {
+          console.error(
+            "[provision_subscription] bootstrap provisioning failed:",
+            provisionError,
+          );
+        }
         if (needsSeed) {
           // Idempotent bootstrap only. Do NOT auto-complete onboarding here —
           // the /onboarding route/page owns that state (see onboarding-routing).
