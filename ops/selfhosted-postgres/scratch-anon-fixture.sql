@@ -1,0 +1,20 @@
+-- ---------------------------------------------------------------------------
+-- SCRATCH-STACK FIXTURE — apply to the THROWAWAY matrix database only.
+-- NEVER run against any real environment: this widens what `anon` can do on
+-- purpose, and only inside a database that is destroyed at the end of the run.
+--
+-- Why this exists (mirrored from sophionos-cloud issue #197, not relitigated):
+-- the grants in initdb/40-grants.sql give anon NOTHING on public, matching
+-- Supabase. PostgREST therefore answers the matrix's `anon:<table>:zero-rows`
+-- probes with 42501 permission denied, which the matrix records as a FAIL —
+-- even though the production posture (no anon grants, RLS-or-error) is
+-- strictly stronger than the one the check was written for. Granting anon
+-- SELECT on the 8 primary tables here makes each query succeed and the policy
+-- layer do the blocking: no `to anon` policies exist, so anon sees zero rows
+-- and the checks exercise RLS itself rather than the grant layer.
+--
+-- The fixture-vs-script question (teach the script to accept 42501 as PASS vs
+-- keep the grant) is open in cloud issue #197. This file is that issue's
+-- "keep the fixture grant" branch, applied where it cannot leak.
+-- ---------------------------------------------------------------------------
+grant select on areas, goals, projects, tasks, notes, resources, topics, contacts to anon;
