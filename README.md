@@ -1,14 +1,45 @@
-# SophionOS
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/variants/sophion-horizontal-white.svg">
+    <img src="brand/logos/sophion-horizontal.svg" width="140" alt="SophionOS">
+  </picture>
+</p>
 
-**The connected context layer for people who work with AI.**
-Stop re-explaining your projects to your AI.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue.svg" alt="License: AGPL-3.0"></a>
+  <a href="https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml"><img src="https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml/badge.svg?branch=master" alt="CI"></a>
+  <a href="https://sophionos.com"><img src="https://img.shields.io/badge/website-sophionos.com-2ea44f" alt="Website"></a>
+  <a href="https://app.sophionos.com"><img src="https://img.shields.io/badge/Try%20Cloud-app.sophionos.com-7c3aed" alt="Try SophionOS Cloud"></a>
+</p>
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
-[![CI](https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml)
-[![Website](https://img.shields.io/badge/website-sophionos.com-2ea44f)](https://sophionos.com)
-[![Try SophionOS Cloud](https://img.shields.io/badge/Try%20Cloud-app.sophionos.com-7c3aed)](https://app.sophionos.com)
+<p align="center">
+  <a href="https://x.com/SophionOS"><img src="https://img.shields.io/badge/Follow%20on%20X-@SophionOS-1DA1F2?style=for-the-badge&logo=x" alt="Follow on X"></a>
+  <a href="https://www.youtube.com/@SophionOS"><img src="https://img.shields.io/badge/YouTube-@SophionOS-FF0000?style=for-the-badge&logo=youtube" alt="YouTube"></a>
+  <a href="https://github.com/Taha-Aalam/SophionOS-Core"><img src="https://img.shields.io/badge/GitHub-SophionOS%20Core-181717?style=for-the-badge&logo=github" alt="GitHub"></a>
+</p>
 
-[Self-hosting guide](docs/self-hosting.md) · [MCP docs](docs/mcp.md) · [API docs](docs/api.md)
+<h1 align="center">SophionOS</h1>
+
+<p align="center">
+  The connected context layer for people who work with AI.<br>
+  Stop re-explaining your projects to your AI.
+</p>
+
+<p align="center">
+  <a href="docs/assets/sophionos-demo.mp4"><img src="docs/assets/hero-dashboard.png" width="100%" alt="SophionOS dashboard"></a>
+</p>
+
+<p align="center">The SophionOS dashboard — live app, Arabic RTL locale, fresh account.</p>
+
+<p align="center">
+  SophionOS is the connected context layer for people who work with AI. Areas, goals,
+  projects, tasks, notes and contacts live in one relational model. AI clients read and
+  update that same context over the REST API (90 route files) and MCP (66 tools).
+</p>
+
+<p align="center">
+  <a href="#documentation-map">Documentation</a> · <a href="docs/assets/sophionos-demo.mp4">Watch the demo</a> · <a href="docs/self-hosting.md">Self-hosting guide</a> · <a href="docs/mcp.md">MCP guide</a> · <a href="https://app.sophionos.com">SophionOS Cloud</a>
+</p>
 
 ## Watch the demo
 
