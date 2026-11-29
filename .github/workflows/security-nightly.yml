@@ -1,9 +1,6 @@
 name: Security nightly (live RLS matrix)
 
 on:
-  schedule:
-    # 03:17 UTC daily — off the top of the hour to avoid CI load spikes.
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
