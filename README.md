@@ -41,20 +41,6 @@
   <a href="#documentation-map">Documentation</a> · <a href="docs/assets/sophionos-demo.mp4">Watch the demo</a> · <a href="docs/self-hosting.md">Self-hosting guide</a> · <a href="docs/mcp.md">MCP guide</a> · <a href="https://app.sophionos.com">SophionOS Cloud</a>
 </p>
 
-## Watch the demo
-
-![SophionOS walkthrough preview](docs/assets/sophionos-demo-preview.gif)
-
-[![SophionOS demo poster — click to open the full video](docs/assets/sophionos-demo-poster.png)](docs/assets/sophionos-demo.mp4)
-
-[Watch the demo — full 2m26s narrated walkthrough](docs/assets/sophionos-demo.mp4)
-
-The animation above is an 8-second silent preview; the linked video is the full
-narrated walkthrough. The visuals are coded UI mockups using synthetic demo
-data — no real customer data appears in it. It shows the dashboard, the
-connected Area → Goal → Project → Task model, My Day, the Knowledge Hub, and
-the MCP path from an AI client.
-
 ## 60-second tour
 
 - **One connected model** — tasks link to projects, goals, notes, resources and
