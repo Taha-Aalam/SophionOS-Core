@@ -173,3 +173,16 @@ jobs:
           done
           echo "Applied_ok=$ok applied_fail=$fail"
           test "$ok" -gt 0
+
+      - name: Verify self-host provisioning RPC (full-chain proof)
+        # Installs the minimal Supabase runtime emulation (auth.jwt() GUC
+        # stub + anon/authenticated/service_role roles) on the same Postgres
+        # service, applies the FULL migration chain to a fresh database, and
+        # asserts the provisioning RPC contract end-to-end as an
+        # authenticated-role caller: self-only provisioning, idempotent
+        # no-op repeats, no caller-supplied user-id path, pre-existing
+        # lifetime/canceled rows untouched, grant end-state, RLS isolation,
+        # and concurrent-first-sign-in race safety.
+        run: bash scripts/ci/verify-provisioning-rpc.sh
+        env:
+          PGPASSWORD: postgres
