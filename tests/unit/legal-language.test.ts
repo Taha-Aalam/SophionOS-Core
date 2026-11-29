@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -18,7 +19,7 @@ import { getLegalI18n } from "@/lib/i18n/server";
 import en from "@/lib/i18n/dictionary";
 import ja from "@/lib/i18n/locales/ja";
 
-const SRC = new URL("../../src", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("../../src", import.meta.url));
 
 describe("legal-page language resolution", () => {
   beforeEach(() => {

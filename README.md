@@ -1,6 +1,39 @@
 # SophionOS
 
-SophionOS is a shared context layer for you and the AI tools you use. It stores your projects, tasks, goals and research in one connected model, so an AI client can read the same picture you work from. You don't have to keep it in sync by hand.
+**The connected context layer for people who work with AI.**
+Stop re-explaining your projects to your AI.
+
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
+[![CI](https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Taha-Aalam/SophionOS-Core/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-sophionos.com-2ea44f)](https://sophionos.com)
+[![Try SophionOS Cloud](https://img.shields.io/badge/Try%20Cloud-app.sophionos.com-7c3aed)](https://app.sophionos.com)
+
+[Self-hosting guide](docs/self-hosting.md) · [MCP docs](docs/mcp.md) · [API docs](docs/api.md)
+
+## Watch the demo
+
+![SophionOS walkthrough preview](docs/assets/sophionos-demo-preview.gif)
+
+[![SophionOS demo poster — click to open the full video](docs/assets/sophionos-demo-poster.png)](docs/assets/sophionos-demo.mp4)
+
+[Watch the demo — full 2m26s narrated walkthrough](docs/assets/sophionos-demo.mp4)
+
+The animation above is an 8-second silent preview; the linked video is the full
+narrated walkthrough. The visuals are coded UI mockups using synthetic demo
+data — no real customer data appears in it. It shows the dashboard, the
+connected Area → Goal → Project → Task model, My Day, the Knowledge Hub, and
+the MCP path from an AI client.
+
+## 60-second tour
+
+- **One connected model** — tasks link to projects, goals, notes, resources and
+  contacts; completing a task rolls progress up to its project and goal.
+- **My Day and smart priority** surface the next work instead of a flat list.
+- **Knowledge Hub** keeps notes, resources and topics searchable alongside the
+  work they belong to.
+- **Contacts** carry roles, interactions and follow-ups attached to projects.
+- **API and MCP** expose the same data to AI clients: 90 REST route files and
+  66 MCP tools, with an access-mode preset per key.
 
 ## Why SophionOS
 
@@ -34,9 +67,9 @@ Progress moves up the chain. Completing a task updates its project's progress, w
 - The dashboard, Inbox and My Day focus attention on current work.
 - Guided onboarding and flexible settings cover setup.
 - MCP tools let Claude, Cursor and other clients read and update your SophionOS data.
-- Internationalized UI: 38 locales are configured (34 selectable with shipped
-  dictionaries), with a 2,085-key source dictionary and RTL locales staged for
-  a layout pass (`src/lib/i18n/config.ts`, `docs/languages/i18n-report.md`).
+- Internationalized UI: 38 locales are configured (including English), with 37
+  fully translated locales at 100% key coverage and a 2,085-key source
+  dictionary (`src/lib/i18n/config.ts`, `pnpm i18n:report`).
 
 Core is permanently free and open source. There is no paywall in Core and none
 is planned; plans and founding seats belong to the hosted Cloud service only.
@@ -112,13 +145,74 @@ pnpm dev
 
 Optional demo data: `pnpm seed:demo` (synthetic only — see `supabase/seed.sql`).
 
-### Docker evaluation
+### Docker evaluation (app container only)
+
+**Status: untested in this authoring environment** — no Docker daemon is
+available on the machine where these instructions were written. The steps were
+verified statically against the committed `Dockerfile`, `docker-compose.yml`,
+`.env.example` and `.gitignore`; if you hit a failure, open an issue with the
+exact step and log.
+
+Prerequisites:
+
+- Docker Engine with Compose v2 (`docker compose version`), Git.
+- A **Clerk** application (development is fine) and a **Supabase** project or
+  local Supabase CLI. Docker does **not** provide either service.
+- Database migrations applied to that Supabase instance. The image does not
+  run migrations.
 
 ```bash
-docker compose build
-docker compose up
-# http://localhost:3000 — set real Clerk/Supabase env first (see .env.example)
+git clone https://github.com/Taha-Aalam/SophionOS-Core.git
+cd SophionOS-Core
+
+# Compose reads .env for build-arg and environment interpolation.
+# .env and .env.local are gitignored; .env.example contains placeholders only.
+cp .env.example .env
+
+# Edit .env. The minimum set for the container is:
+#   NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+#   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
+#   SUPABASE_SERVICE_ROLE_KEY=<service role key>       # server-only
+#   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+#   CLERK_SECRET_KEY=sk_test_...                       # server-only
+#   NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+# Apply the schema to your Supabase instance before first run:
+npx supabase db push          # hosted project
+# or: npx supabase db reset   # local CLI (also loads synthetic seed data)
 ```
+
+Build and run:
+
+```bash
+docker compose build          # NEXT_PUBLIC_* are build args, inlined at build time
+docker compose up             # or: docker compose up -d
+```
+
+The app is served at **http://localhost:3000** — `docker-compose.yml` maps host
+port 3000 to container port 3000. Clerk must allow `http://localhost:3000` as
+an origin, and `NEXT_PUBLIC_APP_URL` must match it.
+
+Verify it is up:
+
+```bash
+docker compose ps             # app status should read "healthy"
+curl -sS -o /dev/null -w '%{http_code}\n' http://localhost:3000/
+```
+
+The container healthcheck runs `fetch('http://127.0.0.1:3000/')` every 15s and
+treats any status below 500 as healthy; `curl` returning 200 (or a redirect)
+confirms the same thing.
+
+Stop and clean up:
+
+```bash
+docker compose down           # stops and removes the container/network
+```
+
+Changing any `NEXT_PUBLIC_*` value requires `docker compose build` again —
+setting it at runtime cannot change the browser bundle. Clerk, Supabase, TLS,
+backups and upgrades remain your responsibility; see `docs/self-hosting.md`.
 
 ## Contributing
 

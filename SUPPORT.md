@@ -19,11 +19,11 @@
 ## What we cannot provide via GitHub Issues
 
 - Custom consulting for your deployment
-- Guaranteed SLA for alpha builds
+- Guaranteed SLA for the open-source edition
 - Debugging your production secrets or dumping customer data
 - Support for unofficial forks claiming official status
 
 ## Community expectations
 
 See `CODE_OF_CONDUCT.md`. Be specific, kind, and patient — this is a volunteer
-maintained open-source alpha.
+maintained open-source edition.

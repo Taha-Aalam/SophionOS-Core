@@ -15,7 +15,7 @@ import { withApiLogging } from "@/lib/api/api-log";
 
 /**
  * POST — request personal data export (dashboard session only).
- * Beta: synchronous capped export; result stored on job row when table exists.
+ * Synchronous, capped export; the result is stored on the job row.
  */
 async function handlePost(request: NextRequest) {
   try {
@@ -45,9 +45,9 @@ async function handlePost(request: NextRequest) {
     return created({
       id: job.id,
       status: job.status,
-      // Inline download for beta (no signed URL storage dependency).
+      // Inline JSON: no signed-URL storage dependency in Core.
       data: job.payload,
-      note: "Beta export is synchronous. Archive download URLs may replace inline payloads later. Do not share this file.",
+      note: "Export is synchronous and capped. Archive download URLs may replace inline payloads later. Do not share this file.",
     });
   } catch (err) {
     return error(err);

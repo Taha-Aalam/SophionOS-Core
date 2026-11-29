@@ -12,7 +12,7 @@ const KEY_PREFIX = "sop_";
 const BASE58_ALPHABET =
   "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const RAW_KEY_LENGTH = 48;
-/** Beta limit on concurrent active keys per user. */
+/** Limit on concurrent active keys per user. */
 export const MAX_ACTIVE_API_KEYS = 5;
 
 const SAFE_SELECT =

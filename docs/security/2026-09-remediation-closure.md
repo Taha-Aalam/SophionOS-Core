@@ -55,23 +55,24 @@ history rewrite/force-push, deploy); each has a runbook under `docs/security/`.
   regression tests fail; removing a junction guard makes the structural test
   fail (both demonstrated on this branch, then restored).
 
-### Finding 3 — Google OAuth client secret in public git history (Medium, CVSS 5.3) — RUNBOOK, owner execution required
+### Finding 3 — Google OAuth client secret in public git history (Medium, CVSS 5.3) — EXECUTED 2026-11-19
 
-- Verified on this branch: 4 `GOCSPX-` occurrences remain in full history
-  (introduced in `ecc2dd0`, `cd6291f`); working tree is clean.
-- **Runbook:** `docs/security/2026-09-secret-rotation-runbook.md` —
+- The four `GOCSPX-` occurrences were purged from all history and the rewrite
+  was force-pushed with owner approval. Fresh-clone verification printed 0;
+  the owning Google Cloud project was permanently deleted, so no rotation was
+  possible or needed. See the execution record in
+  `docs/security/2026-09-secret-rotation-runbook.md`.
+- **Runbook (original procedure, preserved for the record):** `docs/security/2026-09-secret-rotation-runbook.md` —
   rotate/delete the credential FIRST, explicit owner go-ahead for the
   force-push, `git filter-repo` purge, fresh-clone verification
   (`git log --all -p | grep -c GOCSPX-` must print 0), OAuth log audit,
-  secret scanning + push protection. **Not executed** — rotation is a Google
-  Cloud Console action and the purge/force-push is destructive and
-  outward-facing.
+  secret scanning + push protection. Status: **EXECUTED 2026-11-19**.
 
 ## Recommendation coverage (report items 1–12 + retest)
 
 | # | Item | Task(s) | State |
 | --- | --- | --- | --- |
-| 1 | Rotate leaked secret + purge history | 2 | Runbook `2026-09-secret-rotation-runbook.md`; owner executes |
+| 1 | Rotate leaked secret + purge history | 2 | Done — EXECUTED 2026-11-19 (`docs/security/2026-09-secret-rotation-runbook.md`) |
 | 2 | Ship the two applied fixes | 0–1 | Done — `bb19075` (+fix-up commits), suite green |
 | 3 | Fail-closed permission layer + differential harness | 3–4 | Done — `ee1bac5`, `053c9fb` |
 | 4 | Clear test debt (guarded IDOR tests, structural check, live RLS matrix) | 5 | Done — `436a377`; nightly matrix scheduled (`security-nightly.yml`), secrets pending owner config |
@@ -128,13 +129,11 @@ history rewrite/force-push, deploy); each has a runbook under `docs/security/`.
 
 ## Open items (none in agent scope)
 
-1. Owner: rotate/delete the exposed Google OAuth client, then purge history
-   (runbook) — until then treat the credential as compromised.
-2. Owner: disable GoTrue email signup on production (runbook).
-3. Owner: deploy this branch, with the RPC-gate migration shipped together
+1. Owner: disable GoTrue email signup on production (runbook).
+2. Owner: deploy this branch, with the RPC-gate migration shipped together
    with the billing flip.
-4. Owner: Clerk JWT gateway verification (runbook) — closes the assessment's
+3. Owner: Clerk JWT gateway verification (runbook) — closes the assessment's
    only open verification item.
-5. Owner: configure `RLS_MATRIX_*` secrets for the nightly matrix job.
-6. Deploy gate: full suite green on this branch (evidence above) — deploy is
+4. Owner: configure `RLS_MATRIX_*` secrets for the nightly matrix job.
+5. Deploy gate: full suite green on this branch (evidence above) — deploy is
    the owner's pipeline action.

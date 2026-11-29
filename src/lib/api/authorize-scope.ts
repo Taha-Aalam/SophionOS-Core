@@ -48,7 +48,7 @@ export function enforceApiKeyRoutePermission(
   const method = request.method.toUpperCase();
   const path = new URL(request.url).pathname;
 
-  // Permanent delete is dashboard-only for beta.
+  // Permanent delete is dashboard-only for API keys and MCP.
   if (isPermanentDeletePath(path, method)) {
     throw new AppError(
       "Permanent delete is not available via API keys or MCP. Use the dashboard, or archive instead.",

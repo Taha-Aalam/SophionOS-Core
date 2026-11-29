@@ -26,8 +26,9 @@ Server validation: `src/lib/api/api-auth.ts`, key crypto in
 - Most data routes go through `authorizeApiRequest`, which calls
   `requirePaidTier` (`src/lib/api/subscription.ts`). A caller without an active
   `pro`, `lifetime` or `max` row receives 403 `TIER_REQUIRED`.
-- User settings and key-management routes use `requireAuth` so account
-  housekeeping stays reachable without the API tier gate.
+- `requireAuth` settings routes (listing keys/settings) stay reachable without
+  the API tier gate; `POST /api/v1/user/api-keys` calls `requirePaidTier`, so
+  creating a key is Pro-gated (`src/app/api/v1/user/api-keys/route.ts`).
 - API keys use three access-mode presets — `read_only`, `write_limited` and
   `write_enabled` (`src/lib/api/api-scopes.ts`). The per-key `scopes` column is
   not enforced today; unmapped routes fail closed with 403 `SCOPE_DENIED`
@@ -54,7 +55,7 @@ Returns JSON personal data for the authenticated user only.
 | JSON error shape | Best-effort consistency via `api-response` helpers |
 | Resource URLs | May change while the project is `0.x` |
 | Pagination params | May change while the project is `0.x` |
-| OpenAPI document | Not yet a guaranteed artifact |
+| OpenAPI document | No OpenAPI document is published for Core |
 
 ## Security testing expectations
 

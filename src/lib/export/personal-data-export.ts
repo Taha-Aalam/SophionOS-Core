@@ -268,7 +268,7 @@ export async function createAndCompleteSyncExportJob(
       completed_at: now,
       expires_at: expires,
       error_code: null,
-      // Inline JSON for beta sync path (no private bucket required).
+      // Inline JSON for the synchronous path (no private bucket required).
       result_json: payload,
     })
     .select("id, status")

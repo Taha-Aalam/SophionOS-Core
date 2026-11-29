@@ -88,7 +88,7 @@ Revoke the key in Settings → AI Access / API keys. Disconnect the MCP server f
 ## What can still change
 
 - Tool names, parameters and the tool list itself at `0.x`.
-- Scope granularity: per-key scopes and finer read-only defaults are not yet
-  enforced; founding members can help shape that.
+- Scope granularity: per-key scopes and finer read-only defaults are not enforced;
+  the access-mode preset is used instead; founding members can help shape that.
 - Automated authz coverage and published prompt-injection threat notes.
 

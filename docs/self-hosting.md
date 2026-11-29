@@ -115,11 +115,13 @@ for tests or a single-process install.
 ### The tier gate on API/MCP routes
 
 Data routes behind `authorizeApiRequest` call `requirePaidTier`
-(`src/lib/api/subscription.ts`), so a new self-hosted account without an
-active `pro`/`lifetime`/`max` row receives 403 `TIER_REQUIRED`; the MCP server
-also checks this at startup via `GET /api/v1/mcp/health`. There is no supported
-off-switch in this tree. Read `docs/known-limitations.md` before you rely on
-API or MCP access from a self-hosted deployment.
+(`src/lib/api/subscription.ts`), so a new self-hosted account — which has no
+`subscriptions` row because the provisioning RPC was revoked in
+`20260913000001_gate_provision_subscription.sql` — receives 403
+`TIER_REQUIRED`; the MCP server also checks this at startup via
+`GET /api/v1/mcp/health`. There is no supported off-switch in this tree. Read
+`docs/known-limitations.md` before you rely on API or MCP access from a
+self-hosted deployment.
 
 ## 5. Docker evaluation path
 

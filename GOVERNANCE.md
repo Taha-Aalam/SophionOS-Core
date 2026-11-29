@@ -31,7 +31,7 @@ documented when the project grows beyond a single maintainer.
 
 ## Releases
 
-- Semantic versioning for tagged releases (`v0.x` while alpha/beta)
+- Semantic versioning for tagged releases (`v0.x` during the current 0.x line)
 - Release notes via `CHANGELOG.md` and GitHub Releases
 
 ## Roadmap

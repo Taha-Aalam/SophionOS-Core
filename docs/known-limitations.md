@@ -59,12 +59,23 @@ What the code does today:
   (`src/lib/api/subscription.ts`).
 - The same check runs in `GET /api/v1/mcp/health`, so a free-tier MCP key is
   refused at connection time, and on `POST /api/v1/user/api-keys`.
-- This is a Cloud-oriented entitlement wall carried in the Core code. Migration
-  `supabase/migrations/20260913000001_gate_provision_subscription.sql` revoked
-  `EXECUTE` on `provision_subscription()` from `authenticated`, so a signed-in
-  user cannot self-grant a subscription row. The earlier backfill
-  (`supabase/migrations/20260701000002_backfill_pro_subscriptions.sql`) only
-  covered users who already had data when it ran.
+- **No new account is auto-Pro today.** The original auto-provision RPC
+  (`20260701000003_provision_subscription_rpc.sql`) granted `authenticated`
+  EXECUTE and hard-coded `tier='pro','status='active'`. The backfill
+  (`20260701000002_backfill_pro_subscriptions.sql`) granted Pro only to users
+  who already had data when it ran — no one on a fresh database. Migration
+  `20260913000001_gate_provision_subscription.sql:19-22` then unconditionally
+  revoked EXECUTE from `PUBLIC`, `anon` and `authenticated`, leaving only
+  `service_role` (the billing webhook) able to provision. No later migration
+  restores the grant; `20261101000000_areas_seeded_marker.sql:11-12` records
+  explicitly that a new account has no `subscriptions` row.
+- **The app still calls the revoked RPC.** `src/components/providers/auth-provider.tsx:103`
+  calls `provisionSubscription()` on first sign-in; `src/lib/services/onboarding.service.ts:57`
+  calls `supabase.rpc("provision_subscription")`, which now fails with a
+  permission error. The auth provider catches and logs that error instead of
+  blocking sign-in, so a self-hoster gets a working dashboard but **no Pro
+  row** — API/MCP calls then fail with the 403s above. This is a code bug, not
+  a doc problem; it is reported to the owner, not fixed here.
 
 **No supported off-switch exists today.** There is no environment flag or
 shipped procedure in this tree that disables `requirePaidTier` for a
