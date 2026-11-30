@@ -20,6 +20,11 @@ export default defineConfig({
       '**/dist/**',
       '**/.next/**',
       '**/.claude/**',
+      // ops/ holds the self-hosted Postgres gateway, whose test file is a
+      // node:test suite (node --test), not a vitest one. Mirrors the cloud
+      // repo's vitest config, which carries the same exclude for the same
+      // reason.
+      '**/ops/**',
       // Gitignored motion projects — separate packages, not app tests.
       '**/videos/**',
     ],

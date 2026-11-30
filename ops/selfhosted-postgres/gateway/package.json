@@ -1,0 +1,15 @@
+{
+  "name": "sophionos-postgrest-gateway",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "JWT gateway: verifies Clerk tokens against Clerk JWKS, then issues a short-lived HS256 token for PostgREST.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test src/*.test.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.1.0"
+  }
+}

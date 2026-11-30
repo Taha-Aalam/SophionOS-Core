@@ -1,0 +1,263 @@
+# Throwaway RLS-matrix stack — Postgres + real migrations + PostgREST + the
+# Clerk-JWT gateway. This is the data-plane the security-nightly workflow
+# builds inside a GitHub runner (and that you can build locally with the same
+# three commands), with NO app, NO traefik, NO storage/MinIO/watchtower: the
+# matrix drives the REST/RLS contract directly and nothing else.
+#
+# Provenance: the service definitions are a port of sophionos-cloud's
+# ops/selfhosted-postgres/compose.yaml (the full self-hosted stack) trimmed to
+# the services the RLS matrix needs, with two CI-only deltas, both marked
+# inline:
+#   1. `rest-direct`: a two-location nginx strip-proxy published host-only on
+#      127.0.0.1:3000. supabase-js always requests "<base>/rest/v1/<table>"
+#      and the matrix's user/anon clients must reach PostgREST DIRECTLY (the
+#      gateway correctly refuses an HS256 authenticated token — only Clerk
+#      RS256 or an HS256 service_role token passes it, see
+#      gateway/src/server.mjs), but PostgREST v12.2.3 cannot mount an
+#      arbitrary path prefix and the production answer for this hop is
+#      traefik's PathPrefix routing, which a stack with no edge does not have.
+#      The shim stands in for it; PostgREST itself stays bare and unpublished,
+#      exactly as in the full stack.
+#   2. host-only port publishes on rest-direct (3000) and the gateway (3001)
+#      so the host-run matrix can reach both seams.
+#
+# Keys: no committed values. PGRST_JWT_SECRET and the anon/service_role keys
+# are minted per-run by the security-nightly workflow (or by hand — see the
+# key ceremony note in README.md) and die with the run.
+name: sophionos-rls-ci
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+x-logging-small: &logging-small
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+x-logging-medium: &logging-medium
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+networks:
+  internal:
+    name: sophionos_rls_internal
+    # Deliberately NOT `internal: true` (the cloud stack's full compose uses
+    # it): Docker does not DNAT published ports for containers on an internal
+    # network — measured here, the bindings never come up — and this stack
+    # needs exactly two host-only publishes so the host-run matrix can reach
+    # the gateway (service_role path) and PostgREST (direct user/anon path).
+    # The exposure is bounded the other way: both publishes bind 127.0.0.1 on
+    # the host side, and the network is a throwaway that dies with the run.
+
+volumes:
+  pgdata:
+
+services:
+  # ------------------------------------------------------------------ db-init
+  # Same story as pgdata below: /var/lib/postgresql/data is absent from the
+  # image, so Docker creates the volume root-owned and uid 70 cannot write it.
+  db-init:
+    image: alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["chown -R 70:70 /var/lib/postgresql/data && chmod 700 /var/lib/postgresql/data"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    logging: *logging-small
+    tmpfs:
+      - /tmp
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: "no"
+    networks: []
+
+  # ---------------------------------------------------------------------- db
+  db:
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    user: "70:70"
+    cap_drop: [ALL]
+    read_only: true
+    <<: *hardening
+    logging: *logging-medium
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      # Plain Postgres has no pg_cron/pg_net; the migrate one-shot warn-skips
+      # the few migrations that reference them (same allowlist CI uses).
+      POSTGRES_INITDB_ARGS: ${POSTGRES_INITDB_ARGS:---data-checksums}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # First boot runs the Supabase data-plane shim: roles, schemas,
+      # auth.*/storage.* functions, grants. Plain Postgres, no Supabase.
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /run/postgresql
+      - /tmp
+    # Defaults sized for the runner, not the ~2 GB box (measured values in the
+    # cloud stack's compose.yaml) — the matrix is a burst of small queries.
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=1000
+      - -c
+      - log_min_error_statement=error
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - internal
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+
+  # ------------------------------------------------------------------ migrate
+  # One-shot, idempotent: applies supabase/migrations/*.sql in order (the REAL
+  # migrations, with the REAL RLS policies) and records each version in
+  # supabase_migrations.schema_migrations. Runs as POSTGRES_USER on purpose —
+  # see the ALTER DEFAULT PRIVILEGES note in migrate/migrate.sh.
+  migrate:
+    image: postgres:16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+    user: "70:70"
+    cap_drop: [ALL]
+    read_only: true
+    <<: *hardening
+    logging: *logging-small
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      PGHOST: db
+    entrypoint: ["/bin/sh", "/migrate/migrate.sh"]
+    volumes:
+      - ./migrate:/migrate:ro
+      # ../../ = the repo root that holds supabase/migrations. Read-only.
+      - ../../supabase/migrations:/migrations:ro
+    tmpfs:
+      - /run/postgresql
+      - /tmp
+    mem_limit: 256m
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+  # ---------------------------------------------------------------- postgrest
+  postgrest:
+    image: postgrest/postgrest:v12.2.3@sha256:729bf65c733b73f5b52777f0e4b853f22ed73aa67a22d38269d289779b0a8401
+    user: "1000:1000"
+    cap_drop: [ALL]
+    read_only: true
+    <<: *hardening
+    logging: *logging-medium
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-postgres}
+      # The anon role is what PostgREST falls back to; authenticated and
+      # service_role come from the minted JWT claims.
+      PGRST_DB_ANON_ROLE: anon
+      # PostgREST talks to auth.jwt()/auth.role() through the same GUCs
+      # supabase-js uses on hosted Supabase, so the RLS policies are untouched.
+      PGRST_DB_USE_LEGACY_GUCS: "true"
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?set PGRST_JWT_SECRET}
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+    mem_limit: 128m
+    # No host publish here, deliberately: PostgREST is never exposed in the
+    # full stack either — requests arrive through the gateway (service_role)
+    # or the rest-direct shim (user/anon with minted JWTs).
+    # HEALTHCHECK DELIBERATELY OMITTED: postgrest/postgrest:v12.2.3 ships no
+    # shell, no curl and no healthcheck, so there is nothing to exec inside
+    # the container. The gateway's healthcheck covers the whole chain — it
+    # mints a token and forwards a real query through PostgREST on every probe.
+    networks:
+      - internal
+    # PostgREST builds its schema cache at STARTUP. Booting it before `migrate`
+    # finishes leaves it serving a cache with 0 relations: GET returns 200 with
+    # an empty array and every POST 404s, and nothing restarts it, so the stack
+    # looks healthy and is quietly broken. Gate it on the migrations.
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # -------------------------------------------------------------- rest-direct
+  # CI DELTA (1): the stand-in for traefik's PathPrefix routing. See the
+  # file header. supabase-js's fixed "<base>/rest/v1/..." request shape meets
+  # bare PostgREST here; config in rest-direct/nginx.conf.
+  rest-direct:
+    image: nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    user: "101:101"
+    cap_drop: [ALL]
+    read_only: true
+    <<: *hardening
+    logging: *logging-small
+    volumes:
+      - ./rest-direct/nginx.conf:/etc/nginx/nginx.conf:ro
+    tmpfs:
+      - /tmp
+    ports:
+      # Host-only publish for the matrix's direct user/anon clients.
+      - "127.0.0.1:3000:8080"
+    mem_limit: 64m
+    networks:
+      - internal
+    depends_on:
+      - postgrest
+
+  # ------------------------------------------------------------------ gateway
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    user: "1001:1001"
+    cap_drop: [ALL]
+    read_only: true
+    <<: *hardening
+    logging: *logging-medium
+    environment:
+      PORT: "3001"
+      # Same shape as the full stack: strip /rest/v1, forward to bare
+      # PostgREST, mint/translate the token. Only the Clerk inputs are
+      # placeholders here.
+      PGRST_ORIGIN: http://postgrest:3000
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?set PGRST_JWT_SECRET}
+      # Clerk values are inert placeholders: this stack never sees a Clerk
+      # token (the matrix mints HS256 JWTs from PGRST_JWT_SECRET), and jose
+      # fetches the JWKS lazily — only when an unverifiable bearer arrives.
+      CLERK_JWKS_URL: ${CLERK_JWKS_URL:?set CLERK_JWKS_URL}
+      CLERK_ISSUER: ${CLERK_ISSUER:?set CLERK_ISSUER}
+      CLERK_AUDIENCE: ${CLERK_AUDIENCE:-}
+    ports:
+      # Host-only publish for the matrix's service_role (admin) client.
+      - "127.0.0.1:3001:3001"
+    mem_limit: 128m
+    healthcheck:
+      # Re-mints a token and forwards a real request to PostgREST.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/rest/v1/').then(()=>process.exit(0)).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - internal
+    depends_on:
+      - postgrest

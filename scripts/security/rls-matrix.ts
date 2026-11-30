@@ -1,26 +1,34 @@
 /**
- * Live dual-user RLS matrix (plan Task 5 Step 3, report recommendation 4).
+ * Live dual-user RLS matrix against a STAGING instance of the self-hosted
+ * stack (Postgres + PostgREST + Clerk-JWT gateway) — NEVER production.
+ * There is no GoTrue anywhere in this stack: both synthetic users are plain
+ * HS256 JWTs signed by this script with the target's PGRST_JWT_SECRET.
  *
- * Runs the assessment's dual-user isolation matrix as a repeatable script
- * against a SYNTHETIC-USER Supabase environment (staging or local
- * `supabase start` — never production). Creates two synthetic GoTrue users,
- * signs in with real JWTs, and exercises cross-tenant SELECT / INSERT /
- * UPDATE / DELETE on every primary entity table plus junction
- * dual-ownership and anon-visibility checks, with victim-side readback.
- * Teardown deletes every synthetic row and user and verifies removal.
+ * The gateway's Clerk branch needs a real RS256 Clerk token, but its
+ * service_role branch forwards a valid HS256 token verbatim. Seeding and
+ * teardown use that service_role path; the two user JWTs are minted here
+ * with the claims PostgREST turns into request.jwt.claims:
+ * iss "supabase", role "authenticated", sub a UUID.
  *
- * Required env:
- *   RLS_MATRIX_SUPABASE_URL          e.g. http://127.0.0.1:54321
- *   RLS_MATRIX_ANON_KEY              anon key of that environment
- *   RLS_MATRIX_SERVICE_ROLE_KEY      service_role key of that environment
+ * `auth.uid()` casts `sub` to uuid (initdb/30-schemas.sql), so the synthetic
+ * Clerk-style ids user_rls_matrix_a/b are represented by deterministic
+ * UUIDs; a non-UUID sub would make auth.uid() NULL and every assertion
+ * vacuously pass.
  *
- * Exit code: 0 only when every case passed (SKIPs are reported loudly but
- * do not fail the run; a SKIP means the table could not be seeded with a
- * synthetic row and therefore was not exercised).
+ * Required env (the three original names are unchanged; the next two supply
+ * the signing key and the host-only PostgREST origin):
+ *   RLS_MATRIX_SUPABASE_URL          gateway base URL of the staging stack
+ *   RLS_MATRIX_ANON_KEY              anon key of that stack
+ *   RLS_MATRIX_SERVICE_ROLE_KEY      service_role key of that stack
+ *   RLS_MATRIX_JWT_SECRET            PGRST_JWT_SECRET of that stack
+ *   RLS_MATRIX_POSTGREST_URL         host-only PostgREST origin of that stack
+ *
+ * Exit code: 0 only when every case passed. SKIPs are reported loudly but
+ * do not fail the run (a table could not be seeded and was not exercised).
  *
  * Usage: pnpm exec tsx scripts/security/rls-matrix.ts
  */
-import { randomUUID } from "node:crypto";
+import { createHmac, createHash, randomUUID } from "node:crypto";
 
 // The matrix is schema-agnostic (columns are derived from the OpenAPI spec at
 // runtime), so the client generic must stay loose.
@@ -30,18 +38,55 @@ type Client = import("@supabase/supabase-js").SupabaseClient<any>;
 const URL = process.env.RLS_MATRIX_SUPABASE_URL;
 const ANON_KEY = process.env.RLS_MATRIX_ANON_KEY;
 const SERVICE_ROLE_KEY = process.env.RLS_MATRIX_SERVICE_ROLE_KEY;
+const JWT_SECRET = process.env.RLS_MATRIX_JWT_SECRET;
+// The gateway forwards only service_role HS256 tokens; an HS256
+// `authenticated` token is refused (falls through to Clerk and 401s). The
+// matrix therefore speaks to PostgREST directly over a host-only address.
+// RLS_MATRIX_SUPABASE_URL stays required as the gateway identity of the
+// target; this names the PostgREST origin behind it.
+const POSTGREST_URL = process.env.RLS_MATRIX_POSTGREST_URL;
 
-if (!URL || !ANON_KEY || !SERVICE_ROLE_KEY) {
+if (!URL || !ANON_KEY || !SERVICE_ROLE_KEY || !JWT_SECRET || !POSTGREST_URL) {
   console.error(
-    "rls-matrix requires RLS_MATRIX_SUPABASE_URL, RLS_MATRIX_ANON_KEY and " +
-      "RLS_MATRIX_SERVICE_ROLE_KEY. Point them at a synthetic-user environment " +
-      "(staging or local supabase start) — NEVER at production.",
+    "rls-matrix requires RLS_MATRIX_SUPABASE_URL, RLS_MATRIX_ANON_KEY, " +
+      "RLS_MATRIX_SERVICE_ROLE_KEY, RLS_MATRIX_JWT_SECRET and " +
+      "RLS_MATRIX_POSTGREST_URL. Point them at a staging instance of the " +
+      "self-hosted stack — NEVER at production.",
   );
   process.exit(2);
 }
 
+/** Mirrors gateway/src/server.mjs mint(): HS256, typ JWT, iat/exp, iss supabase. */
+function mintHs256(claims: Record<string, unknown>, ttlSeconds: number): string {
+  const b64 = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const head = b64({ alg: "HS256", typ: "JWT" });
+  const now = Math.floor(Date.now() / 1000);
+  const body = b64({
+    iss: "supabase",
+    iat: now,
+    exp: now + ttlSeconds,
+    ...claims,
+  });
+  const sig = createHmac("sha256", JWT_SECRET!)
+    .update(`${head}.${body}`)
+    .digest("base64url");
+  return `${head}.${body}.${sig}`;
+}
+
+/** Deterministic UUID from a Clerk-style id: auth.uid() casts sub to uuid. */
+function syntheticUuid(label: string): string {
+  const hex = createHash("sha256").update(`rls-matrix-${label}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
 async function main(): Promise<void> {
   const { createClient } = await import("@supabase/supabase-js");
+  // Service-role client goes through the gateway (it accepts verified HS256
+  // service_role tokens and strips /rest/v1). User clients talk to PostgREST
+  // directly: the gateway only accepts real Clerk RS256 tokens for its
+  // authenticated branch, and an HS256 authenticated token minted here would
+  // be refused. Both endpoints are host-only on the scratch stack.
   const admin = createClient(URL!, SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },
   }) as unknown as Client;
@@ -81,6 +126,13 @@ async function main(): Promise<void> {
     definitions?: Record<string, { required?: string[]; properties?: Record<string, { format?: string; type?: string }> }>;
   };
 
+  // Column set per table, reused by teardown so a delete never names a
+  // column the table does not have.
+  const tableColumns = new Map<string, Set<string>>();
+  for (const [table, def] of Object.entries(restSpec.definitions ?? {})) {
+    tableColumns.set(table, new Set(Object.keys(def.properties ?? {})));
+  }
+
   function syntheticRow(table: string, ownerId: string): Record<string, unknown> | null {
     const def = restSpec.definitions?.[table];
     if (!def?.properties) return null;
@@ -94,7 +146,11 @@ async function main(): Promise<void> {
       const required = def.required?.includes(col) ?? false;
       const hasDefault = (meta as { default?: unknown }).default !== undefined;
       if (!required && !hasDefault && col !== "status") continue;
-      row[col] ??= placeholder(meta.format ?? meta.type ?? "string");
+      const enumValues = (meta as { enum?: unknown[] }).enum;
+      row[col] ??=
+        Array.isArray(enumValues) && enumValues.length
+          ? enumValues[0]
+          : placeholder(meta.format ?? meta.type ?? "string");
     }
     return row;
   }
@@ -112,7 +168,15 @@ async function main(): Promise<void> {
       case "boolean":
         return false;
       case "date-time":
+      case "timestamp with time zone":
+      case "timestamp without time zone":
         return new Date().toISOString();
+      case "date":
+        return new Date().toISOString().slice(0, 10);
+      case "time":
+      case "time with time zone":
+      case "time without time zone":
+        return "00:00:00";
       case "json":
       case "jsonb":
         return {};
@@ -123,33 +187,22 @@ async function main(): Promise<void> {
     }
   }
 
-  // --- Synthetic users (created via GoTrue admin API, deleted afterwards) ---
-  const marker = `rls-matrix-${Date.now()}`;
-  const mkUser = async (label: string) => {
-    const email = `${marker}-${label}@synthetic.invalid`;
-    const password = randomUUID();
-    const { data, error } = await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: { synthetic: true, marker },
-    });
-    if (error || !data.user) throw new Error(`synthetic user create failed: ${error?.message}`);
-    const anon = createClient(URL!, ANON_KEY!, {
+  // --- Synthetic users: HS256 JWTs, no GoTrue ---------------------------
+  // sub is a deterministic UUID because auth.uid() casts sub to uuid
+  // (initdb/30-schemas.sql); the Clerk-style label stays as an extra claim.
+  const mkUser = (label: "attacker" | "victim") => {
+    const clerkId = `user_rls_matrix_${label === "attacker" ? "a" : "b"}`;
+    const authId = syntheticUuid(clerkId);
+    const token = mintHs256({ sub: authId, clerk_user_id: clerkId, role: "authenticated" }, 900);
+    const client = createClient(POSTGREST_URL!, token, {
       auth: { autoRefreshToken: false, persistSession: false },
     }) as unknown as Client;
-    const { data: session, error: signInError } = await anon.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (signInError || !session.user) {
-      throw new Error(`synthetic user sign-in failed: ${signInError?.message}`);
-    }
-    return { authId: data.user.id, client: anon, email, password };
+    console.log(`synthetic user ${label}: ${clerkId} -> ${authId} (HS256, no GoTrue)`);
+    return { authId, client, clerkId };
   };
 
-  const attacker = await mkUser("attacker");
-  const victim = await mkUser("victim");
+  const attacker = mkUser("attacker");
+  const victim = mkUser("victim");
 
   try {
     // --- Seed one row per primary table per user -------------------------
@@ -186,7 +239,13 @@ async function main(): Promise<void> {
       );
 
       // UPDATE: victim cannot modify attacker rows (victim-side readback)
-      const upd = await victim.client.from(table).update({ is_archived: true }).eq("id", aId).select("id");
+      const tableCols = tableColumns.get(table);
+      const updPayload = tableCols?.has("is_archived")
+        ? { is_archived: true }
+        : tableCols?.has("name")
+          ? { name: "rls-matrix-update-probe" }
+          : { updated_at: new Date().toISOString() };
+      const upd = await victim.client.from(table).update(updPayload).eq("id", aId).select("id");
       record(
         `update:${table}:victim-cannot-modify-attacker`,
         !upd.error && (upd.data ?? []).length === 0,
@@ -254,7 +313,7 @@ async function main(): Promise<void> {
     }
 
     // --- Anon visibility: anon key sees zero rows everywhere -------------
-    const anon = createClient(URL!, ANON_KEY!, {
+    const anon = createClient(POSTGREST_URL!, ANON_KEY!, {
       auth: { autoRefreshToken: false, persistSession: false },
     }) as unknown as Client;
     for (const table of PRIMARY_TABLES) {
@@ -267,28 +326,43 @@ async function main(): Promise<void> {
       );
     }
   } finally {
-    // --- Teardown: delete synthetic rows + users, verify removal ---------
+    // --- Teardown: delete synthetic rows via service_role, verify removal --
+    // No auth.admin calls: the synthetic users are JWTs, not database users.
     const teardownDetail: string[] = [];
     for (const table of [...PRIMARY_TABLES, ...JUNCTION_TABLES]) {
-      for (const who of ["attacker", "victim"]) {
-        const ctx = who === "attacker" ? attacker : victim;
-        const { error } = await admin.from(table).delete().eq("user_id", ctx.authId);
-        if (error) teardownDetail.push(`${table}:${error.message}`);
+      for (const { authId, clerkId } of [attacker, victim]) {
+        const cols = tableColumns.get(table);
+        for (const [col, value] of [
+          ["user_id", authId],
+          ["clerk_user_id", clerkId],
+        ] as const) {
+          if (cols && !cols.has(col)) continue;
+          const { error } = await admin.from(table).delete().eq(col, value);
+          if (error) teardownDetail.push(`${table}.${col}:${error.message}`);
+        }
       }
     }
-    for (const [who, ctx] of [["attacker", attacker], ["victim", victim]] as const) {
-      const check = await admin.auth.admin.getUserById(ctx.authId);
-      if (check.data?.user) {
-        await admin.auth.admin.deleteUser(ctx.authId);
-      }
-      const gone = await admin.auth.admin.getUserById(ctx.authId);
-      if (gone.error) {
-        teardownDetail.push(`${who}-user:removed`);
-      } else {
-        teardownDetail.push(`${who}-user:STILL-PRESENT`);
+    // Verify: no seeded row remains under either synthetic id on any table.
+    // Core-schema adaptation of the cloud port: Core's junction tables carry
+    // composite keys and no id/user_id column (cloud's drifted onto id), so
+    // the verify queries the same owner column the delete loop above used —
+    // tableColumns is derived from the live OpenAPI spec. Assertion-free:
+    // this only feeds the teardown log line.
+    for (const table of [...PRIMARY_TABLES, ...JUNCTION_TABLES]) {
+      const cols = tableColumns.get(table);
+      for (const { authId, clerkId } of [attacker, victim]) {
+        for (const [col, value] of [
+          ["user_id", authId],
+          ["clerk_user_id", clerkId],
+        ] as const) {
+          if (cols && !cols.has(col)) continue;
+          const { data, error } = await admin.from(table).select("*").eq(col, value);
+          if (error) teardownDetail.push(`${table}:verify:${error.message}`);
+          else if ((data ?? []).length) teardownDetail.push(`${table}:STILL-PRESENT`);
+        }
       }
     }
-    console.log("teardown:", teardownDetail.length ? teardownDetail.join("; ") : "nothing to clean");
+    console.log("teardown:", teardownDetail.length ? teardownDetail.join("; ") : "all synthetic rows removed");
   }
 
   // --- Report ------------------------------------------------------------

@@ -1,6 +1,23 @@
-name: Security nightly (live RLS matrix)
+name: Security nightly (self-contained RLS matrix)
 
+# Fully self-contained: this job builds a throwaway copy of the self-hosted
+# stack — Postgres carrying the repo's real migrations and real RLS policies,
+# PostgREST, and the Clerk-JWT gateway (ops/selfhosted-postgres/) — inside the
+# runner, mints the stack's own keys/secrets locally, runs the dual-user RLS
+# matrix against it, and tears the stack down in an always() step, pass or
+# fail. There are no RLS_MATRIX_* secrets to configure and no external
+# environment to depend on; nothing in this job may reference a production
+# system, and every user in the matrix is synthetic.
+#
+# The previous config gate — "warn if secrets are unset, then skip the matrix
+# and show green" — is deleted on purpose. A nightly that can pass without
+# testing is a nightly that will: any failure to build the stack or run the
+# matrix is now a RED job, never a warning-and-skip.
 on:
+  schedule:
+    # 03:17 UTC daily — off the top of the hour to avoid CI load spikes.
+    # Self-contained by design: needs no secrets, the stack is built in-job.
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -8,7 +25,7 @@ permissions:
 
 jobs:
   rls-matrix:
-    name: Dual-user RLS matrix (synthetic-user env)
+    name: Dual-user RLS matrix (in-runner throwaway stack)
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -28,22 +45,205 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Check matrix configuration
-        id: cfg
-        env:
-          RLS_MATRIX_SUPABASE_URL: ${{ secrets.RLS_MATRIX_SUPABASE_URL }}
+      # ---------------------------------------------------------------------
+      # The throwaway stack. Key ceremony and .env minting ported from the
+      # cloud repo's stack-smoke.yml: openssl generates the secret AND
+      # performs the HMAC, so nothing but this shell ever holds the values;
+      # the minted tokens are verified before anything consumes them; and
+      # every value dies with the runner. The .env is written beside
+      # compose.yaml (compose resolves the env file against the compose
+      # file's directory). Never committed.
+      # ---------------------------------------------------------------------
+      - name: Mint the stack's keys and throwaway .env
+        working-directory: ops/selfhosted-postgres
         run: |
-          if [ -z "$RLS_MATRIX_SUPABASE_URL" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::RLS_MATRIX_* secrets are not configured — set them to a staging/synthetic-user Supabase environment (never production)."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          PGRST_JWT_SECRET="$(openssl rand -base64 48)"
+          export PGRST_JWT_SECRET
+          b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+          mint() { # $1 = role, $2 = ttl seconds
+            local now header body
+            now="$(date +%s)"
+            header="$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)"
+            body="$(printf '{"role":"%s","iss":"supabase","iat":%d,"exp":%d}' \
+              "$1" "$now" "$((now + $2))" | b64url)"
+            printf '%s.%s.%s' "$header" "$body" \
+              "$(printf '%s.%s' "$header" "$body" \
+                | openssl dgst -sha256 -hmac "$PGRST_JWT_SECRET" -binary | b64url)"
+          }
+          # Inline check: verify signature + role before anything consumes
+          # the tokens — a minter bug must fail here, not at probe time.
+          check_token() { # $1 = token, $2 = expected role
+            local h b s want
+            IFS=. read -r h b s <<<"$1"
+            want="$(printf '%s.%s' "$h" "$b" \
+              | openssl dgst -sha256 -hmac "$PGRST_JWT_SECRET" -binary | b64url)"
+            [ "$s" = "$want" ] || { echo "FAIL: minted token signature check" >&2; exit 1; }
+            local payload="$b"
+            case $(( ${#payload} % 4 )) in 2) payload="${payload}==" ;; 3) payload="${payload}=" ;; esac
+            printf '%s' "$payload" | tr -- '-_' '+/' | openssl base64 -d -A \
+              | grep -q "\"role\":\"$2\"" \
+              || { echo "FAIL: minted token role != $2" >&2; exit 1; }
+          }
+          anon_key="$(mint anon 157788000)"
+          service_jwt="$(mint service_role 157788000)"
+          check_token "$anon_key" anon
+          check_token "$service_jwt" service_role
 
-      - name: Run live RLS matrix
-        if: steps.cfg.outputs.configured == 'true'
+          # The two minted keys ride along under the names the matrix
+          # consumes; the matrix step greps them out of this file so the
+          # values never pass through the workflow context.
+          cat > .env <<ENV
+          POSTGRES_USER=sop_user
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          POSTGRES_DB=sophionos
+          POSTGRES_INITDB_ARGS=--data-checksums
+          PGRST_JWT_SECRET=${PGRST_JWT_SECRET}
+          PGRST_DB_MAX_ROWS=1000
+          CLERK_JWKS_URL=https://clerk-smoke.invalid/.well-known/jwks.json
+          CLERK_ISSUER=https://clerk-smoke.invalid
+          CLERK_AUDIENCE=
+          RLS_MATRIX_ANON_KEY=${anon_key}
+          RLS_MATRIX_SERVICE_ROLE_KEY=${service_jwt}
+          ENV
+          chmod 600 .env
+          # Fail fast on any compose `:?` the generated .env does not satisfy
+          # — before pulling images.
+          docker compose -f compose.yaml config -q
+
+      - name: Bring the stack up (db + real migrations + PostgREST + gateway)
+        working-directory: ops/selfhosted-postgres
+        run: |
+          set -euo pipefail
+          docker compose -f compose.yaml build gateway
+          docker compose -f compose.yaml up -d
+
+      - name: Assert the migrate one-shot exited 0 (real migrations applied)
+        working-directory: ops/selfhosted-postgres
+        run: |
+          set -euo pipefail
+          mig_id=""
+          for _ in $(seq 1 60); do # up to ~120s for db health + migrate start
+            # -a: migrate is a one-shot; `ps` without it only lists RUNNING
+            # containers, so a migrate that already exited looks "absent".
+            mig_id="$(docker compose -f compose.yaml ps -aq migrate)"
+            [ -n "$mig_id" ] || { sleep 2; continue; }
+            [ "$(docker inspect --format '{{.State.Status}}' "$mig_id")" = "running" ] || break
+            sleep 2
+          done
+          [ -n "$mig_id" ] || { echo "FAIL: migrate container never appeared" >&2; exit 1; }
+          status="$(docker inspect --format '{{.State.Status}}' "$mig_id")"
+          code="$(docker inspect --format '{{.State.ExitCode}}' "$mig_id")"
+          if [ "$status" != "exited" ] || [ "$code" != "0" ]; then
+            echo "FAIL: migrate status=$status exit=$code — the stack's RLS surface is not the repo's" >&2
+            docker compose -f compose.yaml logs migrate || true
+            exit 1
+          fi
+          pguser="$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2-)"
+          pgdb="$(grep -E '^POSTGRES_DB=' .env | cut -d= -f2-)"
+          echo "  PASS migrate exited 0: $(docker compose -f compose.yaml logs migrate | grep -oE '\[migrate\] applied=[0-9]+ skipped=[0-9]+ warn=[0-9]+' | tail -1)"
+          echo "  applied versions recorded in the database: $(docker compose -f compose.yaml exec -T db psql -U "$pguser" -d "$pgdb" -Atc 'select count(*) from supabase_migrations.schema_migrations')"
+
+      - name: Apply the anon-SELECT fixture (throwaway database only)
+        working-directory: ops/selfhosted-postgres
+        run: |
+          set -euo pipefail
+          # sophionos-cloud issue #197, mirrored by instruction (not
+          # relitigated here): anon holds NO grants on public in the
+          # self-hosted grants model, so the matrix's anon zero-rows probes
+          # would answer 42501 permission denied and be recorded as FAILs
+          # even though production's posture is strictly stronger than the
+          # check asserts. Granting anon SELECT on the 8 primary tables in
+          # THIS throwaway DB makes the policy layer do the blocking. See
+          # scratch-anon-fixture.sql; a real deployment must never run it.
+          pguser="$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2-)"
+          pgdb="$(grep -E '^POSTGRES_DB=' .env | cut -d= -f2-)"
+          docker compose -f compose.yaml exec -T db psql -U "$pguser" -d "$pgdb" \
+            -v ON_ERROR_STOP=1 -f - < scratch-anon-fixture.sql
+
+      - name: Wait for the gateway to go healthy (bounded 180s)
+        working-directory: ops/selfhosted-postgres
+        run: |
+          set -euo pipefail
+          # The gateway healthcheck mints a token and forwards a real request
+          # through PostgREST on every probe, so `healthy` covers the whole
+          # chain: process alive, config complete, PGRST_ORIGIN forwardable.
+          health="unknown"
+          for _ in $(seq 1 36); do
+            health="$(docker compose -f compose.yaml ps gateway --format '{{.Health}}' | head -1)"
+            [ "$health" = "healthy" ] && break
+            sleep 5
+          done
+          if [ "$health" != "healthy" ]; then
+            echo "FAIL: gateway health=$health after 180s" >&2
+            docker compose -f compose.yaml logs gateway --tail=100 || true
+            exit 1
+          fi
+          echo "  PASS gateway container healthy"
+
+      - name: Probe the seams the matrix will use (fail fast, fail loud)
+        working-directory: ops/selfhosted-postgres
+        run: |
+          set -euo pipefail
+          svc="$(grep -E '^RLS_MATRIX_SERVICE_ROLE_KEY=' .env | cut -d= -f2-)"
+          anon="$(grep -E '^RLS_MATRIX_ANON_KEY=' .env | cut -d= -f2-)"
+          check() { # $1 label, $2 got, $3 want
+            if [ "$2" != "$3" ]; then
+              echo "FAIL: $1 -> got $2, want $3" >&2
+              exit 1
+            fi
+            echo "  PASS $1 -> $2"
+          }
+          # Seam 1: the service_role path through the gateway (the matrix's
+          # admin client) — must answer PostgREST's OpenAPI root with 200.
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            http://127.0.0.1:3001/rest/v1/ \
+            -H "apikey: $svc" -H "authorization: Bearer $svc")"
+          check "GET /rest/v1/ via gateway (service_role)" "$code" 200
+
+          # Seam 2: the direct host-only PostgREST origin (the matrix's user
+          # and anon clients) with the anon key.
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            http://127.0.0.1:3000/rest/v1/ \
+            -H "apikey: $anon" -H "authorization: Bearer $anon")"
+          check "GET /rest/v1/ via direct PostgREST (anon)" "$code" 200
+
+          # Fail-closed sanity: the gateway must never forward a token it
+          # cannot verify — an HS256 authenticated token is not a Clerk token.
+          code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 \
+            http://127.0.0.1:3001/rest/v1/ \
+            -H "apikey: garbage" -H "authorization: Bearer garbage")"
+          check "GET /rest/v1/ via gateway (garbage token is refused)" "$code" 401
+
+      # The matrix itself. No `if:`, no config gate: the three original
+      # RLS_MATRIX_* values (plus the two the self-hosted design adds — the
+      # signing secret and the host-only PostgREST origin) point at the LOCAL
+      # stack, and the script's own exit code decides the step. Any failure —
+      # crash, assertion, teardown problem — is a RED job.
+      - name: Run the dual-user RLS matrix against the local stack
         env:
-          RLS_MATRIX_SUPABASE_URL: ${{ secrets.RLS_MATRIX_SUPABASE_URL }}
-          RLS_MATRIX_ANON_KEY: ${{ secrets.RLS_MATRIX_ANON_KEY }}
-          RLS_MATRIX_SERVICE_ROLE_KEY: ${{ secrets.RLS_MATRIX_SERVICE_ROLE_KEY }}
-        run: pnpm exec tsx scripts/security/rls-matrix.ts
+          RLS_MATRIX_SUPABASE_URL: http://127.0.0.1:3001
+          RLS_MATRIX_POSTGREST_URL: http://127.0.0.1:3000
+        run: |
+          export RLS_MATRIX_JWT_SECRET="$(grep -E '^PGRST_JWT_SECRET=' ops/selfhosted-postgres/.env | cut -d= -f2-)"
+          export RLS_MATRIX_ANON_KEY="$(grep -E '^RLS_MATRIX_ANON_KEY=' ops/selfhosted-postgres/.env | cut -d= -f2-)"
+          export RLS_MATRIX_SERVICE_ROLE_KEY="$(grep -E '^RLS_MATRIX_SERVICE_ROLE_KEY=' ops/selfhosted-postgres/.env | cut -d= -f2-)"
+          pnpm exec tsx scripts/security/rls-matrix.ts
+
+      - name: Stack logs (dump before teardown on failure)
+        if: failure()
+        working-directory: ops/selfhosted-postgres
+        run: docker compose -f compose.yaml logs --tail=250
+
+      - name: Tear down (always, pass or fail)
+        if: always()
+        working-directory: ops/selfhosted-postgres
+        run: |
+          if [ -f .env ]; then
+            docker compose -f compose.yaml down -v --remove-orphans
+            rm -f .env
+          else
+            # Failure before the .env was minted: compose up never ran, so no
+            # containers, volumes or secrets exist. Nothing to tear down.
+            echo "no .env — the stack never came up; nothing to tear down"
+          fi
