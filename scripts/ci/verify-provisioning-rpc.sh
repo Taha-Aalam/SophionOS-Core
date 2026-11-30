@@ -3,6 +3,8 @@
 # Migration-level proof for self-host Pro provisioning (CI-only).
 #
 # Runs in the `migrations` CI job against the job's clean Postgres service.
+# The Postgres password is a throwaway minted at runtime by ci.yml (and
+# exported as PGPASSWORD); this script holds no credential of its own.
 # Plain Postgres lacks the Supabase runtime (auth schema, roles), so the
 # script first installs the minimal faithful emulation — the `auth.jwt()`
 # stub reading the `request.jwt.claims` GUC (exactly what Supabase's function
@@ -26,10 +28,15 @@
 
 set -euo pipefail
 
+# Throwaway credential, supplied at runtime — never a literal in this file.
+# ci.yml mints it once per job (openssl rand -hex 32), masks it, and exports
+# it through $GITHUB_ENV; the local invocation below does the same. Refuse to
+# run without one so this harness can never fall back to a committed secret.
+: "${PGPASSWORD:?PGPASSWORD must be supplied at runtime (never a literal) — see .github/workflows/ci.yml \"Start throwaway Postgres\"}"
+
 PGHOST="${PGHOST:-localhost}"
 PGPORT="${PGPORT:-5432}"
 PGUSER="${PGUSER:-postgres}"
-PGPASSWORD="${PGPASSWORD:-postgres}"
 VERIFY_DB="sophionos_provisioning_verify"
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 

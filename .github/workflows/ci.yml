@@ -127,24 +127,41 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-          POSTGRES_DB: sophionos
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Throwaway credential, generated once per run: a fresh 256-bit password
+      # for this job's ephemeral Postgres. Never committed, never baked into
+      # this file. Masked in logs and exported to every later step (the
+      # offline apply loop and the provisioning harness) so both consume the
+      # same value for the run's duration. Nothing persists after the job.
+      - name: Start throwaway Postgres
+        run: |
+          set -euo pipefail
+          if command -v openssl >/dev/null 2>&1; then
+            PG_PASSWORD="$(openssl rand -hex 32)"
+          else
+            # openssl is not guaranteed on every runner image; /dev/urandom
+            # is. Both paths mint a fresh 256-bit value per run — nothing here
+            # is committed or reused across runs.
+            PG_PASSWORD="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+          fi
+          : "${PG_PASSWORD:?failed to mint a runtime credential}"
+          echo "::add-mask::$PG_PASSWORD"
+          echo "PGPASSWORD=$PG_PASSWORD" >> "$GITHUB_ENV"
+          docker run -d --name sophionos-migrations-postgres \
+            --user postgres \
+            -e POSTGRES_PASSWORD="$PG_PASSWORD" \
+            -e POSTGRES_USER=postgres \
+            -e POSTGRES_DB=sophionos \
+            -p 5432:5432 \
+            postgres:16-alpine
+          until docker exec sophionos-migrations-postgres \
+            pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; do
+            sleep 1
+          done
+          echo "Postgres 16 ready (request-scoped credential)"
 
       - name: Structural gate (always)
         run: node scripts/check-migrations-structure.mjs
@@ -153,8 +170,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Apply SQL migrations (best-effort on plain Postgres)
-        env:
-          PGPASSWORD: postgres
+        # PGPASSWORD comes from the runtime-generated value exported by the
+        # "Start throwaway Postgres" step ($GITHUB_ENV); no literal here.
         run: |
           set -uo pipefail
           # Full Supabase runtime (auth schema, roles) is not present on plain
@@ -182,7 +199,7 @@ jobs:
         # authenticated-role caller: self-only provisioning, idempotent
         # no-op repeats, no caller-supplied user-id path, pre-existing
         # lifetime/canceled rows untouched, grant end-state, RLS isolation,
-        # and concurrent-first-sign-in race safety.
+        # and concurrent-first-sign-in race safety. The harness requires
+        # PGPASSWORD (inherited from $GITHUB_ENV, minted above) and refuses to
+        # run without it — there is no baked default credential.
         run: bash scripts/ci/verify-provisioning-rpc.sh
-        env:
-          PGPASSWORD: postgres
