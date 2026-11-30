@@ -90,4 +90,45 @@ describe("AuthProvider seed gating (areas_seeded_at marker)", () => {
       queryKey: ["areas", "list", "user_clerk_1"],
     });
   });
+
+  it("surfaces a provisioning failure with the greppable tag and continues bootstrap", async () => {
+    // A failed provisionSubscription() call must NOT vanish silently (it used
+    // to be swallowed into the seed catch's dev-only log) — and must NOT
+    // break sign-in/bootstrap: the invalidation below still runs.
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    provisionSubscriptionMock.mockRejectedValueOnce(
+      new Error(
+        "Failed to provision subscription: permission denied for function provision_subscription",
+      ),
+    );
+    const { invalidateSpy } = renderProvider(null);
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[provision_subscription]"),
+        expect.any(Error),
+      );
+    });
+    expect(seedDefaultAreasMock).toHaveBeenCalledTimes(1);
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: ["areas", "list", "user_clerk_1"],
+    });
+    errorSpy.mockRestore();
+  });
+
+  it("logs the provisioning tag for an initialized account without re-seeding", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    provisionSubscriptionMock.mockRejectedValueOnce(new Error("boom"));
+    const { invalidateSpy } = renderProvider(SEEDED_AT);
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[provision_subscription]"),
+        expect.any(Error),
+      );
+    });
+    expect(seedDefaultAreasMock).not.toHaveBeenCalled();
+    expect(invalidateSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
 });
