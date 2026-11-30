@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -26,7 +27,7 @@ export const TRUST_HREFS = [
   "/responsible-disclosure",
 ] as const;
 
-export const SRC = new URL("../../src", import.meta.url).pathname;
+export const SRC = fileURLToPath(new URL("../../src", import.meta.url));
 
 describe("trust navigation", () => {
   it("lists exactly the six policy routes in reading order", () => {
@@ -392,8 +393,10 @@ describe("policy reachability outside the app shell", () => {
     }
   });
 
-  it("tracks the marketing-site footer as a known limitation", () => {
+  it("no longer lists the live marketing-site footer as a limitation", () => {
     const doc = readFileSync(join(SRC, "..", "docs", "known-limitations.md"), "utf8");
-    expect(doc).toContain("/responsible-disclosure");
+    expect(doc, "stale 'marketing site does not link' limitation").not.toContain(
+      "does not link to them yet",
+    );
   });
 });

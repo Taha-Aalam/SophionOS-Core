@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
@@ -58,7 +59,7 @@ import ur from "@/lib/i18n/locales/ur";
 import vi from "@/lib/i18n/locales/vi";
 import zh from "@/lib/i18n/locales/zh";
 
-const SRC = new URL("../../src", import.meta.url).pathname;
+const SRC = fileURLToPath(new URL("../../src", import.meta.url));
 
 const STORED_DICTIONARIES: Partial<Record<Locale, Partial<Dictionary>>> = {
   bg,
