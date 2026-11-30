@@ -29,7 +29,7 @@
   <a href="docs/assets/sophionos-demo.mp4"><img src="docs/assets/hero-dashboard.png" width="100%" alt="SophionOS dashboard"></a>
 </p>
 
-<p align="center">The SophionOS dashboard — live app, Arabic RTL locale, fresh account.</p>
+<p align="center">The SophionOS dashboard — live app, English locale, demo data.</p>
 
 <p align="center">
   SophionOS is the connected context layer for people who work with AI. Areas, goals,
