@@ -47,7 +47,11 @@ overrides:
   # GHSA-p498-v437-472g (recursive copy follows symlinked files outside the
   # source tree). Dev-only: reached through eslint's file traversal.
   "@humanfs/node": ">=0.16.8"
-  ws: ">=8.21.0"
+  # GHSA-37g9-w4hg-h9qr (memory exhaustion via unbounded automatic pong
+  # responses, patched in 8.23.0). Dev-only: reached through
+  # @next/bundle-analyzer > webpack-bundle-analyzer, which still declares ^7.3.1,
+  # so this is a forced major. Bounded at 8.x — the line already in the tree.
+  ws: ">=8.23.0 <9.0.0"
   # GHSA-q8mj-m7cp-5q26 / GHSA-6pq8-jhm2-2vcw (arrayFormat 'comma' TypeError
   # DoS on non-callable toString, patched in 6.16.1)
   qs: ">=6.16.1"
@@ -74,7 +78,12 @@ overrides:
   # GHSA-g3hv-75wg-m249 (globParts amplification DoS, patched only in 11.0.1 —
   # no backports to 3.x/10.x). 11.x ships dual CJS/ESM builds, so the CJS
   # consumers in the tree (eslint) tolerate the major bump.
-  minimatch: ">=11.0.1"
+  # Also covers GHSA-cf2h-pxjq-68xw (quadratic compile time in 11.0.0-11.0.6,
+  # patched in 11.0.7), GHSA-c859-jr93-m5j4 (escape() over/under-matching) and
+  # GHSA-hqmv-qgp3-jx75 (unbounded global pattern cache) — both patched in
+  # 11.0.8. Bounded at the major we have already validated against eslint's
+  # CJS consumers; a 12.x major would be another forced break.
+  minimatch: ">=11.0.8 <12.0.0"
   # GHSA-ghv9-86vm-4v8m (Windows batch command injection, patched in 7.1.0).
   # Stay on 7.x; 8.0.0 is ESM-only and requires Node >=22.13.0.
   cross-spawn: ">=7.1.0 <8.0.0"

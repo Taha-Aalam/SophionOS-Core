@@ -5,6 +5,27 @@ All notable changes to SophionOS are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Raised two transitive-dependency override floors to clear the remaining audit
+  findings: `minimatch` ≥11.0.8 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4,
+  GHSA-hqmv-qgp3-jx75 — dev-only, via eslint and shadcn's ts-morph) and `ws`
+  ≥8.23.0 (GHSA-37g9-w4hg-h9qr — dev-only, via `@next/bundle-analyzer` >
+  webpack-bundle-analyzer). Both are now bounded at the major line already
+  validated in the tree, so a later major cannot be pulled in silently.
+  `pnpm audit` is clean.
+
+### Fixed
+
+- Root `tsconfig.json` now excludes `videos/`. The subproject at
+  `videos/sophionos-showreel/` is not a pnpm workspace member and resolves
+  `remotion` from its own `node_modules`, but the root config's `**/*.ts` /
+  `**/*.tsx` include swept it in and `moduleResolution: "bundler"` resolved from
+  the root, producing 10 spurious `TS2307: Cannot find module 'remotion'`
+  errors. `pnpm typecheck` now reports zero errors.
+
 ## [0.2.11] - 2026-11-03
 
 ### Changed
