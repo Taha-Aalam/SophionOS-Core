@@ -71,7 +71,9 @@ overrides:
   zod: ">=4.6.6"
   # GHSA-587h-7wmj-h5pm / GHSA-698v-4r3x-3vcv / GHSA-9jrq-w75r-8gcw /
   # GHSA-r825-w8mm-5pxw / GHSA-rq7h-c2jc-7f22 — all patched in 8.1.6.
-  vite: ">=8.1.6"
+  # GHSA-p4f5-76q4-ffq7 (network-exposed dev server RCE) patched in 8.3.7.
+  # Bounded at 8.3 — the line already validated in the tree.
+  vite: ">=8.3.7 <8.4.0"
   # next still depends on sharp <0.35.4 (libvips CVEs); force patched line (GHSA-rgj7-g3m4-5g8c).
   sharp: ">=0.35.4"
   nanoid@<3.3.18: ^3.3.18
