@@ -12,7 +12,7 @@ type Query = {
 
 type WorkNote = {
   id: string; name: string; content: string; updated_at: string; created_at: string;
-  kind: string; previous?: string; state?: string; actor: string; api_key_id?: string;
+  kind: string; trigger?: string; previous?: string; state?: string; actor: string; api_key_id?: string;
   task_id?: string; project_id?: string; area_id?: string; assigned_to?: string; recording_mode?: string;
 };
 
@@ -83,7 +83,7 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
     if (w.kind === "preferences" && ((w.task_id && w.task_id !== task_id)
       || (w.project_id && w.project_id !== project_id) || (w.area_id && !areas.has(w.area_id)))) continue;
     const { kind, previous, state, actor, api_key_id, assigned_to, recording_mode } = w;
-    records.push({ ...note, kind, previous, state, actor, api_key_id, assigned_to, recording_mode,
+    records.push({ ...note, kind, trigger: w.trigger, previous, state, actor, api_key_id, assigned_to, recording_mode,
       task_id: w.task_id, project_id: w.project_id, area_id: w.area_id });
   }
   const rank = (n: WorkNote) => n.task_id ? 3 : n.project_id ? 2 : n.area_id ? 1 : 0;
@@ -109,16 +109,25 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
     memory: current.find(n => n.kind === "project_memory"),
     brief: current.find(n => n.kind === "task_brief" && n.task_id === task_id),
     playbooks: current.filter(n => n.kind === "playbook"),
-    recent: records.filter(n => !["preferences", "decision", "task_brief", "project_memory", "playbook", "handoff"].includes(n.kind)).slice(0, 15),
+    recent: records.filter(n => !["preferences", "decision", "task_brief", "project_memory", "playbook", "handoff", "checkpoint"].includes(n.kind)).slice(0, 15),
   };
   if (view === "resume" && task) {
+    // A full handoff supersedes older progress. Keep the version for the next update.
+    const progress = current.find(n => n.kind === "checkpoint" && n.task_id === task_id);
+    const checkpoint = progress && (!handoff || Date.parse(progress.updated_at) > Date.parse(handoff.created_at))
+      ? progress : undefined;
+    const since = handoff?.created_at ?? checkpoint?.updated_at;
     const [context, activity] = await Promise.all([
       taskContext(db, userId, task, { projectId: project_id }),
-      handoff && changedTasks(db, userId, handoff.created_at, undefined, task_id, project_id),
+      since && changedTasks(db, userId, since, undefined, task_id, project_id),
     ]);
-    const changed = handoff && records.filter(n => n.id !== handoff.id && n.kind !== "preferences"
-      && Date.parse(n.updated_at) >= Date.parse(handoff.created_at));
-    return { ...summary, task, context, handoff, changes: activity && { ...activity, notes: changed } };
+    const changed = since && records.filter(n => n.id !== handoff?.id && n.kind !== "preferences"
+      && n.kind !== "checkpoint" && Date.parse(n.updated_at) >= Date.parse(since));
+    const verify_first = handoff?.trigger || checkpoint
+      ? "Verify actual files and task state against the checkpoint before acting. The session may have stopped mid-step and the last minutes may be missing."
+      : undefined;
+    return { verify_first, handoff, checkpoint, checkpoint_updated_at: progress?.updated_at,
+      ...summary, task, context, changes: activity && { ...activity, notes: changed } };
   }
   return { ...summary, ...await changedTasks(db, userId, undefined, undefined, undefined, project_id) };
 }

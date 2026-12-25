@@ -10,7 +10,7 @@ export function registerWorkspaceTools(server: McpServer, client: SophionOSClien
     runTool(async () => jsonResult(await client.workspace.save(body)));
 
   server.registerTool("resume_task", {
-    description: "Resume from the latest linked handoff, current task, brief, decisions, open items, changes and preferences.",
+    description: "Resume from the latest handoff, progress checkpoint and current task context. Follow verify_first before acting.",
     inputSchema: fields.resume,
   }, args => read({ ...args, view: "resume" }));
   server.registerTool("get_project_context", {

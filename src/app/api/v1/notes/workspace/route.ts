@@ -28,14 +28,14 @@ const body = z.discriminatedUnion("kind", [
 function renderNote(input: z.infer<typeof body>) {
   const { kind, task_id, project_id } = input;
   if (kind === "project_memory" && (!project_id || task_id)) throw new ValidationError("Specify only project_id for project memory");
-  if (kind === "task_brief" && !task_id) throw new ValidationError("A task brief needs task_id");
+  if ((kind === "task_brief" || kind === "checkpoint") && !task_id) throw new ValidationError("Specify task_id");
   if (!task_id && !project_id && !["preferences", "playbook", "progress_report"].includes(kind)) {
     throw new ValidationError("Specify task_id or project_id");
   }
   if (kind !== "decision" && kind !== "handoff") {
     if (input.area_id && (task_id || project_id || kind !== "preferences")) throw new ValidationError("Area preferences need only area_id");
     if (input.recording_mode && kind !== "preferences") throw new ValidationError("Only preferences have a recording mode");
-    if (input.expected_updated_at && !["task_brief", "project_memory", "preferences"].includes(kind)) {
+    if (input.expected_updated_at && !["task_brief", "checkpoint", "project_memory", "preferences"].includes(kind)) {
       throw new ValidationError("This kind creates new notes only");
     }
     if ((kind === "resolution" && !input.resolves_id) || (input.resolves_id && !["resolution", "review"].includes(kind))) {
@@ -43,10 +43,18 @@ function renderNote(input: z.infer<typeof body>) {
     }
     if (kind === "delegation" && !input.assigned_to) throw new ValidationError("Specify assigned_to");
   }
+  // An interrupted client may have just one call left. Mark gaps without guessing.
+  const fields = kind === "handoff" && input.trigger
+    ? { in_progress: "Unknown", decisions: "Unknown", failed_attempts: "Unknown", ...input }
+    : input;
   // The Notes editor accepts HTML. Treat all user-provided values as text.
-  return Object.entries(input)
+  return Object.entries(fields)
     .filter(([key]) => !["kind", "title", "task_id", "project_id", "area_id", "idempotency_key", "expected_updated_at"].includes(key))
     .map(([key, value]) => {
+      if (key === "trigger" && input.kind === "handoff" && input.trigger) {
+        const reason = { context_limit: "context limit", compaction: "a compaction warning", credit_exhaustion: "a credit exhaustion warning" };
+        return "<p>Auto-saved due to " + reason[input.trigger] + ". Work may have stopped mid-step.</p>";
+      }
       const label = key.replaceAll("_", " ");
       const text = value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>");
       return (key === "content" ? "" : "<h3>" + label[0].toUpperCase() + label.slice(1) + "</h3>") + "<p>" + text + "</p>";

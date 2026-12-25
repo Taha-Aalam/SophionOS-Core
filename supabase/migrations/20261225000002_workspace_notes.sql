@@ -71,17 +71,18 @@ begin
       raise sqlstate 'PT409' using message = 'Select a matching item in the same scope';
     end if;
   end if;
-  if kind in ('project_memory','task_brief','preferences') then
+  if kind in ('project_memory','task_brief','checkpoint','preferences') then
     slot := concat_ws(':', kind, task, project, area);
   end if;
   select coalesce(client_name,name) into actor from api_keys where id = p_actor and user_id = p_user;
   info := jsonb_strip_nulls(jsonb_build_object(
     'kind',kind,'task_id',task,'project_id',project,'area_id',area,
     'previous',previous,'slot',slot,'actor',coalesce(actor,'user'),'api_key_id',p_actor,
-    'state',p_input->>'state','assigned_to',p_input->>'assigned_to',
+    'state',p_input->>'state','assigned_to',p_input->>'assigned_to','trigger',p_input->>'trigger',
     'recording_mode',p_input->>'recording_mode','request',request_key,'fingerprint',fingerprint));
   if kind = 'handoff' then
-    title := 'Handoff · ' || left(task_name, 175) || ' · ' || to_char(now() at time zone 'UTC','YYYY-MM-DD HH24:MI "UTC"');
+    title := case when p_input ? 'trigger' then 'Auto-checkpoint · ' else 'Handoff · ' end
+      || left(task_name, 175) || ' · ' || to_char(now() at time zone 'UTC','YYYY-MM-DD HH24:MI "UTC"');
   end if;
   if p_input ? 'expected_updated_at' then
     update notes set name = title, content = p_content, metadata = metadata || jsonb_build_object('workspace',info)

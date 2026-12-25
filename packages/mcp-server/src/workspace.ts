@@ -19,6 +19,8 @@ export const handoff = {
   ...write, task_id: id, objective: optional, completed: text, in_progress: optional,
   decisions: optional, files: optional, verification: optional, failed_attempts: optional,
   blockers: optional, remaining: optional, next_step: text,
+  trigger: z.enum(["context_limit", "compaction", "credit_exhaustion"]).optional()
+    .describe("Only for an automatic interruption handoff. Include in_progress, decisions and failed_attempts."),
 };
 export const decision = {
   ...write, title, decision: text, rationale: text, state: z.enum(["pending", "accepted", "rejected"]),
@@ -26,9 +28,9 @@ export const decision = {
 };
 export const workNote = {
   ...write, title, content: text.max(16000), area_id: id.optional(),
-  kind: z.enum(["project_memory", "task_brief", "journal", "experiment", "lesson", "blocker",
+  kind: z.enum(["project_memory", "task_brief", "checkpoint", "journal", "experiment", "lesson", "blocker",
     "review_request", "review", "delegation", "resolution", "playbook", "preferences", "progress_report"]),
   assigned_to: title.optional(), resolves_id: id.optional(),
   recording_mode: z.enum(["manual", "assisted", "automatic"]).optional(),
-  expected_updated_at: timestamp.optional().describe("Required to replace an existing memory, brief or preferences."),
+  expected_updated_at: timestamp.optional().describe("Required to replace an existing checkpoint, memory, brief or preferences."),
 };

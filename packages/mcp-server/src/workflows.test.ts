@@ -269,13 +269,48 @@ it.skipIf(process.env.SOPHIONOS_LOCAL_MCP_TEST !== "1")("shares confirmed outcom
     expect(weekly.tasks).toMatchObject([{ id }]);
     expect(weekly.notes.map(n => n.id)).not.toContain(latest.id);
     await save("progress_report", { ...plan, content: "Quotes compared" });
+    // Simulate a client warning mid-step. A different, read-only assistant resumes.
+    const interrupted = { task_id: fixed.id, ...key(), trigger: "context_limit", completed: "Compared offers",
+      in_progress: "Editing quote.md", decisions: "Choose EUR", failed_attempts: "Discount declined",
+      next_step: "Check the tax calculation" };
+    const auto = await limited.call("create_handoff", interrupted);
+    const recovery = await reader.call("resume_task", { task_id: fixed.id });
+    expect(recovery.handoff).toMatchObject({ id: auto.id, trigger: "context_limit" });
+    expect(recovery.verify_first).toMatch(/verify.*files.*state.*before/i);
+    for (const phrase of ["Auto-saved due to context limit", interrupted.completed, interrupted.in_progress,
+      interrupted.decisions, interrupted.failed_attempts, interrupted.next_step]) {
+      expect(recovery.handoff.content).toContain(phrase);
+    }
+    expect((await limited.call("create_handoff", interrupted)).id).toBe(auto.id);
+    expect(current.verify_first).toBeUndefined();
+    const step = { ...scope, title: "Quote progress", content: "Edited quote.md. Next check tax." };
+    const firstStep = await save("checkpoint", step);
+    const nextStep = { ...step, expected_updated_at: firstStep.updated_at, content: "Tax verified. Next confirm amount." };
+    const secondStep = await save("checkpoint", nextStep);
+    expect(secondStep.id).toBe(firstStep.id);
+    await save("checkpoint", nextStep, "409");
+    const ongoing = await b("resume_task", scope);
+    expect(ongoing.handoff.id).toBe(latest.id);
+    expect(ongoing.checkpoint).toMatchObject({ id: firstStep.id, content: expect.stringContaining(nextStep.content) });
+    expect(ongoing.verify_first).toContain("before acting");
+    await save("checkpoint", plan, "400");
+    for (const trigger of ["compaction", "credit_exhaustion"]) {
+      await a("create_handoff", { ...interrupted, ...key(), trigger });
+      expect((await b("resume_task", { task_id: fixed.id })).handoff.trigger).toBe(trigger);
+    }
+    const final = await a("create_handoff", { ...checkpoint, ...key() });
+    const afterStop = await b("resume_task", scope);
+    expect(afterStop.handoff.id).toBe(final.id);
+    expect(afterStop.checkpoint).toBeUndefined();
+    expect(afterStop.checkpoint_updated_at).toBe(secondStep.updated_at);
+    expect(afterStop.verify_first).toBeUndefined();
     const secondProject = await a("create_project", { name: "Separate" });
     await a("link_project", { entity: "task", id, project_id: secondProject.id });
     await b("resume_task", scope, "400");
     await a("create_handoff", { ...checkpoint, ...key() }, "409");
     const otherScope = { ...scope, project_id: secondProject.id };
     const separate = await b("create_handoff", { ...checkpoint, ...otherScope, ...key() });
-    expect((await b("resume_task", { ...scope, ...plan })).handoff.id).toBe(latest.id);
+    expect((await b("resume_task", { ...scope, ...plan })).handoff.id).toBe(final.id);
     const separateResume = await b("resume_task", otherScope);
     expect(separateResume.handoff.id).toBe(separate.id);
     expect(separateResume.context.notes.map(n => n.id)).not.toContain(latest.id);

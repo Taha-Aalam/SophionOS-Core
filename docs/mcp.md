@@ -103,15 +103,39 @@ The sole project of a task is linked automatically. Choose a project for a
 task with multiple links. Notes remain editable in Notes. Ordinary edits
 change the text. Use the dedicated tools for changes of state or recording mode.
 
-The skill defaults to assisted recording, which asks before discretionary
-saves. Manual requires an explicit request. Automatic applies only to agreed
-events while the assistant is running. The setting lives in a Preferences
-note under `metadata.workspace.recording_mode`. The skill forbids recording
-credentials and transcripts in any mode. The API accepts free text from
-authorized clients and cannot guarantee redaction for clients that ignore
-the skill. These conventions guide the assistant.
-They do not start background jobs, detect a closed chat, send messages or
-launch another agent. The assistant previews a playbook and uses existing
+### Progress and interruptions
+
+The setting lives in a Preferences note under `metadata.workspace.recording_mode`.
+For discretionary notes, Assisted (default) asks before saving, Manual requires
+a request, and Automatic covers agreed events. Checkpoint behavior is separate.
+
+| Mode | After each completed step | Near context limit, compaction or credit exhaustion |
+| --- | --- | --- |
+| Assisted or Automatic | Update progress immediately | Save a full handoff immediately without waiting for a request |
+| Manual | Ask once for permission to keep updating progress | Ask first if there is time for a reply and a write. Otherwise save while a tool call remains and disclose the exception in the final message |
+
+A completed decision, file change or verification run updates a short linked
+`save_work_note` of kind `checkpoint`. Reuse the last `updated_at` or
+`resume_task.checkpoint_updated_at` as `expected_updated_at` for the next
+update. A new full handoff supersedes earlier progress without deleting it.
+
+The assistant judges remaining context and reacts to client warnings while
+running. It calls `create_handoff` with `trigger` set to `context_limit`,
+`compaction` or `credit_exhaustion`. The note identifies the interruption
+and records completed work, work in progress, decisions, failed attempts and
+the next action. Explicit handoffs omit the trigger. `resume_task` returns
+the latest full handoff with its trigger, any newer progress checkpoint and
+a `verify_first` instruction for interrupted or partial work. Check actual
+files and task state before acting. The prior session may have stopped mid-step.
+
+No background job watches the client. Without warning or a recent checkpoint,
+the assistant can only reconstruct the last minutes from available activity
+history and current evidence. Recovery is not guaranteed. Saves require an
+identified task and permission to write. The skill forbids credentials and
+transcripts in every mode. The API cannot guarantee redaction for clients
+that ignore the skill. Checkpoints never send messages or launch agents.
+
+The assistant previews a playbook and uses existing
 task tools for approved steps. Reports reflect surviving records and current
 links. They cannot reconstruct deleted records or earlier edits to note text.
 

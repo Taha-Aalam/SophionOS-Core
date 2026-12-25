@@ -228,6 +228,16 @@ scope discovery default to read-only tools.
 - For self-hosting, apply the three `20261225` Core migrations and upgrade the
   API before connecting this version of the package.
 
+### Checkpoints
+
+During ongoing task work the skill updates one short progress note after
+meaningful steps. At a context, compaction or credit warning it saves a full
+handoff immediately in Assisted and Automatic. Manual asks first when a reply
+is possible. With no reply turn left, the assistant saves if it still has
+tool access and reports the exception. On resume, verify files and task state
+before continuing. If the session dies without warning or a recent checkpoint,
+recovery from activity history may be incomplete.
+
 ### Example prompts
 
 - "Save a handoff for Quote and give me the link to the note."
