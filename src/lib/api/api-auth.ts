@@ -221,15 +221,26 @@ export async function authorizeApiRequest(request: NextRequest): Promise<AuthRes
   await requirePaidTier(result.userId);
   await enforceApiKeyRequestPolicy(result, request.method, request);
 
-  // Attribute API-key mutating calls (best-effort; never blocks the write path).
-  if (result.type === "api_key" && isWriteMethod(request.method)) {
-    void recordApiMutationAudit({
-      authResult: result,
-      request,
-      action: "api_key_mutation",
-      result: "authorized",
-      requestId: result.requestId,
-    });
+  // Authorization alone says nothing about whether the handler succeeded.
+  const ctx = getApiLogContext();
+  if (ctx && result.type === "api_key" && isWriteMethod(request.method)) {
+    ctx.auditMutation = async response => {
+      const [, , , entityType, pathId] = new URL(request.url).pathname.split("/");
+      let id = pathId;
+      let action = "api_key_mutation";
+      if (response?.ok && (!pathId || ctx.route.endsWith("/work"))) {
+        const envelope = await response.clone().json().catch(() => null);
+        if (envelope?.data?.replayed === true) return;
+        id ??= envelope?.data?.id;
+        if (ctx.route.endsWith("/work")) action = "task_work_" + envelope?.data?.action;
+      }
+      await recordApiMutationAudit({
+        authResult: result, request, action, entityType,
+        entityId: id && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null,
+        result: response?.ok ? "success" : "failure",
+        requestId: result.requestId,
+      });
+    };
   }
 
   return result;

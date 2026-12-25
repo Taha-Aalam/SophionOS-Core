@@ -70,9 +70,8 @@ async function handleGet(request: NextRequest) {
       { supabase },
     );
 
-    const { page, pageSize, offset, limit } = getPaginationParams(searchParams);
-    const pageItems = goals.slice(offset, offset + limit);
-    return paginated(pageItems, goals.length, page, pageSize);
+    const { page, pageSize } = getPaginationParams(searchParams);
+    return paginated(goals, page, pageSize);
   } catch (err) {
     return error(err);
   }

@@ -47,7 +47,7 @@ function registerAll(): RegisteredTool[] {
       tools.push({ name, description: def.description, inputSchema });
     },
   };
-  registerKnowledgeTools(server as never, {} as never);
+  registerKnowledgeTools(server as never, { scopes: new Set(["tasks:write", "projects:write", "areas:write", "goals:write", "contacts:write", "topics:write", "resources:write", "notes:write"]) } as never);
   return tools;
 }
 
@@ -121,64 +121,10 @@ describe("save_resource enrich contract", () => {
   });
 });
 
-describe("create_topic enrich contract", () => {
-  it("is registered by registerKnowledgeTools", () => {
-    expect(topic).toBeDefined();
-  });
-
-  it("instructs the agent to ask one question at a time (no bundling)", () => {
-    expect(topic!.description).toContain("ONE QUESTION AT A TIME");
-    expect(topic!.description).toContain(
-      "never bundle them into a single prompt",
-    );
-  });
-
-  it("mandates asking before invoking the tool (no silent skip)", () => {
-    expect(topic!.description).toContain("MUST");
-    expect(topic!.description).toContain(
-      "Do not invoke create_topic until you have confirmed the name and asked all four enrichment questions",
-    );
-  });
-
-  it("proposes a more precise name for confirmation when vague", () => {
-    expect(topic!.description).toContain(
-      "propose a more precise name for confirmation",
-    );
-  });
-
-  it("seeds notes/resources as multi-select choices", () => {
-    expect(topic!.description).toContain("multi-select");
-  });
-});
-
-describe("create_contact enrich contract", () => {
-  it("is registered by registerKnowledgeTools", () => {
-    expect(contact).toBeDefined();
-  });
-
-  it("instructs the agent to ask one question at a time (no bundling)", () => {
-    expect(contact!.description).toContain("ONE QUESTION AT A TIME");
-    expect(contact!.description).toContain(
-      "never bundle them into a single prompt",
-    );
-  });
-
-  it("mandates asking before invoking the tool (no silent skip)", () => {
-    expect(contact!.description).toContain("MUST");
-    expect(contact!.description).toContain(
-      "Do not invoke create_contact until you have captured email and phone and asked all eight enrichment questions",
-    );
-  });
-
-  it("asks email and phone together as a single multi-field question", () => {
-    expect(contact!.description).toContain("SINGLE multi-field question");
-  });
-
-  it("auto-generates notes and role instead of asking the user for them", () => {
-    expect(contact!.description).toContain("do not ask the user for them");
-  });
-
-  it("surfaces the follow-up cadence options", () => {
-    expect(contact!.description).toContain("bi-weekly");
+describe.each([topic, contact])("quick capture for $name", tool => {
+  it("offers guided setup only on request", () => {
+    expect(tool!.description).toContain("name alone");
+    expect(tool!.description).toContain("guided setup");
+    expect(tool!.description).not.toContain("Do not invoke");
   });
 });

@@ -20,7 +20,7 @@ async function handleGet(request: NextRequest) {
     const supabase = await createDataClient(authResult);
 
     const groups = await contactService.getContactsGroupedByArea(userId, { supabase });
-    return paginated(groups, groups.length, page, pageSize);
+    return paginated(groups, page, pageSize);
   } catch (err) {
     return error(err);
   }

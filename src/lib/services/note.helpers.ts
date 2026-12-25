@@ -49,7 +49,7 @@ export function extractNoteAreaIds<
   // ensures either field works.
   const hasAreaIds = Array.isArray(area_ids) && area_ids.length > 0;
   const hasAreaId = typeof area_id === "string" && area_id.length > 0;
-  if (hasAreaIds || hasAreaId) {
+  if (area_ids !== undefined || hasAreaId) {
     const normalizedAreaIds = dedupeAreaIds([
       ...(hasAreaIds ? area_ids : []),
       ...(hasAreaId ? [area_id] : []),

@@ -23,14 +23,15 @@ export function created<T>(data: T): NextResponse {
  */
 export function paginated<T>(
   data: T[],
-  total: number,
   page: number,
   pageSize: number,
 ): NextResponse {
+  const total = data.length;
+  const offset = (page - 1) * pageSize;
   const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(total / pageSize)) : 1;
   return NextResponse.json(
     withReleaseMeta({
-      data,
+      data: data.slice(offset, offset + pageSize),
       pagination: { total, page, pageSize, totalPages },
     }),
   );

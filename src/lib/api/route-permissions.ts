@@ -37,6 +37,7 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   // Tasks
   "tasks": { readScope: "tasks:read", writeScope: "tasks:write" },
   "tasks/:id": { readScope: "tasks:read", writeScope: "tasks:write", isDestructive: true },
+  "tasks/:id/work": { writeScope: "tasks:write" },
   "tasks/:id/archive": { writeScope: "archive:write", isArchive: true },
   "tasks/:id/restore": { writeScope: "archive:write", isArchive: true },
   "tasks/:id/areas": { readScope: "tasks:read", writeScope: "tasks:write" },

@@ -2,7 +2,7 @@
 
 ## Status: working today
 
-The HTTP API under `/api/v1` works today (90 route files on this tree). It is
+The HTTP API under `/api/v1` works today (91 route files on this tree). It is
 the same API the web app and the MCP server use. While the project is at `0.x`,
 routes, JSON shapes and pagination parameters can change without a long
 deprecation window; founding members help shape the surface. See
@@ -37,6 +37,27 @@ Server validation: `src/lib/api/api-auth.ts`, key crypto in
 - Rate limiting: `src/lib/api/rate-limiter.ts`. Use `RATE_LIMIT_STORE=memory`
   only for tests or a single-process install; Postgres counters are the
   default.
+
+## Agent workflows
+
+Apply the two `20261225` migrations before upgrading Core and the MCP package.
+The health response includes effective `scopes` and `canUnlink` for API keys.
+The API checks access on every request.
+
+| Request under `/api/v1` | Behavior |
+| --- | --- |
+| `GET /tasks?name=quote` and `GET /contacts?name=Mira` | Case-insensitive substring filter before pagination |
+| `GET /tasks/:id?context=true` | Linked records, excerpts, the last 20 revisions, latest work and pending draft IDs |
+| `GET /contacts/:id?context=true` | Open tasks and ten latest interactions |
+| `GET /projects/:id?preview_due_date=2030-01-15` | Open tasks outside the proposed dates. Also accepts `preview_start_date` |
+| `GET /inbox` and `GET /my-day?brief=true` | Four Inbox types and a compact local day plan, respectively |
+| `GET /knowledge/search?q=quote` and `GET /notes/:id/related?expand=true` | Body and reason matches with note excerpts, or shared notebooks, topics and projects |
+| `GET /dashboard/activity?confirmed=true` | Successful API-key operations. Optional `agent` accepts a key ID or `me`. Use ISO `since` inclusive and `until` exclusive |
+| `POST /tasks/:id/work` | Save a linked result or one message revision. See [MCP workflows](mcp.md#task-work) |
+
+Resources accept a nullable `reason` of up to 1,000 characters. List responses
+apply the page window after filters. Existing service and database row caps
+still limit how many records a query can consider.
 
 ## Export
 

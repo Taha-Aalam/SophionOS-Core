@@ -43,6 +43,7 @@ export interface ApiLogContext {
   userId?: string;
   /** Set once a 5xx line has been emitted for this request. */
   errorLogged?: boolean;
+  auditMutation?: (response?: Response) => Promise<void>;
 }
 
 const apiLogStorage = new AsyncLocalStorage<ApiLogContext>();
@@ -189,9 +190,12 @@ export function withApiLogging<C extends RouteContext | undefined = RouteContext
       } catch (err) {
         // Nothing handled it inside the route: record the real cause + stack
         // before letting Next produce its own 500.
+        await ctx.auditMutation?.();
         logApiFailure({ err, status: 500 });
         throw err;
       }
+
+      await ctx.auditMutation?.(response);
 
       // Routes that build a 5xx themselves (billing webhook, cron) still get
       // an error line even if they did not route through `error()`.

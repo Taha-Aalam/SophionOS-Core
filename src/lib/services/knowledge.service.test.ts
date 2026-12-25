@@ -39,11 +39,9 @@ describe("knowledgeService.search", () => {
     const { client, calls } = makeRecordingClient();
     await knowledgeService.search("user-1", "react", { supabase: client as never });
 
-    // Notes + topics use `.ilike(name, ...)` directly.
-    expect(calls.notes?.ilike?.[1]).toBe("%react%");
+    expect(calls.notes?.or).toBe('name.ilike."%react%",content.ilike."%react%"');
     expect(calls.topics?.ilike?.[1]).toBe("%react%");
-    // Resources combine name + url via `.or(...)`.
-    expect(calls.resources?.or).toBe("name.ilike.%react%,url.ilike.%react%");
+    expect(calls.resources?.or).toBe('name.ilike."%react%",url.ilike."%react%",reason.ilike."%react%"');
     // The resource select must not reference columns the table no longer has
     // (project_id/slug/pin were moved to junction tables), or the whole query 42703s.
     expect(calls.resources?.select).not.toContain("project_id");

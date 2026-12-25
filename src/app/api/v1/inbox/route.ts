@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { projectService } from "@/lib/services/project.service";
 import { taskService } from "@/lib/services/task.service";
 import { noteService } from "@/lib/services/note.service";
 import { resourceService } from "@/lib/services/resource.service";
@@ -18,26 +19,24 @@ async function handleGet(request: NextRequest) {
 
     const supabase = await createDataClient(authResult);
 
-    // Aggregate the inbox across all three capture surfaces. Notes/resources
-    // support a server-side status filter; tasks.list has no status predicate
-    // so we filter the non-archived list down to inbox here.
-    const [tasks, notes, resources] = await Promise.all([
-      taskService.list(userId, { supabase }),
+    const [projects, tasks, notes, resources] = await Promise.all([
+      projectService.list(userId, { status: "inbox" }, { supabase, userId }),
+      taskService.getByStatus(userId, "inbox", { supabase }),
       noteService.list(userId, { status: "inbox" }, { supabase }),
       resourceService.list(userId, { status: "inbox" }, { supabase }),
     ]);
 
-    const inboxTasks = tasks.filter((t) => t.status === "inbox");
-
     return success({
-      tasks: inboxTasks,
+      tasks,
+      projects,
       notes,
       resources,
       counts: {
-        tasks: inboxTasks.length,
+        tasks: tasks.length,
+        projects: projects.length,
         notes: notes.length,
         resources: resources.length,
-        total: inboxTasks.length + notes.length + resources.length,
+        total: projects.length + tasks.length + notes.length + resources.length,
       },
     });
   } catch (err) {

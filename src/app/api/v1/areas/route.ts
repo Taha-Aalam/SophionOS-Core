@@ -30,7 +30,7 @@ async function handleGet(request: NextRequest) {
     // grouped=true returns areas grouped by type (one group per type).
     if (searchParams.get("grouped") === "true") {
       const groups = await areaService.getGroupedByType(userId, { supabase });
-      return paginated(groups, groups.length, page, pageSize);
+      return paginated(groups, page, pageSize);
     }
 
     const filters = {
@@ -46,7 +46,7 @@ async function handleGet(request: NextRequest) {
       data = data.filter((area) => area.type === type);
     }
 
-    return paginated(data, data.length, page, pageSize);
+    return paginated(data, page, pageSize);
   } catch (err) {
     return error(err);
   }

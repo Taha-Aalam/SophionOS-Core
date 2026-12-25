@@ -296,6 +296,7 @@ export type Database = {
           topic_id: string | null;
           name: string;
           url: string | null;
+          reason?: string | null;
           type: Database["public"]["Enums"]["resource_type"];
           status: Database["public"]["Enums"]["resource_status"];
           favorite: boolean;
@@ -311,6 +312,7 @@ export type Database = {
           topic_id?: string | null;
           name: string;
           url?: string | null;
+          reason?: string | null;
           type?: Database["public"]["Enums"]["resource_type"];
           status?: Database["public"]["Enums"]["resource_status"];
           favorite?: boolean;
@@ -326,6 +328,7 @@ export type Database = {
           topic_id?: string | null;
           name?: string;
           url?: string | null;
+          reason?: string | null;
           type?: Database["public"]["Enums"]["resource_type"];
           status?: Database["public"]["Enums"]["resource_status"];
           favorite?: boolean;

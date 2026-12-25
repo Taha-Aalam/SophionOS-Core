@@ -5,8 +5,8 @@
  * client config): the SophionOS API key and the app base URL. On startup the
  * server validates the key by calling `GET /api/v1/mcp/health` — a 200 means
  * the key resolves to a Clerk user id server-side AND that user is on a paid
- * tier (Pro/lifetime/max). A 403 means the key is valid but the tier is Free,
- * so the server refuses to start with an upgrade message.
+ * tier (Pro/lifetime/max). The response lists effective operations. A 403
+ * may indicate disabled AI access or missing entitlement.
  */
 
 import { SophionOSClient } from "./client.js";
@@ -53,7 +53,9 @@ export async function authenticate(config: ResolvedConfig): Promise<SophionOSCli
   });
 
   try {
-    await client.user.health();
+    const access = await client.user.health();
+    client.scopes = new Set(access.scopes);
+    client.canUnlink = access.canUnlink === true;
   } catch (err) {
     if (err instanceof SophionOSApiError) {
       if (err.status === 401) {
@@ -61,7 +63,7 @@ export async function authenticate(config: ResolvedConfig): Promise<SophionOSCli
           "SophionOS API key rejected (401). The key may be revoked or invalid. Generate a new one in SophionOS → Settings → MCP.",
         );
       }
-      if (err.status === 403) {
+      if (err.status === 403 && err.code === "TIER_REQUIRED") {
         throw new Error(
           "SophionOS MCP access requires a Pro subscription. Your key is valid but your account is on the Free tier. Upgrade to Pro in SophionOS → Settings to enable the API and MCP server.",
         );

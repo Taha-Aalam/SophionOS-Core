@@ -26,7 +26,7 @@ async function handleGet(request: NextRequest) {
     if (!rl.success) return error(new AppError("Too many requests", 429, "RATE_LIMITED"));
 
     const { searchParams } = new URL(request.url);
-    const { page, pageSize, offset, limit } = getPaginationParams(searchParams);
+    const { page, pageSize } = getPaginationParams(searchParams);
     const supabase = await createDataClient(authResult);
 
     const status = searchParams.get("status");
@@ -64,14 +64,15 @@ async function handleGet(request: NextRequest) {
       data = data.filter((task) => task.status === status);
     }
 
+    const name = searchParams.get("name")?.trim().toLowerCase();
+    if (name) data = data.filter(t => t.name.toLowerCase().includes(name));
+
     if (priority) {
       data = data.filter((task) => task.priority === priority);
     }
 
-    if (focused && !overdue) {
-      // getFocused already constrained; this is a no-op guard for the
-      // overdue+focused combination path.
-      data = data.filter((task) => task.is_focused === true);
+    if (searchParams.has("focused")) {
+      data = data.filter((task) => task.is_focused === focused);
     }
 
     if (areaId) {
@@ -125,9 +126,7 @@ async function handleGet(request: NextRequest) {
       data = [...data].sort((a, b) => (b.smart_priority ?? 0) - (a.smart_priority ?? 0));
     }
 
-    const total = data.length;
-    const pageItems = data.slice(offset, offset + limit);
-    return paginated(pageItems, total, page, pageSize);
+    return paginated(data, page, pageSize);
   } catch (err) {
     return error(err);
   }

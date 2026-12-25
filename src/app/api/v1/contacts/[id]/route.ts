@@ -5,7 +5,7 @@ import { success, error } from "@/lib/api/api-response";
 import { validateBody } from "@/lib/api/api-validator";
 import { rateLimit } from "@/lib/api/rate-limiter";
 import { createDataClient } from "@/lib/supabase/server";
-import { AppError } from "@/lib/api/error-handler";
+import { AppError, DatabaseError } from "@/lib/api/error-handler";
 import { updateContactSchema } from "@/lib/validators/contact.schema";
 import { withApiLogging } from "@/lib/api/api-log";
 
@@ -19,7 +19,17 @@ async function handleGet(request: NextRequest, { params }: { params: Promise<{ i
     const { id } = await params;
     const supabase = await createDataClient(authResult);
     const contact = await contactService.getById(userId, id, { supabase });
-    return success(contact);
+    if (request.nextUrl.searchParams.get("context") !== "true") return success(contact);
+    const [tasks, logs] = await Promise.all([
+      supabase.from("tasks").select("id,name,due_date,status,contact_tasks!inner(contact_id,role_in_task)")
+        .eq("user_id", userId).eq("contact_tasks.contact_id", id)
+        .eq("is_archived", false).eq("is_completed", false).order("due_date"),
+      supabase.from("contact_logs").select("id,message,logged_at")
+        .eq("user_id", userId).eq("contact_id", id).order("logged_at", { ascending: false }).limit(10),
+    ]);
+    if (tasks.error) throw new DatabaseError(tasks.error.message);
+    if (logs.error) throw new DatabaseError(logs.error.message);
+    return success({ ...contact, context: { commitments: tasks.data, interactions: logs.data } });
   } catch (err) {
     return error(err);
   }

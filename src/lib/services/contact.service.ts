@@ -281,7 +281,7 @@ export const contactService = {
       query = query.eq("group", filters.group);
     }
 
-    query = query.order("name", { ascending: true });
+    query = query.order("name", { ascending: true }).order("id");
 
     // Opt-in pagination: a requested page fetches exactly that window;
     // otherwise fall back to the safety cap (unbounded lists scale poorly).
@@ -380,13 +380,18 @@ export const contactService = {
       task_ids?: string[];
     };
 
-    const { data, error } = await sb
-      .from("contacts")
-      .insert({ ...dbPayload, user_id: userId })
+    // A second person with the same name needs a distinct URL. Keep the
+    // normal trigger-generated slug for the first and preserve both names.
+    const insert = (slug?: string) => sb.from("contacts")
+      .insert({ ...dbPayload, user_id: userId, slug })
       .select(CONTACT_SELECT)
       .single();
+    let { data, error } = await insert();
+    if (error?.code === "23505" && error.message.includes("contacts_user_id_slug_idx")) {
+      ({ data, error } = await insert(`contact-${crypto.randomUUID()}`));
+    }
 
-    if (error) throw mapDatabaseError(error);
+    if (error || !data) throw mapDatabaseError(error);
 
     const linkedAreaIds = area_ids ?? [];
     const linkedGoalIds = goal_ids ?? [];
@@ -513,8 +518,10 @@ export const contactService = {
     return grouped;
   },
 
-  async getNeedFollowUp(userId: string, options?: ServiceOptions): Promise<Contact[]> {
-    const contacts = await this.list(userId, undefined, options);
+  async getNeedFollowUp(
+    userId: string, options?: ServiceOptions, filters?: { group?: string; archive?: boolean },
+  ): Promise<Contact[]> {
+    const contacts = await this.list(userId, filters, options);
     return contacts.filter(
       (c) => computeFollowUpStatus(c.last_interaction_at, c.follow_up_interval_days) === "FOLLOW UP",
     );

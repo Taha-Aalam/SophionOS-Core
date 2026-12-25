@@ -33,7 +33,7 @@ export const createClient = async (): Promise<SupabaseClient> => {
  */
 export async function createDataClient(authResult: AuthResult): Promise<SupabaseClient> {
   if (authResult.type === "api_key") {
-    return createAdminClient();
+    return createAdminClient(authResult.keyId);
   }
   return createClient();
 }

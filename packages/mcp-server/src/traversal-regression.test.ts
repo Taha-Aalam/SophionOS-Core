@@ -35,6 +35,8 @@ const api = new SophionOSClient({
   fetchImpl,
 });
 
+api.scopes.add("tasks:write");
+
 describe("MCP tool ids cannot redirect requests outside their route", () => {
   it("get_note with a traversal id never reaches /user/export", async () => {
     REDIRECTED_CALLS.length = 0;

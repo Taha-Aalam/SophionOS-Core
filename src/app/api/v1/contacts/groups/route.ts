@@ -23,7 +23,7 @@ async function handleGet(request: NextRequest) {
     // of { group, contacts } so the paginated envelope carries a list.
     const grouped = await contactService.getByGroup(userId, { supabase });
     const groups = Object.entries(grouped).map(([group, contacts]) => ({ group, contacts }));
-    return paginated(groups, groups.length, page, pageSize);
+    return paginated(groups, page, pageSize);
   } catch (err) {
     return error(err);
   }

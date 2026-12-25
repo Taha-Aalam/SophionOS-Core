@@ -101,10 +101,10 @@ async function handleGet(request: NextRequest) {
 
     if (groupBy) {
       const groups = buildGroups(notes, groupBy);
-      return paginated(groups, groups.length, page, pageSize);
+      return paginated(groups, page, pageSize);
     }
 
-    return paginated(notes, notes.length, page, pageSize);
+    return paginated(notes, page, pageSize);
   } catch (err) {
     return error(err);
   }

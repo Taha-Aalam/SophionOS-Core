@@ -328,6 +328,7 @@ describe("taskService.update – toggles recurrence on and off", () => {
   it("turns recurrence on with full inputs", async () => {
     const updated = { id: taskId, is_recurring: true };
     const mockClient = {
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
       from: vi.fn().mockReturnThis(),
       update: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -1430,6 +1431,7 @@ describe("taskService.update – AI-agent-friendly recurrence", () => {
   it("auto-derives due_date when enabling recurrence without providing it", async () => {
     const updated = { id: taskId, is_recurring: true };
     const mockClient = {
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
       from: vi.fn().mockReturnThis(),
       update: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -1459,6 +1461,7 @@ describe("taskService.update – AI-agent-friendly recurrence", () => {
   it("normalizes singular repeat_cycle through the service layer", async () => {
     const updated = { id: taskId, is_recurring: true };
     const mockClient = {
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
       from: vi.fn().mockReturnThis(),
       update: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),

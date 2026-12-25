@@ -85,9 +85,8 @@ async function handleGet(request: NextRequest) {
       return success({ groupBy, groups });
     }
 
-    const { page, pageSize, offset, limit } = getPaginationParams(searchParams);
-    const pageItems = projects.slice(offset, offset + limit);
-    return paginated(pageItems, projects.length, page, pageSize);
+    const { page, pageSize } = getPaginationParams(searchParams);
+    return paginated(projects, page, pageSize);
   } catch (err) {
     return error(err);
   }

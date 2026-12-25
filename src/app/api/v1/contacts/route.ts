@@ -27,31 +27,23 @@ async function handleGet(request: NextRequest) {
     const { page, pageSize } = getPaginationParams(searchParams);
     const supabase = await createDataClient(authResult);
 
-    // follow_up=true returns only contacts whose follow-up window has lapsed.
-    if (searchParams.get("follow_up") === "true") {
-      const needFollowUp = await contactService.getNeedFollowUp(userId, { supabase });
-      return paginated(needFollowUp, needFollowUp.length, page, pageSize);
-    }
-
     const group = searchParams.get("group") ?? undefined;
     const archive = parseBool(searchParams.get("archive"));
 
-    let data = await contactService.list(
-      userId,
-      {
-        ...(group ? { group } : {}),
-        ...(archive !== undefined ? { archive } : {}),
-      },
-      { supabase },
-    );
+    const followUp = searchParams.get("follow_up") === "true";
+    let data = followUp
+      ? await contactService.getNeedFollowUp(userId, { supabase }, { group, archive })
+      : await contactService.list(userId, { group, archive }, { supabase });
 
+    const name = searchParams.get("name")?.trim().toLowerCase();
+    if (name) data = data.filter(c => c.name.toLowerCase().includes(name));
     // contactService.list has no `favorite` predicate; post-filter when asked.
     const favorite = parseBool(searchParams.get("favorite"));
     if (favorite !== undefined) {
       data = data.filter((contact) => Boolean(contact.favorite) === favorite);
     }
 
-    return paginated(data, data.length, page, pageSize);
+    return paginated(data, page, pageSize);
   } catch (err) {
     return error(err);
   }

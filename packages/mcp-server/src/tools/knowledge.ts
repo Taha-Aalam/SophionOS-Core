@@ -12,7 +12,6 @@ import {
   bulkIdsField,
   entityIdField,
   jsonResult,
-  requireDestructiveConfirm,
   runTool,
   type ToolTextResult,
 } from "../utils.js";
@@ -59,12 +58,13 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.notes.get(id))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("notes:write")) server.registerTool(
     "create_note",
     {
       title: "Create Note",
       description:
-        "Create a Note. Before calling this tool you MUST gather the missing fields from the user. First, capture the substance of the conversation as the note's content — if the user gave only a title, ask 'What should this note contain?' (a note is pointless without its body). Assign the type yourself, derived from the content (consult the catalog via list_note_types; e.g. meeting, idea, research, reference) — do not ask the user for it. Then enrich the note by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) topic links — call list_topics first, then ask 'Which topic should this note link to? (pick one, or none)'; (2) area links — call list_areas first, then ask 'Which of these areas should this note link to? (pick any, or none)'; (3) goal links — call list_goals first, then ask 'Which of these goals should this note support? (pick any, or none)'; (4) project links — call list_projects first, then ask 'Which of these projects should this note belong to? (pick any, or none)'; (5) task links — call list_tasks first, then ask 'Which of these tasks should this note relate to? (pick any, or none)'; (6) notebooks — call list_notebooks first, then ask 'Which notebook(s) should this note be filed in? (pick any, or none)' as a multi-select; (7) favorite/pin — ask as a SINGLE multiple-select question: 'Mark this note as favorite and/or pinned? (pick any, or none)' — do not ask these as two separate yes/no prompts. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke create_note until you have captured the content and asked all seven enrichment questions and recorded the user's answers.",
+        "Record a thought, decision or question. Use record_task_work for delegated results and message approvals when available. For quick capture, save the supplied content and known links without optional questions. Use the thought itself as the body, but if the user gave only a title, ask what to record. Derive the type from the content and do not ask the user for it.\n" +
+        "Only for user-requested guided setup, you MUST ask ONE QUESTION AT A TIME and never bundle them into a single prompt. Offer existing topics, areas, goals, projects, tasks and notebooks using the list tools, then favorite/pin as a SINGLE multiple-select question. Do not invoke create_note until you have captured the content and asked all seven enrichment questions in this guided flow. Count supplied or declined answers as resolved.",
       inputSchema: {
         name: z
           .string()
@@ -74,65 +74,24 @@ export function registerKnowledgeTools(
         content: z
           .string()
           .optional()
-          .describe(
-            "The substance of the note — capture what the user wants recorded. If they gave only a title, ask what the note should contain.",
-          ),
+          .describe("The thought, decision, question or result to preserve."),
         type: z
           .string()
           .optional()
-          .describe(
-            "You MUST derive this from the note's content before calling this tool (consult the catalog via list_note_types; e.g. meeting, idea, research, reference); do not leave it as the default 'note' when the content gives a signal.",
-          ),
-        topic_id: z
-          .string()
-          .optional()
-          .describe(
-            "Topic id to link. Offer to link an existing topic by listing them via list_topics and asking the user.",
-          ),
+          .describe("Use list_note_types if needed and derive the type from the content."),
+        topic_id: z.string().optional(),
         area_id: entityIdField.optional(),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        goal_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Goal ids to link. Offer to link existing goals by listing them via list_goals and asking the user.",
-          ),
+        area_ids: z.array(z.string()).optional(),
+        goal_ids: z.array(z.string()).optional(),
         project_id: entityIdField.optional(),
-        project_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Project ids to link. Offer to link existing projects by listing them via list_projects and asking the user.",
-          ),
-        task_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Task ids to link. Offer to link existing tasks by listing them via list_tasks and asking the user.",
-          ),
+        project_ids: z.array(z.string()).optional(),
+        task_ids: z.array(z.string()).optional(),
         notebooks: z
           .array(z.string())
           .optional()
-          .describe(
-            "Notebook names this note belongs to. Ask the user which notebook(s) to file it in, presenting existing notebooks via list_notebooks as multi-select choices. Shared notebooks derive related-notes.",
-          ),
-        favorite: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask whether to mark the note as favorite and/or pinned in a single multiple-select question before creating.",
-          ),
-        pin: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask whether to mark the note as favorite and/or pinned in a single multiple-select question before creating.",
-          ),
+          .describe("Existing notebook names from list_notebooks. Shared notebooks connect related notes."),
+        favorite: z.boolean().optional(),
+        pin: z.boolean().optional(),
         status: z.string().optional().describe("Note status."),
       },
     },
@@ -140,7 +99,7 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.notes.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("notes:write")) server.registerTool(
     "update_note",
     {
       title: "Update Note",
@@ -163,64 +122,32 @@ export function registerKnowledgeTools(
 
   // ---- RESOURCES ----------------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("resources:write")) server.registerTool(
     "save_resource",
     {
       title: "Save Resource",
       description:
-        "Save a Resource — a saved reference (URL/article/video/tool). Before calling this tool you MUST gather the missing fields from the user. First, resolve the URL — it is what makes a resource a resource. If the user gave a URL explicitly, use it; otherwise scan the conversation for links they shared or referenced, present the found link and ask 'Is this the URL you want to attach?', and offer a free-text input for a different URL — only proceed with the URL the user confirms. Assign the type yourself, derived from the resource (e.g. article, video, document, tool; full catalog: website, article, video, document, podcast, social_media, tool) — do not ask the user for it. Then enrich the resource by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) topic links — call list_topics first, then ask 'Which topic should this resource link to? (pick one, or none)'; (2) area links — call list_areas first, then ask 'Which of these areas should this resource link to? (pick any, or none)'; (3) goal links — call list_goals first, then ask 'Which of these goals should this resource support? (pick any, or none)'; (4) project links — call list_projects first, then ask 'Which of these projects should this resource belong to? (pick any, or none)'; (5) task links — call list_tasks first, then ask 'Which of these tasks should this resource relate to? (pick any, or none)'; (6) favorite — 'Mark this resource as favorite? (yes or no)'. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke save_resource until you have resolved the URL and asked all six enrichment questions and recorded the user's answers.",
+        "Save a reference. For quick capture, use the supplied URL and known links immediately. If the URL is inferred, present the found link and ask for confirmation or a replacement. If absent, ask for the URL. Derive the type from the reference and do not ask the user for it.\n" +
+        "Only for user-requested guided setup, you MUST ask ONE QUESTION AT A TIME and never bundle them into a single prompt. Offer existing topics, areas, goals, projects and tasks using the list tools, then ask about favorite. Do not invoke save_resource until you have resolved the URL and asked all six enrichment questions in this guided flow. Count supplied or declined answers as resolved.",
       inputSchema: {
         name: z.string().min(1).max(255).describe("Resource name."),
+        reason: z.string().max(1000).optional().describe("Why this reference matters to the user."),
         url: z
           .string()
           .optional()
-          .describe(
-            "http(s) URL of the resource. Required in practice: if the user did not give one, scan the conversation for the link they shared, show it, and ask them to confirm it (or type a different one) before creating.",
-          ),
+          .describe("Supplied or confirmed HTTP(S) URL."),
         type: z
           .string()
           .optional()
-          .describe(
-            "You MUST derive this from the resource before calling this tool (e.g. article, video, document, tool; full catalog: website, article, video, document, podcast, social_media, tool); do not leave it as the default 'website' when the resource gives a signal.",
-          ),
-        topic_id: z
-          .string()
-          .optional()
-          .describe(
-            "Topic id to link. Offer to link an existing topic by listing them via list_topics and asking the user.",
-          ),
+          .describe("From the URL and context derive website, article, video, document, podcast, social_media or tool."),
+        topic_id: z.string().optional(),
         area_id: entityIdField.optional(),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        goal_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Goal ids to link. Offer to link existing goals by listing them via list_goals and asking the user.",
-          ),
+        area_ids: z.array(z.string()).optional(),
+        goal_ids: z.array(z.string()).optional(),
         project_id: entityIdField.optional(),
-        project_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Project ids to link. Offer to link existing projects by listing them via list_projects and asking the user.",
-          ),
-        task_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Task ids to link. Offer to link existing tasks by listing them via list_tasks and asking the user.",
-          ),
-        favorite: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask the user whether to mark the resource as favorite before creating.",
-          ),
+        project_ids: z.array(z.string()).optional(),
+        task_ids: z.array(z.string()).optional(),
+        favorite: z.boolean().optional(),
         status: z.string().optional().describe("Resource status."),
       },
     },
@@ -272,44 +199,18 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.topics.list(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("topics:write")) server.registerTool(
     "create_topic",
     {
       title: "Create Topic",
       description:
-        "Create a Topic (a knowledge tag grouping notes and resources). Topics have no description field, so the name is its substance — make it clear and descriptive. Before calling this tool you MUST gather the missing fields from the user. First, if the user's name is vague or the request is ambiguous, propose a more precise name for confirmation (e.g. 'AI Notes' -> 'AI Research Notes') and only proceed with the name the user confirms. Then enrich the topic by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) area links — call list_areas first, then ask 'Which of these areas should this topic link to? (pick any, or none)'; (2) note seeds — call list_notes first, then ask 'Which existing notes should this topic group? (pick any, or none)' as a multi-select; (3) resource seeds — call list_resources first, then ask 'Which existing resources should this topic group? (pick any, or none)' as a multi-select; (4) favorite — 'Mark this topic as favorite? (yes or no)'. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke create_topic until you have confirmed the name and asked all four enrichment questions and recorded the user's answers.",
+        "Save a topic by name alone. Only for requested guided setup, offer areas, existing notes and resources, then favorite. Ask one question at a time.",
       inputSchema: {
-        name: z
-          .string()
-          .min(1)
-          .max(255)
-          .describe(
-            "Topic name. Make it clear and descriptive; if the user's name is vague, propose a more precise one (e.g. 'AI Notes' -> 'AI Research Notes') and confirm before creating.",
-          ),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        note_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Notes to seed the topic with. Offer to seed with existing notes by listing them via list_notes as multi-select choices.",
-          ),
-        resource_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Resources to seed the topic with. Offer to seed with existing resources by listing them via list_resources as multi-select choices.",
-          ),
-        favorite: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask the user whether to mark the topic as favorite before creating.",
-          ),
+        name: z.string().trim().min(1).max(255),
+        area_ids: z.array(z.string()).optional(),
+        note_ids: z.array(z.string()).optional(),
+        resource_ids: z.array(z.string()).optional(),
+        favorite: z.boolean().optional(),
       },
     },
     async (args): Promise<ToolTextResult> =>
@@ -326,6 +227,7 @@ export function registerKnowledgeTools(
         "List the user's Contacts. Filter by group, favorite, archived, or follow_up=true to surface contacts overdue for follow-up.",
       inputSchema: {
         group: z.string().optional(),
+        name: z.string().trim().min(1).optional().describe("Partial contact name, case insensitive."),
         follow_up: z
           .boolean()
           .optional()
@@ -340,100 +242,34 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.contacts.list(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write")) server.registerTool(
     "create_contact",
     {
       title: "Create Contact",
       description:
-        "Create a Contact (a person in the user's professional network). Before calling this tool you MUST gather the missing fields from the user. Email and phone are required — capture them first: if not already stated in the conversation, ask for both in a SINGLE multi-field question with a field for each (email and phone together, not separately). Auto-generate a brief note capturing what is known about the contact from the conversation (who they are, how the user knows them) and suggest a role derived from context (e.g. \"Client\", \"Engineer\", \"Reviewer\") — write both yourself; do not ask the user for them. Then enrich the contact by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) organization — 'Which organization does this contact belong to? (skip if unknown)'; (2) group — call get_contact_groups first, then ask 'Which group should this contact be in? (pick an existing one such as Clients/Team/Vendors, or name a new one)'; (3) channels — ask LinkedIn and website together in a SINGLE multi-field question: 'Any LinkedIn URL or website for this contact? (either, both, or neither)'; (4) follow-up cadence — 'How often should you follow up? (none / weekly / bi-weekly / monthly)' mapped to follow_up_interval_days as 0 / 7 / 14 / 30; (5) area links — call list_areas first, then ask 'Which of these areas should this contact link to? (pick any, or none)'; (6) goal links — call list_goals first, then ask 'Which of these goals should this contact support? (pick any, or none)'; (7) project links — call list_projects first, then ask 'Which of these projects should this contact be linked to, and with what role in each? (pick any, or none)'; (8) task links — call list_tasks first, then ask 'Which of these tasks should this contact be linked to, and with what role in each? (pick any, or none)'. Only use a default for a field when the user explicitly declines or gives no signal — except email and phone, which must always be provided. Do not invoke create_contact until you have captured email and phone and asked all eight enrichment questions and recorded the user's answers.",
+        "Save a contact by name alone. Use only known details. For requested guided setup, offer contact details, group, follow-up interval and links one question at a time.",
       inputSchema: {
-        name: z.string().min(1).max(255).describe("Contact name."),
-        email: z
-          .string()
-          .describe(
-            "Contact email. Required — ask the user for email and phone in a single question with both fields, or take them from the conversation if already stated.",
-          ),
-        phone: z
-          .string()
-          .describe(
-            "Contact phone. Required — ask the user for email and phone in a single question with both fields, or take them from the conversation if already stated.",
-          ),
-        notes: z
-          .string()
-          .optional()
-          .describe(
-            "Brief note capturing what is known about the contact from the conversation (who they are, how the user knows them, context). Always write one.",
-          ),
-        role: z
-          .string()
-          .optional()
-          .describe(
-            "Role suggested from the conversation context (e.g. \"Client\", \"Engineer\", \"Reviewer\"). Always suggest one.",
-          ),
-        organization: z
-          .string()
-          .optional()
-          .describe(
-            "Organization the contact belongs to. Ask the user; skip only if unknown.",
-          ),
-        group: z
-          .string()
-          .optional()
-          .describe(
-            "Group to assign. Present existing groups via get_contact_groups as choices (e.g. Clients, Team, Vendors), or suggest a new one if none fit.",
-          ),
-        linkedin: z
-          .string()
-          .optional()
-          .describe(
-            "LinkedIn URL. Ask for optional channels (LinkedIn and website) in a single multi-field question.",
-          ),
-        website: z
-          .string()
-          .optional()
-          .describe(
-            "Website URL. Ask for optional channels (LinkedIn and website) in a single multi-field question.",
-          ),
-        follow_up_interval_days: z
-          .number()
-          .int()
-          .min(0)
-          .max(365)
-          .optional()
-          .describe(
-            "Follow-up cadence in days. Ask the user with selectable options: none (0), weekly (7), bi-weekly (14), monthly (30).",
-          ),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        goal_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Goal ids to link. Offer to link existing goals by listing them via list_goals and asking the user.",
-          ),
-        project_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Project ids to link. Offer to link existing projects by listing them via list_projects (optionally with a role in that project).",
-          ),
-        task_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Task ids to link. Offer to link existing tasks by listing them via list_tasks (optionally with a role in that task).",
-          ),
+        name: z.string().trim().min(1).max(255),
+        email: z.email().optional(),
+        phone: z.string().optional(),
+        notes: z.string().optional(),
+        role: z.string().optional(),
+        organization: z.string().optional(),
+        group: z.string().optional(),
+        linkedin: z.string().optional(),
+        website: z.string().optional(),
+        follow_up_interval_days: z.number().int().min(0).max(365).optional(),
+        area_ids: z.array(z.string()).optional(),
+        goal_ids: z.array(z.string()).optional(),
+        project_ids: z.array(z.string()).optional(),
+        task_ids: z.array(z.string()).optional(),
       },
     },
     async (args): Promise<ToolTextResult> =>
       runTool(async () => jsonResult(await client.contacts.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write")) server.registerTool(
     "log_interaction",
     {
       title: "Log Contact Interaction",
@@ -448,7 +284,7 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.contacts.log(id, message))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write")) server.registerTool(
     "link_contact_to_project",
     {
       title: "Link Contact to Project",
@@ -475,7 +311,7 @@ export function registerKnowledgeTools(
     {
       title: "Search",
       description:
-        "Full-text search across the user's entities. Returns matches grouped by type.",
+        "Search names, note bodies, resource URLs and saved reasons. Same matches as knowledge_search, nested under results. Use the corresponding list tools for people, tasks, projects, goals or areas.",
       inputSchema: { q: z.string().min(1).describe("Search query.") },
     },
     async ({ q }): Promise<ToolTextResult> =>
@@ -487,7 +323,7 @@ export function registerKnowledgeTools(
     {
       title: "Knowledge Hub Search",
       description:
-        "Search the knowledge hub — notes, resources, and topics — simultaneously. Returns grouped results with counts.",
+        "Search names, note bodies, resource URLs and saved reasons with note excerpts, up to 20 per type. Use get_note for the full body and list_notes or list_resources by topic or project to expand.",
       inputSchema: { q: z.string().min(1).describe("Search query.") },
     },
     async ({ q }): Promise<ToolTextResult> =>
@@ -513,11 +349,11 @@ export function registerKnowledgeTools(
     {
       title: "Get My Day",
       description:
-        "Get the user's My Day — two sections in one call: dueToday (active tasks due today, with dueTodayCount) and focused (active tasks marked is_focused, with focusedCount). Use this to answer 'what's my day?' or 'what's due today?'. For 'plan my day': list the available tasks (call list_tasks with focused=false or sort=smart-priority to get non-completed, not-yet-focused tasks), present them to the user for multi-select, then mark the chosen ones as focused via update_task with is_focused: true — optionally un-focusing tasks the user drops (update_task with is_focused: false).",
-      inputSchema: {},
+        "Use brief=true for a compact daily plan with local date, timezone, due, focused, overdue, goals, follow-ups and Inbox counts. Otherwise returns full dueToday and focused tasks.",
+      inputSchema: { brief: z.boolean().optional() },
     },
-    async (): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await client.myDay())),
+    async ({ brief }): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await client.myDay(brief))),
   );
 
   server.registerTool(
@@ -525,7 +361,7 @@ export function registerKnowledgeTools(
     {
       title: "Get Inbox",
       description:
-        "Get the unified inbox — tasks, notes, and resources currently in 'inbox' status — with counts.",
+        "Get all Inbox tasks, projects, notes and resources with individual counts and a combined total.",
       inputSchema: {},
     },
     async (): Promise<ToolTextResult> =>
@@ -558,11 +394,11 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.notes.types())),
   );
 
-  server.registerTool(
+  if (client.scopes.has("bulk:write")) server.registerTool(
     "bulk_archive_notes",
     {
       title: "Bulk Archive Notes",
-      description: "Archive multiple notes at once by id (max 100).",
+      description: "Archive up to 100 notes. Requires bulk:write, unavailable to standard Core API keys.",
       inputSchema: {
         ids: bulkIdsField,
       },
@@ -572,33 +408,12 @@ export function registerKnowledgeTools(
       runTool(async () => jsonResult(await client.notes.bulkArchive(ids))),
   );
 
-  server.registerTool(
-    "bulk_delete_notes",
-    {
-      title: "Bulk Delete Notes",
-      description:
-        "Permanent delete is DASHBOARD-ONLY: the API rejects every permanent delete from API keys and MCP with 403 PERMANENT_DELETE_DISABLED, so this tool always fails with that error. Use bulk_archive_notes instead, or delete permanently in the web dashboard. (max 100).",
-      inputSchema: {
-        ids: bulkIdsField,
-        confirm: z
-          .boolean()
-          .describe("Legacy confirmation flag. Permanent delete is dashboard-only: the call is rejected with 403 regardless."),
-      },
-      annotations: { destructiveHint: true, idempotentHint: true },
-    },
-    async ({ ids, confirm }): Promise<ToolTextResult> =>
-      runTool(async () => {
-        requireDestructiveConfirm(confirm);
-        return jsonResult(await client.notes.bulkDelete(ids));
-      }),
-  );
-
-  server.registerTool(
+  if (client.scopes.has("bulk:write")) server.registerTool(
     "bulk_update_note_status",
     {
       title: "Bulk Update Note Status",
       description:
-        "Set the status of multiple notes at once (max 100; e.g. inbox, to_review, active, completed, archive).",
+        "Change the status of up to 100 notes. Requires bulk:write, unavailable to standard Core API keys.",
       inputSchema: {
         ids: bulkIdsField,
         status: z.string().describe("Target status for all the notes."),
@@ -664,10 +479,18 @@ export function registerKnowledgeTools(
     "get_dashboard_activity",
     {
       title: "Get Dashboard Activity",
-      description: "Get the recent activity feed for the dashboard.",
-      inputSchema: {},
+      description:
+        "Use confirmed=true for successful API-key writes with agent IDs. Filter by agent (me or key ID) or time window [since, until). With no filters returns the dashboard sample.",
+      inputSchema: {
+        confirmed: z.boolean().optional(),
+        agent: z.union([z.uuid(), z.literal("me")]).optional(),
+        since: z.iso.datetime({ offset: true }).optional(),
+        until: z.iso.datetime({ offset: true }).optional(),
+        page: z.int().positive().optional(),
+        pageSize: z.int().min(1).max(100).optional(),
+      },
     },
-    async (): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await client.dashboard.activity())),
+    async (args): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await client.dashboard.activity(args))),
   );
 }

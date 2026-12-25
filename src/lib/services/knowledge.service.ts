@@ -1,22 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DatabaseError } from "../api/error-handler";
 import { createClient } from "../supabase/client";
 import type { Note, Resource } from "../types/domain.types";
 import { topicService, type TopicWithCounts } from "./topic.service";
 
-// Deliberately omits `content` (large TipTap JSON/text): search results render
-// name + metadata only via NoteRow, and clicking through re-fetches the full
-// note on its detail page. Pulling content here only bloats the search payload.
-
 type ServiceOptions = { supabase?: SupabaseClient };
 const NOTE_SELECT =
-  "id, user_id, area_id, project_id, topic_id, name, slug, type, status, favorite, pin, is_archived, metadata, created_at, updated_at";
+  "id, user_id, area_id, project_id, topic_id, name, content, slug, type, status, favorite, pin, is_archived, metadata, created_at, updated_at";
 const RESOURCE_SELECT =
-  "id, user_id, area_id, topic_id, name, url, type, status, favorite, is_archived, metadata, created_at, updated_at";
+  "id, user_id, area_id, topic_id, name, url, reason, type, status, favorite, is_archived, metadata, created_at, updated_at";
 const TOPIC_SELECT =
   "id, user_id, area_id, name, favorite, inactive, metadata, created_at, updated_at";
 
 export interface KnowledgeSearchResults {
-  notes: Note[];
+  notes: (Note & { excerpt: string })[];
   resources: Resource[];
   topics: TopicWithCounts[];
   counts: { notes: number; resources: number; topics: number };
@@ -39,7 +36,8 @@ export const knowledgeService = {
       };
     }
 
-    const p = `%${q}%`;
+    const p = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+    const pattern = JSON.stringify(p);
 
     const [nr, rr, tr] = await Promise.all([
       sb
@@ -47,7 +45,7 @@ export const knowledgeService = {
         .select(NOTE_SELECT)
         .eq("user_id", userId)
         .eq("is_archived", false)
-        .ilike("name", p)
+        .or(`name.ilike.${pattern},content.ilike.${pattern}`)
         .order("updated_at", { ascending: false })
         .limit(20),
       sb
@@ -55,7 +53,7 @@ export const knowledgeService = {
         .select(RESOURCE_SELECT)
         .eq("user_id", userId)
         .eq("is_archived", false)
-        .or(`name.ilike.${p},url.ilike.${p}`)
+        .or(`name.ilike.${pattern},url.ilike.${pattern},reason.ilike.${pattern}`)
         .order("updated_at", { ascending: false })
         .limit(20),
       sb
@@ -67,7 +65,14 @@ export const knowledgeService = {
         .limit(20),
     ]);
 
-    const notes = (nr.data ?? []) as Note[];
+    for (const result of [nr, rr, tr]) {
+      if (result.error) throw new DatabaseError(result.error.message);
+    }
+    const notes = ((nr.data ?? []) as Note[]).map(note => {
+      const text = note.content ?? "";
+      const start = Math.max(0, text.toLowerCase().indexOf(q.toLowerCase()) - 80);
+      return { ...note, content: null, excerpt: text.slice(start, start + 240) };
+    });
     const resources = (rr.data ?? []) as Resource[];
     const topics = await topicService.enrichWithCounts((tr.data ?? []) as TopicWithCounts[], {
       // Enrichment must run on the request's data client: on the API-key/MCP

@@ -358,7 +358,8 @@ export const noteService = {
       const { notebooks: _notebooksValidated, ...validatedForInsert } = validated;
       const { areaIds, noteInput: areaCleanedInput } = extractNoteAreaIds(validatedForInsert);
       const { goalIds, noteInput: goalCleanedInput } = extractGoalIds(areaCleanedInput);
-      const { projectIds, noteInput: projectCleanedInput } = extractProjectIds(goalCleanedInput);
+      const { noteInput: projectCleanedInput } = extractProjectIds(goalCleanedInput);
+      const projectIds = dedupeAreaIds([validated.project_id, ...validated.project_ids]);
       const { taskIds, noteInput: taskCleanedInput } = extractTaskIds(projectCleanedInput);
 
       // Derive status from context, but preserve manual user picks for
@@ -383,17 +384,11 @@ export const noteService = {
       // and topic_id previously had no gate at all.
       const sb = options?.supabase ?? createClient();
       const noteAreaIds = areaIds ?? (validated.area_id ? [validated.area_id] : undefined);
-      const noteProjectIds =
-        projectIds && projectIds.length > 0
-          ? projectIds
-          : validated.project_id
-            ? [validated.project_id]
-            : undefined;
       if (noteAreaIds?.length) {
         await assertOwnedIds(sb, "areas", userId, noteAreaIds, "Area");
       }
-      if (noteProjectIds?.length) {
-        await assertOwnedIds(sb, "projects", userId, noteProjectIds, "Project");
+      if (projectIds.length) {
+        await assertOwnedIds(sb, "projects", userId, projectIds, "Project");
       }
       if (validated.topic_id) {
         await assertOwnedIds(sb, "topics", userId, [validated.topic_id], "Topic");
@@ -464,47 +459,26 @@ export const noteService = {
       const { goal_ids, task_ids, project_ids, notebooks, ...rest } = input;
       const goalIds = goal_ids ? Array.from(new Set(goal_ids)) : undefined;
       const taskIds = task_ids ? Array.from(new Set(task_ids)) : undefined;
-      const projectIds = project_ids ? Array.from(new Set(project_ids)) : undefined;
+      const projectIds = project_ids !== undefined ? [...new Set(project_ids)] :
+        input.project_id === undefined ? undefined : input.project_id ? [input.project_id] : [];
       const { areaIds, noteInput: areaCleanedInput } = extractNoteAreaIds({ ...rest, project_ids });
       const { noteInput: projectCleanedInput } = extractProjectIds(areaCleanedInput);
       const noteInputFinal = projectIds !== undefined
         ? { ...projectCleanedInput, project_id: projectIds[0] ?? null }
         : projectCleanedInput;
       const validated = updateNoteSchema.parse(noteInputFinal);
-      const hasNoteUpdates = Object.keys(validated).length > 0;
-      const validatedWide = validated as Record<string, unknown> & {
-        status?: NoteStatus;
-      };
-
-      // Re-derive the status whenever the note's context changes. The
-      // caller may pass a stale `status` (e.g. the dialog default
-      // `to_review`) — the context (area/goal/project/task/topic) is the
-      // source of truth for the inbox/to_review split, and a stale bucket
-      // should be corrected.
-      //
-      // Terminal states (completed, archive) are preserved: once a note is
-      // filed away, inbox logic no longer applies.
-      const touchesContext =
-        areaIds !== undefined ||
-        projectIds !== undefined ||
-        goalIds !== undefined ||
-        taskIds !== undefined ||
-        validatedWide.topic_id !== undefined;
-      const preservesManual =
-        validatedWide.status === NOTE_STATUS.ACTIVE ||
-        validatedWide.status === NOTE_STATUS.COMPLETED ||
-        validatedWide.status === NOTE_STATUS.ARCHIVE;
-
-      if (touchesContext && !preservesManual) {
-        const derived = deriveNoteStatus({
-          area_ids: areaIds,
-          project_ids: projectIds,
-          goal_ids: goalIds,
-          task_ids: taskIds,
-          topic_id: validatedWide.topic_id as string | null | undefined,
-        });
-        if (derived !== validatedWide.status) {
-          validatedWide.status = derived;
+      const changesContext = areaIds !== undefined || goalIds !== undefined ||
+        projectIds !== undefined || taskIds !== undefined || validated.topic_id !== undefined;
+      if (changesContext && (!validated.status || validated.status === "inbox" || validated.status === "to_review")) {
+        const current = await this.getById(userId, id, options);
+        if (validated.status || current.status === "inbox" || current.status === "to_review") {
+          validated.status = deriveNoteStatus({
+            area_ids: areaIds ?? current.linkedAreaIds,
+            project_ids: projectIds ?? current.linkedProjectIds,
+            goal_ids: goalIds ?? current.linkedGoalIds,
+            task_ids: taskIds ?? current.linkedTaskIds,
+            topic_id: validated.topic_id === undefined ? current.topic_id : validated.topic_id,
+          });
         }
       }
 
@@ -514,14 +488,14 @@ export const noteService = {
       const updateAreaIds =
         areaIds && areaIds.length > 0
           ? areaIds
-          : validatedWide.area_id
-            ? [validatedWide.area_id as string]
+          : validated.area_id
+            ? [validated.area_id as string]
             : undefined;
       const updateProjectIds =
         projectIds && projectIds.length > 0
           ? projectIds
-          : validatedWide.project_id
-            ? [validatedWide.project_id as string]
+          : validated.project_id
+            ? [validated.project_id as string]
             : undefined;
       if (updateAreaIds?.length) {
         await assertOwnedIds(sb, "areas", userId, updateAreaIds, "Area");
@@ -529,15 +503,15 @@ export const noteService = {
       if (updateProjectIds?.length) {
         await assertOwnedIds(sb, "projects", userId, updateProjectIds, "Project");
       }
-      if (validatedWide.topic_id) {
-        await assertOwnedIds(sb, "topics", userId, [validatedWide.topic_id as string], "Topic");
+      if (validated.topic_id) {
+        await assertOwnedIds(sb, "topics", userId, [validated.topic_id as string], "Topic");
       }
 
       if (validated.type) {
         await upsertNoteType(userId, validated.type, options);
       }
 
-      const note = hasNoteUpdates
+      const note = Object.keys(validated).length > 0
         ? await (async () => {
             const { data, error } = await sb
               .from("notes")
@@ -945,6 +919,15 @@ export const noteService = {
       if (error && !isMissingNoteAreasTableError(error)) {
         throw mapJunctionWriteError(error);
       }
+
+      // Unlink the legacy primary too, otherwise the next read revives the removed link.
+      const { error: primaryError } = await (options?.supabase ?? createClient())
+        .from("notes")
+        .update({ area_id: areaIds[0] ?? null })
+        .eq("user_id", userId)
+        .eq("id", noteId)
+        .in("area_id", areaIdsToRemove);
+      if (primaryError) throw mapJunctionWriteError(primaryError);
     }
 
     await this.syncNoteStatusFromContext(noteId, options);
@@ -985,6 +968,15 @@ export const noteService = {
           throw mapJunctionWriteError(error);
         }
       }
+
+      // Unlink the legacy primary too, otherwise the next read revives the removed link.
+      const { error: primaryError } = await (options?.supabase ?? createClient())
+        .from("notes")
+        .update({ project_id: projectIds[0] ?? null })
+        .eq("user_id", userId)
+        .eq("id", noteId)
+        .in("project_id", projectIdsToRemove);
+      if (primaryError) throw mapJunctionWriteError(primaryError);
     }
 
     await this.syncNoteStatusFromContext(noteId, options);

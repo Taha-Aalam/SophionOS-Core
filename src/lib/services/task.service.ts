@@ -15,7 +15,7 @@ import { computeNextTaskDueDate } from "../utils/task-recurrence";
 import { getLocalDateKey } from "../utils/dates";
 import { createTaskSchema, updateTaskSchema } from "../validators/task.schema";
 
-type ServiceOptions = { supabase?: SupabaseClient };
+type ServiceOptions = { supabase?: SupabaseClient; statusAlreadyDerived?: boolean };
 
 export const TASK_SELECT =
   "id, user_id, area_id, project_id, name, description, status, priority, due_date, is_completed, is_focused, is_important, is_urgent, completed_at, previous_status, smart_priority, is_archived, is_recurring, repeat_every, repeat_cycle, recurrence_source_task_id, created_at, updated_at";
@@ -39,7 +39,7 @@ function extractTaskAreaIds<TInput extends { area_id?: string | null; area_ids?:
   // array clears all areas unless a singular area_id is also provided.
   const hasAreaIds = Array.isArray(area_ids) && area_ids.length > 0;
   const hasAreaId = typeof area_id === "string" && area_id.length > 0;
-  if (hasAreaIds || hasAreaId) {
+  if (area_ids !== undefined || area_id !== undefined) {
     const normalizedAreaIds = dedupeAreaIds([
       ...(hasAreaIds ? area_ids : []),
       ...(hasAreaId ? [area_id] : []),
@@ -53,30 +53,6 @@ function extractTaskAreaIds<TInput extends { area_id?: string | null; area_ids?:
     };
   }
 
-  // Explicit empty array with no singular id → clear all areas.
-  if (area_ids !== undefined) {
-    return {
-      areaIds: [],
-      taskInput: {
-        ...rest,
-        area_id: null,
-      } as Omit<TInput, "area_ids">,
-    };
-  }
-
-  // Single null area_id (clear primary) without area_ids.
-  if (area_id !== undefined) {
-    const normalizedAreaIds = dedupeAreaIds([area_id]);
-    return {
-      areaIds: normalizedAreaIds.length > 0 ? normalizedAreaIds : undefined,
-      taskInput: {
-        ...rest,
-        area_id: normalizedAreaIds[0] ?? null,
-      } as Omit<TInput, "area_ids">,
-    };
-  }
-
-  // Nothing provided — keep area_id off the update payload.
   return {
     areaIds: undefined,
     taskInput: rest as Omit<TInput, "area_ids">,
@@ -290,34 +266,13 @@ function extractTaskProjectIds<
   // Merge singular + plural so neither is silently dropped when both arrive.
   const hasProjectIds = Array.isArray(project_ids) && project_ids.length > 0;
   const hasProjectId = typeof project_id === "string" && project_id.length > 0;
-  if (hasProjectIds || hasProjectId) {
+  if (project_ids !== undefined || project_id !== undefined) {
     const normalizedProjectIds = dedupeProjectIds([
       ...(hasProjectIds ? project_ids : []),
       ...(hasProjectId ? [project_id] : []),
     ]);
     return {
       projectIds: normalizedProjectIds,
-      taskInput: {
-        ...rest,
-        project_id: normalizedProjectIds[0] ?? null,
-      } as Omit<TInput, "project_ids">,
-    };
-  }
-
-  if (project_ids !== undefined) {
-    return {
-      projectIds: [],
-      taskInput: {
-        ...rest,
-        project_id: null,
-      } as Omit<TInput, "project_ids">,
-    };
-  }
-
-  if (project_id !== undefined) {
-    const normalizedProjectIds = dedupeProjectIds([project_id]);
-    return {
-      projectIds: normalizedProjectIds.length > 0 ? normalizedProjectIds : undefined,
       taskInput: {
         ...rest,
         project_id: normalizedProjectIds[0] ?? null,
@@ -461,16 +416,19 @@ export const taskService = {
 
       const needsTouch = (areaIds?.length ?? 0) > 0 || (goalIds?.length ?? 0) > 0 || (projectIds?.length ?? 0) > 0;
 
+      // The row already has the final status. Recomputing between junction
+      // writes sees only a subset of the links and can undo a manual choice.
+      const links = { ...options, statusAlreadyDerived: true };
       if (areaIds?.length) {
-        await this.replaceAreaLinks(userId, data.id, areaIds, options);
+        await this.replaceAreaLinks(userId, data.id, areaIds, links);
       }
 
       if (goalIds?.length) {
-        await this.replaceGoalLinks(userId, data.id, goalIds, options);
+        await this.replaceGoalLinks(userId, data.id, goalIds, links);
       }
 
       if (projectIds?.length) {
-        await this.replaceProjectLinks(userId, data.id, projectIds, options);
+        await this.replaceProjectLinks(userId, data.id, projectIds, links);
       }
 
       // Hydrate the relationship ids (linkedAreaIds, linkedGoalIds,
@@ -503,7 +461,6 @@ export const taskService = {
       const { projectIds, taskInput: projectCleanedInput } =
         extractTaskProjectIds(areaCleanedInput);
       const { goalIds, taskInput } = extractGoalIds(projectCleanedInput);
-      const hasTaskUpdates = Object.keys(taskInput).length > 0;
       const taskInputWide = taskInput as Record<string, unknown> & {
         status?: TaskStatus;
         is_completed?: boolean;
@@ -569,34 +526,18 @@ export const taskService = {
         }
       }
 
-      // Re-derive the status whenever the task's context changes. The caller
-      // may pass a stale `status` (e.g. the dialog default `todo`) — the
-      // context (area/goal/project + due_date) is the source of truth for
-      // the inbox/todo split, and a stale bucket should be corrected.
-      //
-      // Terminal states (completed, archived) are preserved: once a task is
-      // done or archived, inbox logic no longer applies.
-      const datesChanged = taskInputWide.due_date !== undefined;
-      const touchesContext =
-        areaIds !== undefined ||
-        goalIds !== undefined ||
-        projectIds !== undefined ||
-        datesChanged;
-      const preservesManual =
-        taskInputWide.status === TASK_STATUS.TODO ||
-        taskInputWide.status === TASK_STATUS.IN_PROGRESS ||
-        taskInputWide.status === TASK_STATUS.COMPLETED ||
-        taskInputWide.status === TASK_STATUS.ARCHIVED;
-
-      if (touchesContext && !preservesManual && taskInputWide.is_completed === undefined) {
-        const derived = deriveTaskStatus({
-          area_ids: areaIds,
-          goal_ids: goalIds,
-          project_ids: projectIds,
-          due_date: taskInputWide.due_date as string | null | undefined,
-        });
-        if (derived !== taskInputWide.status) {
-          taskInputWide.status = derived;
+      const touchesContext = areaIds !== undefined || goalIds !== undefined ||
+        projectIds !== undefined || validated.due_date !== undefined;
+      if (touchesContext && validated.is_completed !== true &&
+          (validated.status === undefined || validated.status === TASK_STATUS.INBOX)) {
+        const current = currentForTransition ?? await this.getById(userId, id, options);
+        if (current.status === TASK_STATUS.INBOX || current.status === TASK_STATUS.TODO) {
+          taskInputWide.status = deriveTaskStatus({
+            area_ids: areaIds ?? current.linkedAreaIds,
+            goal_ids: goalIds ?? current.linkedGoalIds,
+            project_ids: projectIds ?? current.linkedProjectIds,
+            due_date: validated.due_date === undefined ? current.due_date : validated.due_date,
+          });
         }
       }
 
@@ -610,7 +551,7 @@ export const taskService = {
         await assertOwnedIds(sb, "projects", userId, projectIds, "Project");
       }
 
-      const data = hasTaskUpdates
+      const data = Object.keys(taskInput).length > 0
         ? await (async () => {
             const { data: updatedTask, error } = await sb
               .from("tasks")
@@ -629,16 +570,17 @@ export const taskService = {
           })()
         : await this.getById(userId, id, options);
 
+      const links = { ...options, statusAlreadyDerived: taskInputWide.status !== undefined };
       if (areaIds !== undefined) {
-        await this.replaceAreaLinks(userId, id, areaIds, options);
+        await this.replaceAreaLinks(userId, id, areaIds, links);
       }
 
       if (goalIds !== undefined) {
-        await this.replaceGoalLinks(userId, id, goalIds, options);
+        await this.replaceGoalLinks(userId, id, goalIds, links);
       }
 
       if (projectIds !== undefined) {
-        await this.replaceProjectLinks(userId, id, projectIds, options);
+        await this.replaceProjectLinks(userId, id, projectIds, links);
       }
 
       if (areaIds !== undefined || goalIds !== undefined || projectIds !== undefined) {
@@ -1057,6 +999,15 @@ export const taskService = {
       if (error && !isMissingTaskAreasTableError(error)) {
         throw mapJunctionWriteError(error);
       }
+
+      // Unlink the legacy primary too, otherwise the next read revives the removed link.
+      const { error: primaryError } = await (options?.supabase ?? createClient())
+        .from("tasks")
+        .update({ area_id: areaIds[0] ?? null })
+        .eq("user_id", userId)
+        .eq("id", taskId)
+        .in("area_id", areaIdsToRemove);
+      if (primaryError) throw mapJunctionWriteError(primaryError);
     }
 
     await this.syncTaskStatusFromContext(userId, taskId, options);
@@ -1138,6 +1089,15 @@ export const taskService = {
       if (error && !isMissingTaskProjectsTableError(error)) {
         throw mapJunctionWriteError(error);
       }
+
+      // Unlink the legacy primary too, otherwise the next read revives the removed link.
+      const { error: primaryError } = await (options?.supabase ?? createClient())
+        .from("tasks")
+        .update({ project_id: projectIds[0] ?? null })
+        .eq("user_id", userId)
+        .eq("id", taskId)
+        .in("project_id", projectIdsToRemove);
+      if (primaryError) throw mapJunctionWriteError(primaryError);
     }
 
     await this.syncTaskStatusFromContext(userId, taskId, options);
@@ -1145,9 +1105,11 @@ export const taskService = {
 
   /** Re-derive a task's status from its current area + goal + project + due_date context. */
   async syncTaskStatusFromContext(userId: string, taskId: string, options?: ServiceOptions): Promise<void> {
+    if (options?.statusAlreadyDerived) return;
     const { data: task, error: fetchError } = await (options?.supabase ?? createClient())
       .from("tasks")
       .select("status, area_id, project_id, due_date")
+      .eq("user_id", userId)
       .eq("id", taskId)
       .maybeSingle();
 
@@ -1159,7 +1121,6 @@ export const taskService = {
     // Terminal states are preserved: a completed/archived task is not
     // pulled back to inbox/todo by a later link/unlink.
     if (
-      task.status === TASK_STATUS.TODO ||
       task.status === TASK_STATUS.IN_PROGRESS ||
       task.status === TASK_STATUS.COMPLETED ||
       task.status === TASK_STATUS.ARCHIVED
@@ -1232,9 +1193,7 @@ export const taskService = {
    * caller-supplied status override was wired in.
    *
    * Per-row status updates are issued (not a blanket update to a single
-   * value) because the derived status can vary: a task with only a due
-   * date should be `todo`, a task with no context should be `inbox`,
-   * a task with both a project and a due date is still `todo`, etc.
+   * value) because a due date and a context link are both required.
    */
   async backfillStaleStatuses(userId: string, options?: ServiceOptions): Promise<number> {
     const { data, error } = await (options?.supabase ?? createClient())
@@ -1258,7 +1217,7 @@ export const taskService = {
 
     // Batch every junction read with a single .in(ids) query instead of three
     // per-row lookups (the old loop was O(rows) round trips). Derive in memory.
-    const supabase = createClient();
+    const supabase = options?.supabase ?? createClient();
     const [areaLinks, goalLinks, projectLinks] = await Promise.all([
       supabase.from("task_areas").select("task_id, area_id").in("task_id", taskIds),
       supabase.from("goal_tasks").select("task_id, goal_id").in("task_id", taskIds),

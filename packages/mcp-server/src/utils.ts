@@ -31,18 +31,6 @@ export const bulkIdsField = z
   .max(MAX_BULK_IDS)
   .describe(`One or more entity ids (max ${MAX_BULK_IDS}).`);
 
-/**
- * Require explicit confirm:true for irreversible bulk deletes so agents cannot
- * mass-delete from prompt injection alone without an explicit user-approved arg.
- */
-export function requireDestructiveConfirm(confirm: boolean | undefined): void {
-  if (confirm !== true) {
-    throw new Error(
-      'Destructive bulk action requires confirm: true. Ask the user to confirm before deleting permanently.',
-    );
-  }
-}
-
 export interface ToolTextResult {
   [key: string]: unknown;
   content: { type: "text"; text: string }[];

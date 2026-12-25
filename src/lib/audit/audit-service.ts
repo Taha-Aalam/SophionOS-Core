@@ -122,6 +122,8 @@ export interface ListAuditEventsQuery {
   keyId?: string | null;
   eventType?: string | null;
   since?: string | null;
+  until?: string;
+  confirmed?: boolean;
 }
 
 export async function listAuditEventsForUser(
@@ -141,8 +143,11 @@ export async function listAuditEventsForUser(
     )
     .eq("clerk_user_id", userId)
     .order("occurred_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(from, to);
 
+  if (query.confirmed) q = q.eq("metadata->>result", "success").eq("actor_type", "api_key");
+  if (query.until) q = q.lt("occurred_at", query.until);
   if (query.keyId) {
     q = q.eq("api_key_id", query.keyId);
   }
