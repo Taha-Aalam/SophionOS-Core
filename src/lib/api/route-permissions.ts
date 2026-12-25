@@ -49,6 +49,7 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
 
   // Notes
   "notes": { readScope: "notes:read", writeScope: "notes:write" },
+  "notes/workspace": { readScope: "notes:read", writeScope: "notes:write" },
   "notes/:id": { readScope: "notes:read", writeScope: "notes:write", isDestructive: true },
   "notes/:id/archive": { writeScope: "archive:write", isArchive: true },
   "notes/:id/restore": { writeScope: "archive:write", isArchive: true },

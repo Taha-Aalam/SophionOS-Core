@@ -281,6 +281,14 @@ export class SophionOSClient {
 
   // ---- notes --------------------------------------------------------------
 
+  workspace = {
+    read: (query: Query) => this.get("/notes/workspace", query),
+    save: async (body: Record<string, unknown>) => {
+      const note = await this.post<{ id: string }>("/notes/workspace", body);
+      return { ...note, url: new URL("/notes/" + encodeURIComponent(note.id), this.baseUrl).href };
+    },
+  };
+
   notes = {
     list: (q?: {
       notebook?: string;

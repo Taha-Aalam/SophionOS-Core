@@ -226,9 +226,9 @@ export async function authorizeApiRequest(request: NextRequest): Promise<AuthRes
   if (ctx && result.type === "api_key" && isWriteMethod(request.method)) {
     ctx.auditMutation = async response => {
       const [, , , entityType, pathId] = new URL(request.url).pathname.split("/");
-      let id = pathId;
+      let id = ctx.route.endsWith("/notes/workspace") ? undefined : pathId;
       let action = "api_key_mutation";
-      if (response?.ok && (!pathId || ctx.route.endsWith("/work"))) {
+      if (response?.ok && (!id || ctx.route.endsWith("/work"))) {
         const envelope = await response.clone().json().catch(() => null);
         if (envelope?.data?.replayed === true) return;
         id ??= envelope?.data?.id;

@@ -4,7 +4,7 @@
 
 The `packages/mcp-server` package talks to SophionOS over the REST API with an
 API key. Discovery reflects the connected key and the user's write settings.
-Standard presets expose 25 read-only tools, 39 with limited writes or 63 with
+Standard presets expose 30 read-only tools, 47 with limited writes or 71 with
 full writes. Reconnect after changes to refresh discovery. Core checks access
 again on every request.
 
@@ -78,10 +78,48 @@ verify delivery through its separately authorized channel. SophionOS cannot
 dispatch messages or independently authenticate a client's assertion of
 approval or delivery. Use a distinct revocable key per agent for attribution.
 
+## Work notes
+
+Ask “Save a handoff for the Quote task in Launch.” Open the returned note
+link to check the outcome, evidence and next step. In another connected
+assistant ask “Resume Quote in Launch. What changed?” Both assistants need
+access to the same account. Files and external tools need separate access.
+
+| Request | What the assistant uses |
+| --- | --- |
+| Resume a task or catch up on a project | `resume_task` and `get_project_context` read current work, project memory, applicable preferences, decisions and open items |
+| Capture a stopping point | `create_handoff` adds a new note. The latest is selected by creation time, even if someone edits an older one |
+| Decide or reconsider | `record_decision` saves a pending, accepted or rejected choice and its rationale. Use `supersedes_id` in the same scope to replace a choice and keep the original |
+| Check what's waiting | `get_pending_decisions` lists pending choices, blockers, reviews and delegations. A review or resolution can close an open item with `resolves_id` |
+| Review progress | `get_changes_since` reads task revisions, work events, linked notes and current task dates from a handoff or ISO start through an optional exclusive end. Use local week boundaries for weekly summaries |
+| Set preferences | `get_working_preferences` reads task, project, area and personal preferences, in that order. Conflicting modes at the same level fall back to manual |
+
+Use `save_work_note` for project memory, task briefs, working preferences,
+journals, experiments, lessons, blockers, reviews, delegations, resolutions,
+playbooks and reports. Replace memory, brief or preferences only with the
+latest `expected_updated_at`. Give each write a fresh UUID idempotency_key,
+reusing it for identical retries. An edit conflict requires a fresh read.
+The sole project of a task is linked automatically. Choose a project for a
+task with multiple links. Notes remain editable in Notes. Ordinary edits
+change the text. Use the dedicated tools for changes of state or recording mode.
+
+The skill defaults to assisted recording, which asks before discretionary
+saves. Manual requires an explicit request. Automatic applies only to agreed
+events while the assistant is running. The setting lives in a Preferences
+note under `metadata.workspace.recording_mode`. The skill forbids recording
+credentials and transcripts in any mode. The API accepts free text from
+authorized clients and cannot guarantee redaction for clients that ignore
+the skill. These conventions guide the assistant.
+They do not start background jobs, detect a closed chat, send messages or
+launch another agent. The assistant previews a playbook and uses existing
+task tools for approved steps. Reports reflect surviving records and current
+links. They cannot reconstruct deleted records or earlier edits to note text.
+
 ## Upgrade and check
 
-Apply `20261225000000_mcp_workflows.sql` and
-`20261225000001_recurring_task_api_actor.sql` in order, deploy Core, then
+Apply `20261225000000_mcp_workflows.sql`,
+`20261225000001_recurring_task_api_actor.sql` and
+`20261225000002_workspace_notes.sql` in order, deploy Core, then
 upgrade the MCP package and reconnect. A server receiving no scopes from
 older Core versions defaults to read-only discovery. History starts on upgrade.
 
