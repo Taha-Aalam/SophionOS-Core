@@ -76,8 +76,13 @@ it.each(["read_only", "write_limited", "write_enabled"])("advertises usable acti
     expect(names.filter(name => /^(bulk_|delete_)/.test(name))).toEqual([]);
     expect(names.includes("create_project")).toBe(mode === "write_enabled");
     expect(names.includes("unlink_area")).toBe(mode === "write_enabled");
+    expect(names).toHaveLength(mode === "read_only" ? 30 : mode === "write_limited" ? 47 : 71);
+    expect(names).toContain("resume_task");
+    for (const name of ["create_handoff", "record_decision", "save_work_note"]) {
+      expect(names.includes(name)).toBe(mode !== "read_only");
+    }
     if (mode === "read_only") {
-      expect(names.every(name => /^(list_|get_|search|knowledge_search)/.test(name))).toBe(true);
+      expect(names.every(name => /^(list_|get_|resume_task|search|knowledge_search)/.test(name))).toBe(true);
     } else {
       const result = await client.callTool({ name: "complete_task", arguments: { ids: ["task1"] } });
       expect(result.content).toMatchObject([{ text: expect.stringContaining("task1") }]);

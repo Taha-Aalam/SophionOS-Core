@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SophionOSClient } from "./client.js";
+import { registerWorkspaceTools } from "./tools/workspace.js";
 import { registerCoreTools } from "./tools/core.js";
 import { registerKnowledgeTools } from "./tools/knowledge.js";
 import { registerLinkTools } from "./tools/links.js";
@@ -31,6 +32,7 @@ export function createServer(client: SophionOSClient): McpServer {
   );
 
   registerCoreTools(server, client);
+  registerWorkspaceTools(server, client);
   registerKnowledgeTools(server, client);
   registerLinkTools(server, client);
   registerParityTools(server, client);

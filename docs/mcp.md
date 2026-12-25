@@ -4,7 +4,7 @@
 
 The `packages/mcp-server` package talks to SophionOS over the REST API with an
 API key. Discovery reflects the connected key and the user's write settings.
-Standard presets expose 25 read-only tools, 39 with limited writes or 63 with
+Standard presets expose 30 read-only tools, 47 with limited writes or 71 with
 full writes. Reconnect after changes to refresh discovery. Core checks access
 again on every request.
 
@@ -78,10 +78,72 @@ verify delivery through its separately authorized channel. SophionOS cannot
 dispatch messages or independently authenticate a client's assertion of
 approval or delivery. Use a distinct revocable key per agent for attribution.
 
+## Work notes
+
+Ask “Save a handoff for the Quote task in Launch.” Open the returned note
+link to check the outcome, evidence and next step. In another connected
+assistant ask “Resume Quote in Launch. What changed?” Both assistants need
+access to the same account. Files and external tools need separate access.
+
+| Request | What the assistant uses |
+| --- | --- |
+| Resume a task or catch up on a project | `resume_task` and `get_project_context` read current work, project memory, applicable preferences, decisions and open items |
+| Capture a stopping point | `create_handoff` adds a new note. The latest is selected by creation time, even if someone edits an older one |
+| Decide or reconsider | `record_decision` saves a pending, accepted or rejected choice and its rationale. Use `supersedes_id` in the same scope to replace a choice and keep the original |
+| Check what's waiting | `get_pending_decisions` lists pending choices, blockers, reviews and delegations. A review or resolution can close an open item with `resolves_id` |
+| Review progress | `get_changes_since` reads task revisions, work events, linked notes and current task dates from a handoff or ISO start through an optional exclusive end. Use local week boundaries for weekly summaries |
+| Set preferences | `get_working_preferences` reads task, project, area and personal preferences, in that order. Conflicting modes at the same level fall back to manual |
+
+Use `save_work_note` for project memory, task briefs, working preferences,
+journals, experiments, lessons, blockers, reviews, delegations, resolutions,
+playbooks and reports. Replace memory, brief or preferences only with the
+latest `expected_updated_at`. Give each write a fresh UUID idempotency_key,
+reusing it for identical retries. An edit conflict requires a fresh read.
+The sole project of a task is linked automatically. Choose a project for a
+task with multiple links. Notes remain editable in Notes. Ordinary edits
+change the text. Use the dedicated tools for changes of state or recording mode.
+
+### Progress and interruptions
+
+The setting lives in a Preferences note under `metadata.workspace.recording_mode`.
+For discretionary notes, Assisted (default) asks before saving, Manual requires
+a request, and Automatic covers agreed events. Checkpoint behavior is separate.
+
+| Mode | After each completed step | Near context limit, compaction or credit exhaustion |
+| --- | --- | --- |
+| Assisted or Automatic | Update progress immediately | Save a full handoff immediately without waiting for a request |
+| Manual | Ask once for permission to keep updating progress | Ask first if there is time for a reply and a write. Otherwise save while a tool call remains and disclose the exception in the final message |
+
+A completed decision, file change or verification run updates a short linked
+`save_work_note` of kind `checkpoint`. Reuse the last `updated_at` or
+`resume_task.checkpoint_updated_at` as `expected_updated_at` for the next
+update. A new full handoff supersedes earlier progress without deleting it.
+
+The assistant judges remaining context and reacts to client warnings while
+running. It calls `create_handoff` with `trigger` set to `context_limit`,
+`compaction` or `credit_exhaustion`. The note identifies the interruption
+and records completed work, work in progress, decisions, failed attempts and
+the next action. Explicit handoffs omit the trigger. `resume_task` returns
+the latest full handoff with its trigger, any newer progress checkpoint and
+a `verify_first` instruction for interrupted or partial work. Check actual
+files and task state before acting. The prior session may have stopped mid-step.
+
+No background job watches the client. Without warning or a recent checkpoint,
+the assistant can only reconstruct the last minutes from available activity
+history and current evidence. Recovery is not guaranteed. Saves require an
+identified task and permission to write. The skill forbids credentials and
+transcripts in every mode. The API cannot guarantee redaction for clients
+that ignore the skill. Checkpoints never send messages or launch agents.
+
+The assistant previews a playbook and uses existing
+task tools for approved steps. Reports reflect surviving records and current
+links. They cannot reconstruct deleted records or earlier edits to note text.
+
 ## Upgrade and check
 
-Apply `20261225000000_mcp_workflows.sql` and
-`20261225000001_recurring_task_api_actor.sql` in order, deploy Core, then
+Apply `20261225000000_mcp_workflows.sql`,
+`20261225000001_recurring_task_api_actor.sql` and
+`20261225000002_workspace_notes.sql` in order, deploy Core, then
 upgrade the MCP package and reconnect. A server receiving no scopes from
 older Core versions defaults to read-only discovery. History starts on upgrade.
 

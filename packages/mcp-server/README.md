@@ -173,8 +173,8 @@ Sending requires a separate messaging integration.
 ## Tools
 
 The health probe supplies effective permissions. A read-only connection exposes
-25 tools, limited writes expose 39, and full standard write access exposes the
-63 below. Reconnect after changing permissions. Older Core versions without
+30 tools, limited writes expose 47, and full standard write access exposes the
+71 below. Reconnect after changing permissions. Older Core versions without
 scope discovery default to read-only tools.
 
 **Core PARA** (`tools/core.ts`, 17)
@@ -207,6 +207,12 @@ scope discovery default to read-only tools.
   `unlink_project`, `link_task`, `unlink_task`, `unlink_contact_from_project`,
   `unlink_contact_from_task`, `update_area`
 
+**Cross-session work** (`tools/workspace.ts`, 8)
+
+- `resume_task`, `get_project_context`, `get_changes_since`,
+  `get_pending_decisions`, `get_working_preferences`, `create_handoff`,
+  `record_decision`, `save_work_note`
+
 ### Access and workflows
 
 - Permanent deletion stays in the dashboard. No standard key has bulk access.
@@ -219,10 +225,26 @@ scope discovery default to read-only tools.
   and confirmed delivery through another channel. The server never sends.
 - `get_dashboard_activity` with `confirmed=true` reports successful API-key
   operations. Use a separate key per agent and filter with `agent="me"`.
-- For self-hosting, apply the two `20261225` Core migrations and upgrade the
+- For self-hosting, apply the three `20261225` Core migrations and upgrade the
   API before connecting this version of the package.
 
+### Checkpoints
+
+During ongoing task work the skill updates one short progress note after
+meaningful steps. At a context, compaction or credit warning it saves a full
+handoff immediately in Assisted and Automatic. Manual asks first when a reply
+is possible. With no reply turn left, the assistant saves if it still has
+tool access and reports the exception. On resume, verify files and task state
+before continuing. If the session dies without warning or a recent checkpoint,
+recovery from activity history may be incomplete.
+
 ### Example prompts
+
+- "Save a handoff for Quote and give me the link to the note."
+- "Resume Quote. What changed while I was away?"
+- "Record why we chose EUR and what would make us reconsider."
+- "Show unresolved choices and review requests for Launch."
+- "Preview the quote playbook and skip steps we already finished."
 
 - "Create a task called Review pitch deck, high priority, due Friday."
 - "What are my tasks for today?"

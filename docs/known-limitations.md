@@ -20,8 +20,8 @@ names may change without a long deprecation window.
 
 Verified against this tree:
 
-- **Surface** varies by connection. The 91 REST route files under `src/app/api/v1`
-  support 25 read-only tools, 39 with limited write access and 63 with
+- **Surface** varies by connection. The 92 REST route files under `src/app/api/v1`
+  support 30 read-only tools, 47 with limited write access and 71 with
   full standard write access. See [MCP](mcp.md) for details.
 - **Key handling**: API keys are stored as SHA-256 hashes, displayed once at
   creation, and revocable (`src/lib/api/api-key-service.ts`). A MCP client

@@ -185,6 +185,150 @@ it.skipIf(process.env.SOPHIONOS_LOCAL_MCP_TEST !== "1")("shares confirmed outcom
     await limited.call("complete_task", { ids: [recurring.id] });
     expect((await b("list_tasks", { name: "Repeat" })).pagination.total).toBe(2);
     expect((await b("get_dashboard")).stats).toMatchObject({ completedThisWeek: 1 });
+
+    const scope = { task_id: id };
+    const key = () => ({ idempotency_key: crypto.randomUUID() });
+    const checkpoint = { ...scope, ...key(), completed: "Compared offers", next_step: "Check taxes", verification: "Two quotes" };
+    const handoff = await a("create_handoff", checkpoint);
+    expect(handoff.url).toBe("http://localhost/notes/" + handoff.id);
+    expect(await b("get_note", { id: handoff.id })).toMatchObject({
+      linkedTaskIds: [id], linkedProjectIds: [project.id], content: expect.stringContaining("Check taxes"),
+    });
+    expect((await a("create_handoff", checkpoint)).id).toBe(handoff.id);
+    await a("create_handoff", { ...checkpoint, completed: "Changed" }, "409");
+    await a("create_handoff", { ...checkpoint, ...key(), task_id: fixed.id, project_id: project.id }, "409");
+    const choice = { ...scope, title: "Currency", decision: "EUR", rationale: "Customer request" };
+    const pending = await a("record_decision", { ...choice, ...key(), state: "pending" });
+    expect((await b("get_pending_decisions", scope)).decisions).toMatchObject([{ id: pending.id }]);
+    const accepted = await b("record_decision", { ...choice, ...key(), state: "accepted", supersedes_id: pending.id });
+    await a("record_decision", { ...choice, ...key(), state: "accepted", supersedes_id: pending.id }, "409");
+    expect((await b("get_pending_decisions", scope)).decisions).toEqual([]);
+    const resumed = await reader.call("resume_task", scope);
+    expect(resumed).toMatchObject({
+      task: { id }, handoff: { id: handoff.id, actor: "Planner", content: expect.stringContaining("Two quotes") },
+      decisions: [{ id: accepted.id, actor: "Reviewer" }],
+    });
+    expect((await b("get_note", { id: pending.id })).content).toContain("EUR");
+    expect((await b("get_project_context", { project_id: project.id })).decisions).toMatchObject([{ id: accepted.id }]);
+
+    const plan = { project_id: project.id };
+    const save = (kind: string, fields = {}, failure?: string) => a("save_work_note",
+      { ...key(), kind, title: kind, content: "Summary", ...fields }, failure);
+    const memory = await save("project_memory", plan);
+    await save("project_memory", plan, "409");
+    const revision = { ...plan, expected_updated_at: memory.updated_at, content: "Deliver by Friday" };
+    expect((await save("project_memory", revision)).id).toBe(memory.id);
+    await save("project_memory", revision, "409");
+    const brief = await save("task_brief", { ...scope, content: "Done when customer confirms" });
+    const projectChoice = await b("record_decision", { ...plan, ...key(), title: "Locale", decision: "English",
+      rationale: "Shared language", state: "accepted" });
+    const blocker = await save("blocker", scope);
+    const experiment = await save("experiment", { ...scope, content: "Discount failed" });
+    await save("lesson", scope);
+    await save("journal", scope);
+    await a("update_task", { id, due_date: monday });
+    const evidence = await a("record_task_work", { ...work, ...key(), body: "Tax calculation" });
+    const delta = await b("get_changes_since", { handoff_id: handoff.id });
+    expect(delta.work).toMatchObject([{ action: "result", note_id: evidence.note_id, api_key_id: first.keyId }]);
+    expect(delta.linked_notes.map(n => n.id)).toContain(evidence.note_id);
+    expect(delta.revisions).toMatchObject([{ actor: "Planner", after: { due_date: monday } }]);
+    expect(delta.notes.map(n => n.id)).toContain(experiment.id);
+    expect(delta.notes.map(n => n.id)).not.toContain(handoff.id);
+    await b("get_changes_since", { ...scope }, "400");
+    expect((await b("get_pending_decisions", plan)).open).toMatchObject([{ id: blocker.id }]);
+    await save("resolution", { ...scope, resolves_id: blocker.id });
+    expect((await b("get_pending_decisions")).open).toEqual([]);
+    const current = await b("resume_task", scope);
+    expect(current).toMatchObject({ memory: { id: memory.id, content: expect.stringContaining("Friday") },
+      brief: { id: brief.id }, decisions: [{ id: projectChoice.id }, { id: accepted.id }], recording_mode: "assisted" });
+    expect(current.changes.revisions).toEqual(delta.revisions);
+    expect(current.changes.notes.map(n => n.id)).toContain(experiment.id);
+    expect(current.changes.linked_notes.map(n => n.id)).toContain(evidence.note_id);
+    const latest = await limited.call("create_handoff", { ...checkpoint, ...key(), next_step: "Get approval" });
+    await a("update_note", { id: handoff.id, content: "Old copy" });
+    expect((await b("resume_task", scope)).handoff.id).toBe(latest.id);
+    await expect(reader.api.workspace.save({ ...checkpoint, kind: "handoff" })).rejects.toMatchObject({ status: 403 });
+    await save("task_brief", { task_id: crypto.randomUUID() }, "404");
+
+    const review = await save("review_request", scope);
+    const delegation = await save("delegation", { ...scope, assigned_to: "Reviewer" });
+    await save("review", { ...scope, resolves_id: review.id });
+    expect((await b("get_pending_decisions", scope)).open).toMatchObject([{ id: delegation.id, assigned_to: "Reviewer" }]);
+    await save("resolution", { ...scope, resolves_id: delegation.id });
+    const playbook = await save("playbook", plan);
+    await save("preferences", { recording_mode: "manual" });
+    await save("preferences", { area_id: area.id, recording_mode: "assisted" });
+    await save("preferences", { ...plan, recording_mode: "automatic" });
+    await save("preferences", { ...scope, recording_mode: "manual" });
+    expect((await b("get_working_preferences", scope)).preferences).toHaveLength(4);
+    expect((await b("get_working_preferences")).recording_mode).toBe("manual");
+    expect((await b("get_working_preferences", plan)).recording_mode).toBe("automatic");
+    expect((await b("resume_task", scope)).recording_mode).toBe("manual");
+    expect((await b("get_project_context", plan)).playbooks).toMatchObject([{ id: playbook.id }]);
+    const weekly = await b("get_changes_since", { ...plan, since: handoff.created_at, until: latest.created_at });
+    expect(weekly.tasks).toMatchObject([{ id }]);
+    expect(weekly.notes.map(n => n.id)).not.toContain(latest.id);
+    await save("progress_report", { ...plan, content: "Quotes compared" });
+    // Simulate a client warning mid-step. A different, read-only assistant resumes.
+    const interrupted = { task_id: fixed.id, ...key(), trigger: "context_limit", completed: "Compared offers",
+      in_progress: "Editing quote.md", decisions: "Choose EUR", failed_attempts: "Discount declined",
+      next_step: "Check the tax calculation" };
+    const auto = await limited.call("create_handoff", interrupted);
+    const recovery = await reader.call("resume_task", { task_id: fixed.id });
+    expect(recovery.handoff).toMatchObject({ id: auto.id, trigger: "context_limit" });
+    expect(recovery.verify_first).toMatch(/verify.*files.*state.*before/i);
+    for (const phrase of ["Auto-saved due to context limit", interrupted.completed, interrupted.in_progress,
+      interrupted.decisions, interrupted.failed_attempts, interrupted.next_step]) {
+      expect(recovery.handoff.content).toContain(phrase);
+    }
+    expect((await limited.call("create_handoff", interrupted)).id).toBe(auto.id);
+    expect(current.verify_first).toBeUndefined();
+    const step = { ...scope, title: "Quote progress", content: "Edited quote.md. Next check tax." };
+    const firstStep = await save("checkpoint", step);
+    const nextStep = { ...step, expected_updated_at: firstStep.updated_at, content: "Tax verified. Next confirm amount." };
+    const secondStep = await save("checkpoint", nextStep);
+    expect(secondStep.id).toBe(firstStep.id);
+    await save("checkpoint", nextStep, "409");
+    const ongoing = await b("resume_task", scope);
+    expect(ongoing.handoff.id).toBe(latest.id);
+    expect(ongoing.checkpoint).toMatchObject({ id: firstStep.id, content: expect.stringContaining(nextStep.content) });
+    expect(ongoing.verify_first).toContain("before acting");
+    await save("checkpoint", plan, "400");
+    for (const trigger of ["compaction", "credit_exhaustion"]) {
+      await a("create_handoff", { ...interrupted, ...key(), trigger });
+      expect((await b("resume_task", { task_id: fixed.id })).handoff.trigger).toBe(trigger);
+    }
+    const final = await a("create_handoff", { ...checkpoint, ...key() });
+    const afterStop = await b("resume_task", scope);
+    expect(afterStop.handoff.id).toBe(final.id);
+    expect(afterStop.checkpoint).toBeUndefined();
+    expect(afterStop.checkpoint_updated_at).toBe(secondStep.updated_at);
+    expect(afterStop.verify_first).toBeUndefined();
+    const secondProject = await a("create_project", { name: "Separate" });
+    await a("link_project", { entity: "task", id, project_id: secondProject.id });
+    await b("resume_task", scope, "400");
+    await a("create_handoff", { ...checkpoint, ...key() }, "409");
+    const otherScope = { ...scope, project_id: secondProject.id };
+    const separate = await b("create_handoff", { ...checkpoint, ...otherScope, ...key() });
+    expect((await b("resume_task", { ...scope, ...plan })).handoff.id).toBe(final.id);
+    const separateResume = await b("resume_task", otherScope);
+    expect(separateResume.handoff.id).toBe(separate.id);
+    expect(separateResume.context.notes.map(n => n.id)).not.toContain(latest.id);
+    expect(separateResume.decisions).toEqual([]);
+    await save("task_brief", { ...otherScope, content: "Separate brief" });
+    expect((await b("resume_task", { ...scope, ...plan })).brief.id).toBe(brief.id);
+    await a("unlink_task", { entity: "note", id: separate.id, task_id: id });
+    expect((await b("resume_task", otherScope)).handoff).toBeUndefined();
+    const outsider = "user_" + crypto.randomUUID();
+    try {
+      const foreign = await db.from("tasks").insert({ user_id: outsider, name: "Private" }).select("id").single().throwOnError();
+      await a("create_handoff", { ...checkpoint, ...key(), task_id: foreign.data.id }, "404");
+      await b("resume_task", { task_id: foreign.data.id }, "404");
+      await expect(first.api.workspace.save({ ...checkpoint, ...key(), kind: "handoff", actor: "Someone else" }))
+        .rejects.toMatchObject({ status: 400 });
+    } finally {
+      await db.from("tasks").delete().eq("user_id", outsider).throwOnError();
+    }
   } finally {
     await Promise.all(clients.map(c => c.close()));
     await db.from("audit_events").delete().eq("clerk_user_id", user_id).throwOnError();
