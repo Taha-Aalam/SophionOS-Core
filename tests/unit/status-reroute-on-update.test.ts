@@ -309,3 +309,19 @@ describe("status re-routing on update", () => {
     expect((firstUpdate.args[0] as any).status).toBe(RESOURCE_STATUS.INBOX);
   });
 });
+
+describe("partial updates retain stored context", () => {
+  it.each([
+    [taskService, { ...fullTaskRow, area_id: "health" }, { due_date: "2030-01-05" }],
+    [projectService, { ...fullProjectRow, area_id: "work", start_date: "2030-01-01" }, { due_date: "2030-01-05" }],
+    [noteService, { ...fullNoteRow, area_id: "work" }, { topic_id: null }],
+    [resourceService, { ...fullResourceRow, area_id: "work" }, { topic_id: null }],
+    [taskService, { ...fullTaskRow, status: "in_progress" }, { due_date: null }],
+    [noteService, { ...fullNoteRow, status: "active" }, { topic_id: null }],
+  ] as const)("keeps the workflow for $1.id", async (service, row, patch) => {
+    const client = makeClient();
+    client._setTerminal("single", row);
+    await service.update(userId, row.id, patch, { supabase: client });
+    expect(client.update.mock.calls[0][0].status ?? row.status).toBe(row.status);
+  });
+});

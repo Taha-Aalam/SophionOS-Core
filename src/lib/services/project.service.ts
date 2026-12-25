@@ -2,7 +2,7 @@ import { createClient } from "../supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreateProjectInput, Project, UpdateProjectInput } from "../types/domain.types";
 import { createProjectSchema, updateProjectSchema } from "../validators/project.schema";
-import { DatabaseError, NotFoundError } from "../api/error-handler";
+import { DatabaseError, NotFoundError, ValidationError } from "../api/error-handler";
 import { generateSlug } from "../utils";
 import { assertOwnedIds, mapJunctionWriteError } from "../api/ownership";
 import { LIST_SAFETY_CAP, PROJECT_STATUS, type ProjectStatus } from "../utils/constants";
@@ -116,7 +116,7 @@ function extractProjectAreaIds<TInput extends { area_id?: string | null; area_id
   // ensures either field works.
   const hasAreaIds = Array.isArray(area_ids) && area_ids.length > 0;
   const hasAreaId = typeof area_id === "string" && area_id.length > 0;
-  if (hasAreaIds || hasAreaId) {
+  if (area_ids !== undefined || area_id !== undefined) {
     const normalizedAreaIds = dedupeAreaIds([
       ...(hasAreaIds ? area_ids : []),
       ...(hasAreaId ? [area_id] : []),
@@ -398,7 +398,7 @@ async function hydrateProjectRollupCounts(projects: Project[], options?: Service
           .select("id, is_completed, is_archived")
           .in("id", allGoalIds)
       : Promise.resolve({ data: [] as Array<{ id: string; is_completed: boolean; is_archived: boolean }> }),
-    supabase.rpc("project_progress_summary", { p_project_ids: projectIds, p_user_id: options?.userId }),
+    supabase.rpc("project_progress_summary", { p_project_ids: projectIds, p_user_id: options?.userId ?? projects[0].user_id }),
   ]);
 
   const summaryError = (summaryResult as { error?: { message: string } | null }).error;
@@ -765,46 +765,27 @@ export const projectService = {
       await assertOwnedIds(options?.supabase ?? createClient(), "goals", userId, goalIds, "Goal");
     }
 
-    const hasProjectUpdates = Object.keys(projectInput).length > 0;
-    const projectInputWide = projectInput as Record<string, unknown> & {
-      status?: ProjectStatus;
-    };
-
-    // Re-derive the status whenever the project's context changes. The
-    // caller may pass a stale `status` (e.g. the dialog default
-    // `planning`) — the context (area/goal + start_date/due_date) is the
-    // source of truth for the inbox/planning split, and a stale bucket
-    // should be corrected.
-    //
-    // User-picked states (active, completed, on_hold) are preserved: once
-    // a project has been moved into a workflow state, inbox/planning logic
-    // no longer applies.
-    const updateInput = projectInput as {
-      start_date?: string | null;
-      due_date?: string | null;
-    };
-    const datesChanged =
-      updateInput.start_date !== undefined || updateInput.due_date !== undefined;
-    const touchesContext =
-      areaIds !== undefined || goalIds !== undefined || datesChanged;
-    const preservesTerminal =
-      projectInputWide.status === PROJECT_STATUS.ACTIVE ||
-      projectInputWide.status === PROJECT_STATUS.COMPLETED ||
-      projectInputWide.status === PROJECT_STATUS.ON_HOLD;
-
-    if (touchesContext && !preservesTerminal) {
-      const derived = deriveProjectStatus({
-        area_ids: areaIds,
-        goal_ids: goalIds,
-        start_date: updateInput.start_date ?? validated.start_date,
-        due_date: updateInput.due_date ?? validated.due_date,
-      });
-      if (derived !== projectInputWide.status) {
-        projectInputWide.status = derived;
+    const changesDates = validated.start_date !== undefined || validated.due_date !== undefined;
+    const changesLinks = areaIds !== undefined || goalIds !== undefined;
+    const autoStatus = !validated.status || validated.status === PROJECT_STATUS.INBOX ||
+      validated.status === PROJECT_STATUS.PLANNING;
+    if (changesDates || (changesLinks && autoStatus)) {
+      const current = await this.getById(userId, id, options);
+      const start = validated.start_date === undefined ? current.start_date : validated.start_date;
+      const due = validated.due_date === undefined ? current.due_date : validated.due_date;
+      if (start && due && start > due) throw new ValidationError("Due date cannot be before the start date");
+      const status = validated.status ?? current.status;
+      if (status === PROJECT_STATUS.PLANNING || status === PROJECT_STATUS.INBOX) {
+        Object.assign(projectInput, { status: deriveProjectStatus({
+          area_ids: areaIds ?? current.linkedAreaIds,
+          goal_ids: goalIds ?? current.linkedGoalIds,
+          start_date: start,
+          due_date: due,
+        }) });
       }
     }
 
-    const project = hasProjectUpdates
+    const project = Object.keys(projectInput).length > 0
       ? await runWriteProjectQuery(
           (selectClause) =>
             (options?.supabase ?? createClient())

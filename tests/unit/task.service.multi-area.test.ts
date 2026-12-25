@@ -292,6 +292,7 @@ describe("taskService – multi-area update", () => {
       .mockImplementationOnce(() => areaDeleteClient)
       .mockImplementation(() => makeDefaultClient());
 
+    vi.spyOn(taskService, "getById").mockResolvedValueOnce(taskRow as never);
     await taskService.update(userId, taskId, {
       name: "Updated Task",
       area_ids: [areaB, areaC],

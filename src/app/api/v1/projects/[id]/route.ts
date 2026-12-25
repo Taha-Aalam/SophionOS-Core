@@ -2,8 +2,9 @@ import type { NextRequest } from "next/server";
 
 import { authorizeApiRequest } from "@/lib/api/api-auth";
 import { error, success } from "@/lib/api/api-response";
-import { validateBody } from "@/lib/api/api-validator";
-import { AppError } from "@/lib/api/error-handler";
+import { z } from "zod";
+import { validateBody, validateQuery } from "@/lib/api/api-validator";
+import { AppError, DatabaseError, ValidationError } from "@/lib/api/error-handler";
 import { rateLimit } from "@/lib/api/rate-limiter";
 import { projectService } from "@/lib/services/project.service";
 import { createDataClient } from "@/lib/supabase/server";
@@ -30,7 +31,23 @@ async function handleGet(
     const { id } = await params;
     const supabase = await createDataClient(authResult);
     const project = await projectService.getById(userId, id, { supabase, userId });
-    return success(project);
+    const { preview_start_date, preview_due_date } = validateQuery(request, z.object({
+      preview_start_date: z.iso.date().optional(),
+      preview_due_date: z.iso.date().optional(),
+    }));
+    if (!preview_start_date && !preview_due_date) return success(project);
+    const start = preview_start_date ?? project.start_date;
+    const end = preview_due_date ?? project.due_date;
+    if (start && end && start > end) throw new ValidationError("Due date precedes start date");
+    const { data, error: dbError } = await supabase.from("tasks")
+      .select("id,name,due_date,task_projects()").eq("user_id", userId)
+      .eq("is_archived", false).eq("is_completed", false)
+      .eq("task_projects.project_id", project.id)
+      .or(`project_id.eq.${project.id},task_projects.not.is.null`)
+      .or([start && `due_date.lt.${start}`, end && `due_date.gt.${end}`].filter(Boolean).join(","))
+      .order("due_date");
+    if (dbError) throw new DatabaseError(dbError.message);
+    return success({ ...project, preview: { start_date: start, due_date: end, conflicts: data } });
   } catch (err) {
     return error(err);
   }

@@ -51,7 +51,7 @@ function registerAll(): RegisteredTool[] {
       tools.push({ name, description: def.description, inputSchema });
     },
   };
-  registerCoreTools(server as never, {} as never);
+  registerCoreTools(server as never, { scopes: new Set(["tasks:write", "projects:write", "areas:write", "goals:write", "contacts:write", "topics:write", "resources:write", "notes:write"]) } as never);
   return tools;
 }
 

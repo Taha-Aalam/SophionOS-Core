@@ -10,8 +10,9 @@ if (typeof window !== "undefined") {
   )
 }
 
-export const createAdminClient = () =>
+export const createAdminClient = (apiKeyId?: string) =>
   createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    apiKeyId ? { global: { headers: { "x-sophionos-actor": apiKeyId } } } : undefined
   )

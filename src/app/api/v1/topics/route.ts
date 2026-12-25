@@ -25,7 +25,7 @@ async function handleGet(request: NextRequest) {
     // grouped=true returns topics grouped by area.
     if (searchParams.get("grouped") === "true") {
       const groups = await topicService.getGroupedByArea(userId, opts);
-      return paginated(groups, groups.length, page, pageSize);
+      return paginated(groups, page, pageSize);
     }
 
     // Dedicated filter methods (list always enriches with counts).
@@ -40,7 +40,7 @@ async function handleGet(request: NextRequest) {
       data = await topicService.list(userId, opts);
     }
 
-    return paginated(data, data.length, page, pageSize);
+    return paginated(data, page, pageSize);
   } catch (err) {
     return error(err);
   }

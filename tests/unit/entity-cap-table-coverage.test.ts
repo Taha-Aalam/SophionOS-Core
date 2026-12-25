@@ -36,6 +36,8 @@ const EXPECTED_COUNTED_TABLES = [
  * because they are configuration, authentication, rate limits, audit logs, or taxonomy.
  */
 const EXEMPT_FROM_CAP: Record<string, true> = {
+  task_revisions: true, // revision history of an already counted task
+  task_work: true, // draft and decision events, saved results count as notes
   contact_logs: true, // owner decision 2026-11-02: activity record, not an item
   topics: true, // organizational taxonomy tag/label, not a counted content entity
   user_settings: true,

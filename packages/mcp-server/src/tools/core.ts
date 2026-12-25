@@ -48,7 +48,7 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.areas.list(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("areas:write")) server.registerTool(
     "create_area",
     {
       title: "Create Area",
@@ -86,7 +86,7 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.areas.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("archive:write")) server.registerTool(
     "archive_area",
     {
       title: "Archive Area",
@@ -99,7 +99,7 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.areas.archive(id))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("archive:write")) server.registerTool(
     "restore_area",
     {
       title: "Restore Area",
@@ -151,12 +151,13 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.goals.get(id))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("goals:write")) server.registerTool(
     "create_goal",
     {
       title: "Create Goal",
       description:
-        "Create a new Goal. Before calling this tool you MUST gather the missing fields from the user by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) term — 'Is this a short-, mid-, or long-term goal?' (short/mid/long); (2) priority — 'What priority: low, medium, or high?'; (3) area links — call list_areas first, then ask 'Which of these areas should this goal link to? (pick any, or none)'; (4) target date — 'Do you want a target completion date? If yes, what date?'. For the description, always write a brief, meaningful one yourself, derived from the goal name — do not ask the user for it. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke create_goal until you have asked all four questions and recorded the user's answers.",
+        "Create an outcome with a name and a short, mid or long term. Ask for the term if unclear. Write a brief description from context and do not ask the user for it. Use known links and omit unknown optional fields.\n" +
+        "Only for user-requested guided setup, you MUST ask ONE QUESTION AT A TIME and never bundle them into a single prompt. Cover term, priority, areas from list_areas and target date. Do not invoke create_goal until you have asked all four questions in this guided flow. Count supplied or declined answers as resolved.",
       inputSchema: {
         name: z
           .string()
@@ -165,46 +166,28 @@ export function registerCoreTools(
           .describe("Goal name."),
         term: z
           .enum(["short", "mid", "long"])
-          .describe(
-            "Time horizon (short/mid/long). You MUST ask the user to choose before calling this tool; never auto-select 'short' to skip the question.",
-          ),
+          .describe("Ask if the time horizon is unclear and never auto-select a term."),
         priority: z
           .string()
           .optional()
-          .describe(
-            "Priority (low/medium/high). Ask the user to choose before creating; do not silently default to medium.",
-          ),
-        area_id: z
-          .string()
-          .optional()
-          .describe(
-            "Single area id to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Multiple area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
+          .describe("Optional low, medium or high. Omit when unknown and never auto-select a priority."),
+        area_id: z.string().optional(),
+        area_ids: z.array(z.string()).optional(),
         description: z
           .string()
           .optional()
-          .describe(
-            "Brief, meaningful description of the goal, derived from the goal name. Always write one.",
-          ),
+          .describe("Short description based on supplied context."),
         target_date: z
           .string()
           .optional()
-          .describe(
-            "ISO date; must be in the future. Ask the user for the target completion date; skip only if they decline.",
-          ),
+          .describe("Target date (YYYY-MM-DD), today or later."),
       },
     },
     async (args): Promise<ToolTextResult> =>
       runTool(async () => jsonResult(await client.goals.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("goals:write")) server.registerTool(
     "update_goal",
     {
       title: "Update Goal",
@@ -216,7 +199,7 @@ export function registerCoreTools(
         description: z.string().optional(),
         priority: z.string().optional(),
         term: z.enum(["short", "mid", "long"]).optional(),
-        target_date: z.string().optional(),
+        target_date: z.string().nullable().optional(),
         progress: z.number().optional(),
         is_completed: z.boolean().optional(),
         is_archived: z.boolean().optional(),
@@ -254,84 +237,66 @@ export function registerCoreTools(
     {
       title: "Get Project",
       description:
-        "Get a single project with its relations and progress (task count, linked areas/goals/contacts).",
-      inputSchema: { id: entityIdField.describe("Project id or slug.") },
+        "Read a project and its progress. Supply proposed dates to preview conflicting open tasks without moving anything.",
+      inputSchema: {
+        id: entityIdField,
+        preview_start_date: z.iso.date().optional(),
+        preview_due_date: z.iso.date().optional(),
+      },
     },
-    async ({ id }): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await client.projects.get(id))),
+    async ({ id, ...preview }): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await client.projects.get(id, preview))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("projects:write")) server.registerTool(
     "create_project",
     {
       title: "Create Project",
       description:
-        "Create a new Project (a time-bound effort with an outcome). Before calling this tool you MUST gather the missing fields from the user by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) priority — 'What priority: low, medium, or high?'; (2) area links — call list_areas first, then ask 'Which of these areas should this project link to? (pick any, or none)'; (3) goal links — call list_goals first, then ask 'Which of these goals should this project support? (pick any, or none)'; (4) start date — 'Do you want a start date? If yes, what date?'; (5) due date — 'Do you want a due date? If yes, what date?'. For the description, always write a brief, meaningful one yourself, derived from the project name — do not ask the user for it. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke create_project until you have asked all five questions and recorded the user's answers.",
+        "Capture a multi-step effort. For quick capture, save the name immediately with any known details. Planning requires start_date, due_date and an area or goal. Otherwise it stays in Inbox. Write a brief description from context and do not ask the user for it.\n" +
+        "Only for user-requested guided setup, you MUST ask ONE QUESTION AT A TIME and never bundle them into a single prompt. Cover priority, areas from list_areas, goals from list_goals, start date and due date. Do not invoke create_project until you have asked all five questions in this guided flow. Count supplied or declined answers as resolved.",
       inputSchema: {
         name: z.string().min(1).max(100).describe("Project name."),
         priority: z
           .string()
           .optional()
-          .describe(
-            "Priority (low/medium/high). You MUST ask the user to choose before calling this tool; never auto-select 'medium' to skip the question.",
-          ),
-        area_id: z
-          .string()
-          .optional()
-          .describe(
-            "Single area id to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Multiple area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        goal_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Goal ids to link. Offer to link existing goals by listing them via list_goals and asking the user.",
-          ),
+          .describe("Optional low, medium or high. Omit when unknown and never auto-select a priority."),
+        area_id: z.string().optional(),
+        area_ids: z.array(z.string()).optional(),
+        goal_ids: z.array(z.string()).optional(),
         description: z
           .string()
           .optional()
-          .describe(
-            "Brief, meaningful description of the project, derived from the project name. Always write one.",
-          ),
+          .describe("Short description based on supplied context."),
         status: z.string().optional().describe("Project status."),
         start_date: z
           .string()
           .optional()
-          .describe(
-            "ISO date. Ask the user for the start date; skip only if they decline.",
-          ),
+          .describe("Start date (YYYY-MM-DD)."),
         due_date: z
           .string()
           .optional()
-          .describe(
-            "ISO date; not in the past. Ask the user for the due date; skip only if they decline.",
-          ),
+          .describe("Due date (YYYY-MM-DD), today or later."),
       },
     },
     async (args): Promise<ToolTextResult> =>
       runTool(async () => jsonResult(await client.projects.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("projects:write")) server.registerTool(
     "update_project",
     {
       title: "Update Project",
       description:
-        "Update fields on an existing project (name, description, status, priority, dates, progress).",
+        "Change a project's name, description, status, priority, dates or progress. Pass null to explicitly clear a date. Dates do not move tasks. Preview conflicts with get_project and verify the resulting status.",
       inputSchema: {
         id: entityIdField,
         name: z.string().min(1).max(100).optional(),
         description: z.string().optional(),
         status: z.string().optional(),
         priority: z.string().optional(),
-        start_date: z.string().optional(),
-        due_date: z.string().optional(),
+        start_date: z.string().nullable().optional(),
+        due_date: z.string().nullable().optional(),
         progress: z.number().min(0).max(100).optional(),
       },
     },
@@ -354,6 +319,7 @@ export function registerCoreTools(
         project_id: entityIdField.optional(),
         goal_id: entityIdField.optional(),
         contact_id: entityIdField.optional(),
+        name: z.string().trim().min(1).optional().describe("Partial task name, case insensitive."),
         focused: z.boolean().optional(),
         overdue: z.boolean().optional(),
         upcoming: z.boolean().optional(),
@@ -371,119 +337,68 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.tasks.list(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "create_task",
     {
       title: "Create Task",
       description:
-        "Create a new Task. Before calling this tool you MUST gather the missing fields from the user by asking ONE QUESTION AT A TIME — never bundle them into a single prompt, and never skip asking by auto-selecting a default. Ask in this order, waiting for the user's answer before moving to the next: (1) priority — 'What priority: low, medium, or high?'; (2) area links — call list_areas first, then ask 'Which of these areas should this task link to? (pick any, or none)'; (3) goal links — call list_goals first, then ask 'Which of these goals should this task support? (pick any, or none)'; (4) project links — call list_projects first, then ask 'Which of these projects should this task belong to? (pick any, or none)'; (5) due date — 'Do you want a due date? If yes, what date?'; (6) focus/important/urgent flags — ask as a SINGLE multiple-select question: 'Which of these apply: focused, important, urgent? (pick any, or none)' — do not ask these as three separate yes/no prompts; (7) recurring — 'Should this task repeat?'. If the user says yes to recurring, ask two follow-ups in order: the interval (repeat_every, e.g. 2) and the repeat cycle (have them select from: days, weeks, months, years, months_first_weekday, months_last_weekday, months_second_saturday, months_last_day). Recurring tasks require a due_date plus repeat_every and repeat_cycle; the next due date is computed by the system from those repeat values, not by you. For the description, always write a brief, meaningful one yourself, derived from the task name — do not ask the user for it. Only use a default for a field when the user explicitly declines or gives no signal. Do not invoke create_task until you have asked all seven questions and recorded the user's answers.",
+        "Capture an action or promise. For quick capture, save the name immediately with any known details. Omit status so the server routes it to Inbox until it has a due date and an area, goal or project. Write a brief description from context and do not ask the user for it. A recurring task requires due_date, repeat_every and repeat_cycle. The server computes the next occurrence.\n" +
+        "Only for user-requested guided setup, you MUST ask ONE QUESTION AT A TIME and never bundle them into a single prompt. Cover priority, areas from list_areas, goals from list_goals, projects from list_projects, due date, focus/important/urgent as a SINGLE multiple-select question, then recurrence. Do not invoke create_task until you have asked all seven questions in this guided flow. Count supplied or declined answers as resolved.",
       inputSchema: {
         name: z.string().min(1).max(255).describe("Task name."),
         priority: z
           .string()
           .optional()
-          .describe(
-            "Priority (low/medium/high). You MUST ask the user to choose before calling this tool; never auto-select 'medium' to skip the question.",
-          ),
-        area_id: z
-          .string()
-          .optional()
-          .describe(
-            "Single area id to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        area_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Multiple area ids to link. Offer to link existing areas by listing them via list_areas and asking the user.",
-          ),
-        project_id: z
-          .string()
-          .optional()
-          .describe(
-            "Single project id to link. Offer to link existing projects by listing them via list_projects and asking the user.",
-          ),
-        project_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Multiple project ids to link. Offer to link existing projects by listing them via list_projects and asking the user.",
-          ),
-        goal_ids: z
-          .array(z.string())
-          .optional()
-          .describe(
-            "Goal ids to link. Offer to link existing goals by listing them via list_goals and asking the user.",
-          ),
+          .describe("Optional low, medium or high. Omit when unknown and never auto-select a priority."),
+        area_id: z.string().optional(),
+        area_ids: z.array(z.string()).optional(),
+        project_id: z.string().optional(),
+        project_ids: z.array(z.string()).optional(),
+        goal_ids: z.array(z.string()).optional(),
         description: z
           .string()
           .optional()
-          .describe(
-            "Brief, meaningful description of the task, derived from the task name. Always write one.",
-          ),
+          .describe("Short description based on supplied context."),
         status: z.string().optional().describe("Task status."),
         due_date: z
           .string()
           .optional()
-          .describe(
-            "ISO date; in the future. Ask the user for the due date; skip only if they decline. Required for recurring tasks.",
-          ),
-        is_focused: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask about the focus/important/urgent flags in a single multiple-select question before creating.",
-          ),
-        is_important: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask about the focus/important/urgent flags in a single multiple-select question before creating.",
-          ),
-        is_urgent: z
-          .boolean()
-          .optional()
-          .describe(
-            "Ask about the focus/important/urgent flags in a single multiple-select question before creating.",
-          ),
+          .describe("Due date (YYYY-MM-DD), today or later. Required for recurrence."),
+        is_focused: z.boolean().optional(),
+        is_important: z.boolean().optional(),
+        is_urgent: z.boolean().optional(),
         is_recurring: z
           .boolean()
           .optional()
-          .describe(
-            "Ask the user whether the task should be recurring; if yes, capture repeat_every and repeat_cycle.",
-          ),
+          .describe("If true, supply due_date, repeat_every and repeat_cycle."),
         repeat_every: z
           .number()
           .int()
           .optional()
-          .describe(
-            "Interval for recurring tasks (e.g. 2 = every 2 units). Ask the user for the number; the system computes the next due date from repeat_every + repeat_cycle + due_date.",
-          ),
+          .describe("Positive number of units per recurrence."),
         repeat_cycle: z
           .string()
           .optional()
-          .describe(
-            "Repeat cycle for recurring tasks. Have the user select from: days, weeks, months, years, months_first_weekday, months_last_weekday, months_second_saturday, months_last_day.",
-          ),
+          .describe("One of days, weeks, months, years, months_first_weekday, months_last_weekday, months_second_saturday, months_last_day."),
       },
     },
     async (args): Promise<ToolTextResult> =>
       runTool(async () => jsonResult(await client.tasks.create(args))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "update_task",
     {
       title: "Update Task",
       description:
-        "Update fields on an existing task. Use this to toggle focus ({is_focused}), change status, priority, due date, or rename. To mark a task done, prefer complete_task.",
+        "Update one task by id. Send only the changed fields. Use null to explicitly clear a due date. Use is_completed=true to finish one task or is_focused=true to prioritize it. Check the returned status after changing the due date.",
       inputSchema: {
         id: entityIdField,
         name: z.string().min(1).max(255).optional(),
         description: z.string().optional(),
         status: z.string().optional(),
         priority: z.string().optional(),
-        due_date: z.string().optional(),
+        due_date: z.string().nullable().optional(),
         is_focused: z.boolean().optional(),
         is_important: z.boolean().optional(),
         is_urgent: z.boolean().optional(),
@@ -494,18 +409,45 @@ export function registerCoreTools(
       runTool(async () => jsonResult(await client.tasks.update(id, body))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write") && client.scopes.has("notes:write")) server.registerTool(
+    "record_task_work",
+    {
+      title: "Record Task Work",
+      description: "Save a task result as a linked note or track an exact message through draft, approval and confirmed delivery. This tool never sends. Reuse the same request key only for an identical retry. A revised draft needs fresh approval.",
+      inputSchema: {
+        id: z.uuid().describe("Task ID."),
+        action: client.scopes.has("contacts:write")
+          ? z.enum(["result", "draft", "approve", "reject", "sent"]) : z.literal("result"),
+        body: z.string().min(1).max(16000).describe("Result or exact message text."),
+        idempotency_key: z.uuid().describe("Fresh UUID per operation. Keep it on retries."),
+        expected_revision: z.int().nonnegative().describe("Zero for new work, otherwise the latest revision."),
+        work_id: z.uuid().optional().describe("Required for edits, decisions and delivery."),
+        contact_id: z.uuid().optional().describe("Linked contact for every message action."),
+        recipient: z.string().min(1).max(320).optional().describe("Exact destination for every message action."),
+        approved: z.literal(true).optional().describe("Only for approve, after explicit user approval of recipient and text."),
+        receipt: z.string().trim().min(1).max(255).optional().describe("Only for sent, use the external delivery confirmation ID."),
+      },
+    },
+    async ({ id, ...body }): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await client.tasks.work(id, body))),
+  );
+
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "complete_task",
     {
       title: "Complete Task",
       description:
-        "Mark one or more tasks as complete (max 100). Completing a task updates its parent project's progress.",
+        "Complete one task by ID. Multiple IDs require bulk write access. Check succeeded and failed separately.",
       inputSchema: {
-        ids: bulkIdsField,
+        ids: client.scopes.has("bulk:write") ? bulkIdsField : z.array(entityIdField).length(1),
       },
       annotations: { idempotentHint: true },
     },
     async ({ ids }): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await client.tasks.bulkComplete(ids))),
+      runTool(async () => {
+        if (ids.length > 1) return jsonResult(await client.tasks.bulkComplete(ids));
+        await client.tasks.update(ids[0], { is_completed: true });
+        return jsonResult({ succeeded: ids, failed: [], total: 1 });
+      }),
   );
 }

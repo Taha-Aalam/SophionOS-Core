@@ -558,6 +558,7 @@ describe("projectService", () => {
     });
     // primary-area context fetch (c5) → null; projects.area_id update (c6)
 
+    vi.spyOn(projectService, "getById").mockResolvedValueOnce(updatedProject as never);
     const result = await projectService.update(userId, projectId, {
       area_ids: [areaB],
     });

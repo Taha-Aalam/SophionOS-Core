@@ -156,28 +156,41 @@ Any host that supports stdio MCP can adapt the shared payload:
 
 Set `SOPHIONOS_API_URL` to your instance origin (no trailing slash). The examples above already show the env key; for cloud SaaS you may omit it and rely on the default `https://app.sophionos.com`.
 
+## Assistant skill
+
+The server includes the [SophionOS skill](skills/sophionos/SKILL.md) in its MCP
+initialization instructions. Reconnect after updating the server. If your client
+ignores server instructions, it can read the Markdown resource
+`sophionos://skills/sophionos/SKILL.md` or load the bundled `skills/sophionos`
+folder as a local skill.
+
+Try “Capture call the dentist sometime” and later “Make that Friday under
+Health.” Quick saves skip optional questions. Ask “Walk me through setting up
+this project” for guided setup. For “What do I owe Mira?” the agent checks
+linked tasks and contact history. It can draft a reminder for approval.
+Sending requires a separate messaging integration.
+
 ## Tools
 
-**66 tools** across every SophionOS module, counted from `registerTool` calls
-in `packages/mcp-server/src/tools/` on this tree: core 16, knowledge 27,
-links 12, parity 11. The tool list can still change and founding members help
-shape it; this is the authoritative list for this version.
+The health probe supplies effective permissions. A read-only connection exposes
+25 tools, limited writes expose 39, and full standard write access exposes the
+63 below. Reconnect after changing permissions. Older Core versions without
+scope discovery default to read-only tools.
 
-**Core PARA** (`tools/core.ts`, 16)
+**Core PARA** (`tools/core.ts`, 17)
 
 - `list_areas`, `create_area`, `archive_area`, `restore_area`, `list_goals`,
   `get_goal_detail`, `create_goal`, `update_goal`, `list_projects`, `get_project`,
   `create_project`, `update_project`, `list_tasks`, `create_task`, `update_task`,
-  `complete_task`
+  `complete_task`, `record_task_work`
 
-**Knowledge, contacts and system** (`tools/knowledge.ts`, 27)
+**Knowledge, contacts and system** (`tools/knowledge.ts`, 24)
 
 - `list_notes`, `get_note`, `create_note`, `update_note`, `save_resource`,
   `list_resources`, `list_topics`, `create_topic`, `list_contacts`,
   `create_contact`, `log_interaction`, `link_contact_to_project`, `search`,
   `knowledge_search`, `get_dashboard`, `get_my_day`, `get_inbox`,
-  `list_notebooks`, `list_note_types`, `bulk_archive_notes`,
-  `bulk_delete_notes`, `bulk_update_note_status`, `get_contact_log_history`,
+  `list_notebooks`, `list_note_types`, `get_contact_log_history`,
   `get_contact_groups`, `get_contacts_grouped_by_area`,
   `get_contacts_grouped_by_goal`, `get_dashboard_activity`
 
@@ -188,22 +201,26 @@ shape it; this is the authoritative list for this version.
   `restore_entity`, `link_contact_to_task`, `update_resource`, `update_topic`,
   `update_contact`
 
-**Entity parity** (`tools/parity.ts`, 11)
+**Entity parity** (`tools/parity.ts`, 10)
 
-- `get_entity`, `delete_entity`, `link_goal`, `unlink_goal`, `link_project`,
+- `get_entity`, `link_goal`, `unlink_goal`, `link_project`,
   `unlink_project`, `link_task`, `unlink_task`, `unlink_contact_from_project`,
   `unlink_contact_from_task`, `update_area`
 
-**Data safety:** permanent delete is dashboard-only. The API rejects every
-permanent delete from API keys and MCP with `403 PERMANENT_DELETE_DISABLED`
-(`delete_entity`, `bulk_delete_notes` included, by design). Use the archive
-tools (`archive_area`, `archive_entity`, `bulk_archive_notes`) to hide
-records reversibly, or delete permanently in the web dashboard.
+### Access and workflows
 
-**Access limits:** keys use access-mode presets (`read_only`, `write_limited`,
-`write_enabled`) defined in the Core API; per-key scopes are not enforced
-today, and the startup probe enforces the account tier. See
-`docs/known-limitations.md` and `docs/mcp.md` for the exact behavior.
+- Permanent deletion stays in the dashboard. No standard key has bulk access.
+  `complete_task` accepts one task ID and handles recurring tasks.
+- Use `get_my_day` with `brief=true` for the local day and `get_inbox` for
+  all four capture types. `get_entity` with `context=true` reads a task's
+  linked material and history or a person's commitments and interactions.
+- `record_task_work` saves linked results with either write preset. Full
+  write keys can record draft revisions, approval of exact text and recipient,
+  and confirmed delivery through another channel. The server never sends.
+- `get_dashboard_activity` with `confirmed=true` reports successful API-key
+  operations. Use a separate key per agent and filter with `agent="me"`.
+- For self-hosting, apply the two `20261225` Core migrations and upgrade the
+  API before connecting this version of the package.
 
 ### Example prompts
 

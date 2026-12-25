@@ -1,5 +1,8 @@
 import { NextRequest } from "next/server";
 import { requireAuth } from "@/lib/api/api-auth";
+import { getAiAccessSettings } from "@/lib/api/ai-access-service";
+import { evaluateApiKeyRequestPolicy } from "@/lib/api/ai-access-policy";
+import { scopesForAccessMode } from "@/lib/api/api-scopes";
 import { requirePaidTier } from "@/lib/api/subscription";
 import { success, error } from "@/lib/api/api-response";
 import { withApiLogging } from "@/lib/api/api-log";
@@ -16,9 +19,16 @@ import { withApiLogging } from "@/lib/api/api-log";
  */
 async function handleGet(request: NextRequest) {
   try {
-    const { userId } = await requireAuth(request);
+    const { userId, type, accessMode } = await requireAuth(request);
     await requirePaidTier(userId);
-    return success({ ok: true, tier_ok: true });
+    if (type !== "api_key") return success({ ok: true, tier_ok: true });
+    const settings = await getAiAccessSettings(userId);
+    const writes = !evaluateApiKeyRequestPolicy({ settings, accessMode, method: "PATCH" });
+    return success({
+      ok: true, tier_ok: true,
+      scopes: scopesForAccessMode(writes ? accessMode : "read_only"),
+      canUnlink: !evaluateApiKeyRequestPolicy({ settings, accessMode, method: "DELETE" }),
+    });
   } catch (err) {
     return error(err);
   }

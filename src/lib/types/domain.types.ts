@@ -208,6 +208,7 @@ export interface CreateResourceInput {
   topic_id?: string | null;
   name: string;
   url?: string | null;
+  reason?: string | null;
   type?: Resource["type"];
   status?: Resource["status"];
   favorite?: boolean;

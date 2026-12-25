@@ -56,6 +56,7 @@ const resourceBaseSchema = z
     topic_id: nullableUuidSchema,
     name: z.string().min(1, "Name is required").max(255),
     url: urlSchema,
+    reason: z.string().max(1000).nullable().optional(),
   })
   .strict();
 

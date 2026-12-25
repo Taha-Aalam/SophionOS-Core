@@ -1,6 +1,6 @@
 /**
  * Parity tools — close the remaining REST→MCP gaps so every REST capability is
- * reachable by an AI agent: single-entity getters, deletes, the goal/project
+ * reachable by an AI agent: single-entity getters, the goal/project
  * cross-link verbs, contact unlinks, and area updates.
  *
  * Entity-typed where the underlying client methods are uniform, to keep the
@@ -12,8 +12,7 @@ import * as z from "zod/v4";
 import type { SophionOSClient } from "../client.js";
 import { entityIdField, jsonResult, runTool, type ToolTextResult } from "../utils.js";
 
-type Gettable = { get: (id: string) => Promise<unknown> };
-type Deletable = { delete: (id: string) => Promise<unknown> };
+type Gettable = { get: (id: string, context?: boolean) => Promise<unknown> };
 type GoalLinkable = {
   linkGoal: (id: string, goal_id: string) => Promise<unknown>;
   unlinkGoal: (id: string, goal_id: string) => Promise<unknown>;
@@ -36,18 +35,6 @@ export function registerParityTools(
   const getters: Record<string, Gettable> = {
     area: client.areas,
     task: client.tasks,
-    resource: client.resources,
-    topic: client.topics,
-    contact: client.contacts,
-  };
-
-  // Delete is destructive and exists for every entity.
-  const deleters: Record<string, Deletable> = {
-    area: client.areas,
-    goal: client.goals,
-    project: client.projects,
-    task: client.tasks,
-    note: client.notes,
     resource: client.resources,
     topic: client.topics,
     contact: client.contacts,
@@ -77,25 +64,9 @@ export function registerParityTools(
   };
 
   const getEntity = z.enum(["area", "task", "resource", "topic", "contact"]);
-  const deleteEntity = z.enum([
-    "area",
-    "goal",
-    "project",
-    "task",
-    "note",
-    "resource",
-    "topic",
-    "contact",
-  ]);
-  const goalLinkEntity = z.enum([
-    "project",
-    "task",
-    "contact",
-    "note",
-    "resource",
-  ]);
-  const projectLinkEntity = z.enum(["task", "note", "resource"]);
-  const taskLinkEntity = z.enum(["note", "resource"]);
+  const goalLinkEntity = z.enum(Object.keys(goalLinkers).filter(entity => client.scopes.has(`${entity}s:write`)));
+  const projectLinkEntity = z.enum(Object.keys(projectLinkers).filter(entity => client.scopes.has(`${entity}s:write`)));
+  const taskLinkEntity = z.enum(Object.keys(taskLinkers).filter(entity => client.scopes.has(`${entity}s:write`)));
 
   // ---- GETTERS ------------------------------------------------------------
 
@@ -104,37 +75,20 @@ export function registerParityTools(
     {
       title: "Get Entity",
       description:
-        "Fetch a single area, task, resource, topic, or contact by id (with its hydrated relations). For goals use get_goal_detail, for projects use get_project, for notes use get_note.",
+        "Fetch a single area, task, resource, topic, or contact by id with relations. Set context=true for task attachments, decisions and history or for open commitments and recent contact logs. For goals use get_goal_detail, for projects use get_project, for notes use get_note.",
       inputSchema: {
         entity: getEntity.describe("The kind of entity to fetch."),
         id: entityIdField,
+        context: z.boolean().optional(),
       },
     },
-    async ({ entity, id }): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await getters[entity].get(id))),
-  );
-
-  // ---- DELETE -------------------------------------------------------------
-
-  server.registerTool(
-    "delete_entity",
-    {
-      title: "Delete Entity",
-      description:
-        "Permanent delete is DASHBOARD-ONLY: the API rejects every permanent delete from API keys and MCP with 403 PERMANENT_DELETE_DISABLED, so this tool always fails with that error. Use archive_entity/archive_area instead (reversible hiding), or delete permanently in the web dashboard. Supports area, goal, project, task, note, resource, topic, contact.",
-      inputSchema: {
-        entity: deleteEntity.describe("The kind of entity to delete."),
-        id: entityIdField,
-      },
-      annotations: { destructiveHint: true, idempotentHint: true },
-    },
-    async ({ entity, id }): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await deleters[entity].delete(id))),
+    async ({ entity, id, context }): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await getters[entity].get(id, context))),
   );
 
   // ---- GOAL CROSS-LINKS ---------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "link_goal",
     {
       title: "Link Entity to Goal",
@@ -154,7 +108,7 @@ export function registerParityTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write") && client.canUnlink) server.registerTool(
     "unlink_goal",
     {
       title: "Unlink Entity from Goal",
@@ -176,7 +130,7 @@ export function registerParityTools(
 
   // ---- PROJECT CROSS-LINKS ------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "link_project",
     {
       title: "Link Entity to Project",
@@ -194,7 +148,7 @@ export function registerParityTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write") && client.canUnlink) server.registerTool(
     "unlink_project",
     {
       title: "Unlink Entity from Project",
@@ -214,7 +168,7 @@ export function registerParityTools(
 
   // ---- TASK CROSS-LINKS ---------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("notes:write")) server.registerTool(
     "link_task",
     {
       title: "Link Entity to Task",
@@ -232,7 +186,7 @@ export function registerParityTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("notes:write") && client.canUnlink) server.registerTool(
     "unlink_task",
     {
       title: "Unlink Entity from Task",
@@ -252,7 +206,7 @@ export function registerParityTools(
 
   // ---- CONTACT UNLINKS ----------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write") && client.canUnlink) server.registerTool(
     "unlink_contact_from_project",
     {
       title: "Unlink Contact from Project",
@@ -265,7 +219,7 @@ export function registerParityTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write") && client.canUnlink) server.registerTool(
     "unlink_contact_from_task",
     {
       title: "Unlink Contact from Task",
@@ -280,7 +234,7 @@ export function registerParityTools(
 
   // ---- AREA UPDATE --------------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("areas:write")) server.registerTool(
     "update_area",
     {
       title: "Update Area",

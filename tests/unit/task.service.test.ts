@@ -233,15 +233,6 @@ describe('taskService', () => {
       select: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: createdTask, error: null }),
     } as any;
-    // syncTaskStatusFromContext (called from replaceGoalLinks): returns null so
-    // the function early-returns before the link lookups fire, leaving the
-    // final createClient() call (touch) on the touchClient mock.
-    const syncFetchClient = {
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-    } as any;
     // create() now hydrates links before returning — the three hydration reads.
     const areasHydrateClient = {
       from: vi.fn().mockReturnThis(),
@@ -269,7 +260,6 @@ describe('taskService', () => {
       .mockImplementationOnce(() => taskClient)
       .mockImplementationOnce(() => goalSb)
       .mockImplementationOnce(() => goalLinksClient)
-      .mockImplementationOnce(() => syncFetchClient)
       .mockImplementationOnce(() => touchClient)
       .mockImplementationOnce(() => areasHydrateClient)
       .mockImplementationOnce(() => goalsHydrateClient)
@@ -346,8 +336,7 @@ describe('taskService', () => {
     const goalsT = makeJunction([{ task_id: taskId, goal_id: goalA }]);
     const projectsT = makeJunction([{ task_id: taskId, project_id: projectId }]);
     // Generic client: touch (tasks update), assertOwnedIds (areas/goals/
-    // projects), syncTaskStatusFromContext (tasks .maybeSingle → null, so it
-    // early-returns before any further link lookups).
+    // projects).
     const linksCommon = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -460,25 +449,14 @@ describe('taskService', () => {
       select: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: updatedTask, error: null }),
     } as any;
-    // syncTaskStatusFromContext (called from replaceGoalLinks): returning null
-    // here means the function early-returns before any link lookups or
-    // status updates, so the final createClient() call (touch) lands on
-    // touchClient as expected.
-    const syncFetchClient = {
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-    } as any;
-
     vi.mocked(createClient)
       .mockImplementationOnce(() => updateClient)
       .mockImplementationOnce(() => goalSb)
       .mockImplementationOnce(() => goalLinksClient)
       .mockImplementationOnce(() => relationDeleteClient)
-      .mockImplementationOnce(() => syncFetchClient)
       .mockImplementationOnce(() => touchClient);
 
+    vi.spyOn(taskService, "getById").mockResolvedValueOnce({ ...updatedTask, status: TASK_STATUS.INBOX } as never);
     const result = await taskService.update(userId, taskId, {
       name: 'Retargeted task',
       goal_ids: [goalB, goalC],

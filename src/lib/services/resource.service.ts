@@ -12,7 +12,7 @@ import { deriveResourceStatus } from "../utils/status-routing";
 type ServiceOptions = { supabase?: SupabaseClient };
 
 const RESOURCE_SELECT =
-  "id, user_id, area_id, topic_id, name, url, type, status, favorite, is_archived, metadata, created_at, updated_at";
+  "id, user_id, area_id, topic_id, name, url, reason, type, status, favorite, is_archived, metadata, created_at, updated_at";
 
 // ─── Area ID helpers ──────────────────────────────────────────────────────────
 
@@ -31,34 +31,13 @@ function extractResourceAreaIds<TInput extends { area_id?: string | null; area_i
   // Merge singular + plural so neither is silently dropped when both arrive.
   const hasAreaIds = Array.isArray(area_ids) && area_ids.length > 0;
   const hasAreaId = typeof area_id === "string" && area_id.length > 0;
-  if (hasAreaIds || hasAreaId) {
+  if (area_ids !== undefined || area_id !== undefined) {
     const normalizedAreaIds = dedupeAreaIds([
       ...(hasAreaIds ? area_ids : []),
       ...(hasAreaId ? [area_id] : []),
     ]);
     return {
       areaIds: normalizedAreaIds,
-      resourceInput: {
-        ...rest,
-        area_id: normalizedAreaIds[0] ?? null,
-      } as Omit<TInput, "area_ids">,
-    };
-  }
-
-  if (area_ids !== undefined) {
-    return {
-      areaIds: [],
-      resourceInput: {
-        ...rest,
-        area_id: null,
-      } as Omit<TInput, "area_ids">,
-    };
-  }
-
-  if (area_id !== undefined) {
-    const normalizedAreaIds = dedupeAreaIds([area_id]);
-    return {
-      areaIds: normalizedAreaIds.length > 0 ? normalizedAreaIds : undefined,
       resourceInput: {
         ...rest,
         area_id: normalizedAreaIds[0] ?? null,
@@ -582,43 +561,18 @@ export const resourceService = {
             : undefined;
       const { areaIds, resourceInput: areaCleanedInput } = extractResourceAreaIds(rest);
       const validated = updateResourceSchema.parse(areaCleanedInput);
-      const hasResourceUpdates = Object.keys(validated).length > 0;
-      const validatedWide = validated as Record<string, unknown> & {
-        status?: ResourceStatus;
-      };
-
-      // Re-derive the status whenever the resource's context changes. The
-      // caller may pass a stale `status` (e.g. the dialog default
-      // `to_review`) — the context (area/goal/project/task/topic) is the
-      // source of truth for the inbox/to_review split, and a stale bucket
-      // should be corrected.
-      //
-      // Manual picks (active/completed) are always preserved — those
-      // statuses represent the user filing the resource away, not an
-      // auto-derived bucket.
-      //
-      // Terminal state (completed) is preserved: once a resource is filed
-      // away, inbox logic no longer applies.
-      const touchesContext =
-        areaIds !== undefined ||
-        projectIds !== undefined ||
-        goalIds !== undefined ||
-        taskIds !== undefined ||
-        validatedWide.topic_id !== undefined;
-      const preservesManual =
-        validatedWide.status === RESOURCE_STATUS.ACTIVE ||
-        validatedWide.status === RESOURCE_STATUS.COMPLETED;
-
-      if (touchesContext && !preservesManual) {
-        const derived = deriveResourceStatus({
-          area_ids: areaIds,
-          goal_ids: goalIds,
-          task_ids: taskIds,
-          topic_id: validatedWide.topic_id as string | null | undefined,
-          ...(projectIds ? { project_ids: projectIds } : {}),
-        });
-        if (derived !== validatedWide.status) {
-          validatedWide.status = derived;
+      const changesContext = areaIds !== undefined || goalIds !== undefined ||
+        projectIds !== undefined || taskIds !== undefined || validated.topic_id !== undefined;
+      if (changesContext && (!validated.status || validated.status === "inbox" || validated.status === "to_review")) {
+        const current = await this.getById(userId, id, options);
+        if (validated.status || current.status === "inbox" || current.status === "to_review") {
+          validated.status = deriveResourceStatus({
+            area_ids: areaIds ?? current.linkedAreaIds,
+            project_ids: projectIds ?? current.linkedProjectIds,
+            goal_ids: goalIds ?? current.linkedGoalIds,
+            task_ids: taskIds ?? current.linkedTaskIds,
+            topic_id: validated.topic_id === undefined ? current.topic_id : validated.topic_id,
+          });
         }
       }
 
@@ -627,11 +581,11 @@ export const resourceService = {
       if (areaIds?.length) {
         await assertOwnedIds(sb, "areas", userId, areaIds, "Area");
       }
-      if (validatedWide.topic_id) {
-        await assertOwnedIds(sb, "topics", userId, [validatedWide.topic_id as string], "Topic");
+      if (validated.topic_id) {
+        await assertOwnedIds(sb, "topics", userId, [validated.topic_id as string], "Topic");
       }
 
-      const resource = hasResourceUpdates
+      const resource = Object.keys(validated).length > 0
         ? await (async () => {
             const { data, error } = await sb
               .from("resources")
@@ -1079,6 +1033,15 @@ export const resourceService = {
       if (error && !isMissingResourceAreasTableError(error)) {
         throw mapJunctionWriteError(error);
       }
+
+      // Unlink the legacy primary too, otherwise the next read revives the removed link.
+      const { error: primaryError } = await (options?.supabase ?? createClient())
+        .from("resources")
+        .update({ area_id: areaIds[0] ?? null })
+        .eq("user_id", userId)
+        .eq("id", resourceId)
+        .in("area_id", areaIdsToRemove);
+      if (primaryError) throw mapJunctionWriteError(primaryError);
     }
 
     await this.syncResourceStatusFromContext(resourceId, options);

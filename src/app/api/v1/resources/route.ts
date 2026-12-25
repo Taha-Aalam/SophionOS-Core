@@ -90,10 +90,10 @@ async function handleGet(request: NextRequest) {
         key,
         resources,
       }));
-      return paginated(grouped, grouped.length, page, pageSize);
+      return paginated(grouped, page, pageSize);
     }
 
-    return paginated(data, data.length, page, pageSize);
+    return paginated(data, page, pageSize);
   } catch (err) {
     return error(err);
   }

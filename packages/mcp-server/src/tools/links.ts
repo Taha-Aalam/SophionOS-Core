@@ -49,14 +49,7 @@ export function registerLinkTools(
     contact: client.contacts,
   };
 
-  const areaEntity = z.enum([
-    "task",
-    "goal",
-    "project",
-    "note",
-    "resource",
-    "contact",
-  ]);
+  const areaEntity = z.enum(Object.keys(areaLinkers).filter(entity => client.scopes.has(`${entity}s:write`)));
   const archiveEntity = z.enum([
     "goal",
     "project",
@@ -69,7 +62,7 @@ export function registerLinkTools(
 
   // ---- NOTEBOOKS (multi-value junction) -----------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("notes:write")) server.registerTool(
     "add_note_to_notebook",
     {
       title: "Add Note to Notebook",
@@ -86,7 +79,7 @@ export function registerLinkTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("notes:write") && client.canUnlink) server.registerTool(
     "remove_note_from_notebook",
     {
       title: "Remove Note from Notebook",
@@ -102,7 +95,7 @@ export function registerLinkTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("notes:write")) server.registerTool(
     "set_note_notebooks",
     {
       title: "Set Note Notebooks",
@@ -124,16 +117,16 @@ export function registerLinkTools(
     {
       title: "Get Related Notes",
       description:
-        "Get notes related to a given note. Related-notes are derived from shared notebook membership (there is no explicit relation to set) — this is a read-only query.",
-      inputSchema: { note_id: entityIdField },
+        "Find notes in shared notebooks. Set expand=true to include matches by topic or project.",
+      inputSchema: { note_id: entityIdField, expand: z.boolean().optional() },
     },
-    async ({ note_id }): Promise<ToolTextResult> =>
-      runTool(async () => jsonResult(await client.notes.related(note_id))),
+    async ({ note_id, expand }): Promise<ToolTextResult> =>
+      runTool(async () => jsonResult(await client.notes.related(note_id, expand))),
   );
 
   // ---- AREA JUNCTIONS (post-hoc link/unlink) ------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write")) server.registerTool(
     "link_area",
     {
       title: "Link Entity to Area",
@@ -151,7 +144,7 @@ export function registerLinkTools(
       ),
   );
 
-  server.registerTool(
+  if (client.scopes.has("tasks:write") && client.canUnlink) server.registerTool(
     "unlink_area",
     {
       title: "Unlink Entity from Area",
@@ -171,7 +164,7 @@ export function registerLinkTools(
 
   // ---- ARCHIVE / RESTORE (per entity) -------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("archive:write")) server.registerTool(
     "archive_entity",
     {
       title: "Archive Entity",
@@ -187,7 +180,7 @@ export function registerLinkTools(
       runTool(async () => jsonResult(await archivers[entity].archive(id))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("archive:write")) server.registerTool(
     "restore_entity",
     {
       title: "Restore Entity",
@@ -205,7 +198,7 @@ export function registerLinkTools(
 
   // ---- CONTACT ↔ TASK -----------------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write")) server.registerTool(
     "link_contact_to_task",
     {
       title: "Link Contact to Task",
@@ -227,15 +220,16 @@ export function registerLinkTools(
 
   // ---- REMAINING UPDATE VERBS ---------------------------------------------
 
-  server.registerTool(
+  if (client.scopes.has("resources:write")) server.registerTool(
     "update_resource",
     {
       title: "Update Resource",
       description:
-        "Update fields on an existing resource (name, url, type, status, topic, favorite).",
+        "Update fields on an existing resource (name, url, reason, type, status, topic, favorite).",
       inputSchema: {
         id: entityIdField,
         name: z.string().min(1).max(255).optional(),
+        reason: z.string().max(1000).nullable().optional(),
         url: z.string().optional(),
         type: z.string().optional(),
         status: z.string().optional(),
@@ -247,7 +241,7 @@ export function registerLinkTools(
       runTool(async () => jsonResult(await client.resources.update(id, body))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("topics:write")) server.registerTool(
     "update_topic",
     {
       title: "Update Topic",
@@ -264,7 +258,7 @@ export function registerLinkTools(
       runTool(async () => jsonResult(await client.topics.update(id, body))),
   );
 
-  server.registerTool(
+  if (client.scopes.has("contacts:write")) server.registerTool(
     "update_contact",
     {
       title: "Update Contact",

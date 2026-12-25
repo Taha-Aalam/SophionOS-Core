@@ -341,3 +341,13 @@ describe("POST /api/v1/contacts/[id]/log", () => {
     expect(res.status).toBe(415);
   });
 });
+
+it("filters by name before slicing each page", async () => {
+  vi.mocked(contactService.list).mockResolvedValue([
+    { name: "Mira A" }, { name: "Other" }, { name: "Mira B" },
+  ] as never);
+  for (const [page, name] of [[1, "Mira A"], [2, "Mira B"]]) {
+    const res = await GET(new NextRequest(`http://localhost/api/v1/contacts?name=mira&pageSize=1&page=${page}`));
+    expect(await res.json()).toMatchObject({ data: [{ name }], pagination: { total: 2, page } });
+  }
+});

@@ -2,10 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { AuthError } from "@/lib/api/error-handler";
 
+vi.mock("@/lib/services/project.service", () => ({
+  projectService: { list: vi.fn(async () => [{ id: "p1", status: "inbox" }]) },
+}));
+
 // --- Mocks -----------------------------------------------------------------
 vi.mock("@/lib/services/task.service", () => ({
   taskService: {
-    list: vi.fn(),
+    getByStatus: vi.fn(),
   },
 }));
 
@@ -42,7 +46,7 @@ import { requireAuth } from "@/lib/api/api-auth";
 import { GET } from "../inbox/route";
 
 const mockRequireAuth = vi.mocked(requireAuth);
-const mockTaskList = vi.mocked(taskService.list);
+const mockTaskList = vi.mocked(taskService.getByStatus);
 const mockNoteList = vi.mocked(noteService.list);
 const mockResourceList = vi.mocked(resourceService.list);
 
@@ -52,10 +56,9 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/inbox", () => {
-  it("aggregates inbox items across tasks/notes/resources (200)", async () => {
+  it("aggregates inbox items across tasks/notes/resources/projects (200)", async () => {
     mockTaskList.mockResolvedValue([
       { id: "t1", status: "inbox" },
-      { id: "t2", status: "todo" },
     ] as never);
     mockNoteList.mockResolvedValue([{ id: "n1", status: "inbox" }] as never);
     mockResourceList.mockResolvedValue([{ id: "r1", status: "inbox" }] as never);
@@ -64,12 +67,13 @@ describe("GET /api/v1/inbox", () => {
     expect(res.status).toBe(200);
 
     const json = await res.json();
-    // Only the inbox task survives the status filter.
+    expect(mockTaskList).toHaveBeenCalledWith("user_123", "inbox", expect.anything());
     expect(json.data.tasks).toHaveLength(1);
     expect(json.data.tasks[0].id).toBe("t1");
     expect(json.data.notes).toHaveLength(1);
     expect(json.data.resources).toHaveLength(1);
-    expect(json.data.counts).toMatchObject({ tasks: 1, notes: 1, resources: 1, total: 3 });
+    expect(json.data.projects).toHaveLength(1);
+    expect(json.data.counts).toMatchObject({ tasks: 1, notes: 1, resources: 1, projects: 1, total: 4 });
   });
 
   it("returns 401 when requireAuth throws AuthError", async () => {

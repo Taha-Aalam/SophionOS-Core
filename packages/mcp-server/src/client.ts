@@ -29,6 +29,8 @@ export interface SophionOSClientOptions {
 }
 
 export class SophionOSClient {
+  scopes = new Set<string>();
+  canUnlink = false;
   private readonly baseUrl: string;
   private readonly apiKey: string;
   private readonly fetchImpl: typeof fetch;
@@ -208,7 +210,7 @@ export class SophionOSClient {
       page?: number;
       pageSize?: number;
     }) => this.list("/projects", q),
-    get: (id: string) => this.get(`/projects/${encodeURIComponent(id)}`),
+    get: (id: string, preview?: Query) => this.get(`/projects/${encodeURIComponent(id)}`, preview),
     create: (body: Record<string, unknown>) => this.post("/projects", body),
     update: (id: string, body: Record<string, unknown>) =>
       this.patch(`/projects/${encodeURIComponent(id)}`, body),
@@ -237,6 +239,7 @@ export class SophionOSClient {
       project_id?: string;
       goal_id?: string;
       contact_id?: string;
+      name?: string;
       focused?: boolean;
       overdue?: boolean;
       upcoming?: boolean;
@@ -246,8 +249,10 @@ export class SophionOSClient {
       page?: number;
       pageSize?: number;
     }) => this.list("/tasks", q),
-    get: (id: string) => this.get(`/tasks/${encodeURIComponent(id)}`),
+    get: (id: string, context?: boolean) => this.get(`/tasks/${encodeURIComponent(id)}`, { context }),
     create: (body: Record<string, unknown>) => this.post("/tasks", body),
+    work: (id: string, body: Record<string, unknown>) =>
+      this.post(`/tasks/${encodeURIComponent(id)}/work`, body),
     update: (id: string, body: Record<string, unknown>) =>
       this.patch(`/tasks/${encodeURIComponent(id)}`, body),
     delete: (id: string) => this.del(`/tasks/${encodeURIComponent(id)}`),
@@ -298,7 +303,7 @@ export class SophionOSClient {
     delete: (id: string) => this.del(`/notes/${encodeURIComponent(id)}`),
     archive: (id: string) => this.post(`/notes/${encodeURIComponent(id)}/archive`),
     restore: (id: string) => this.post(`/notes/${encodeURIComponent(id)}/restore`),
-    related: (id: string) => this.get(`/notes/${encodeURIComponent(id)}/related`),
+    related: (id: string, expand?: boolean) => this.get(`/notes/${encodeURIComponent(id)}/related`, { expand }),
     listAreas: (id: string) => this.get(`/notes/${encodeURIComponent(id)}/areas`),
     linkArea: (id: string, area_id: string) =>
       this.post(`/notes/${encodeURIComponent(id)}/areas`, { area_id }),
@@ -407,6 +412,7 @@ export class SophionOSClient {
 
   contacts = {
     list: (q?: {
+      name?: string;
       follow_up?: boolean;
       group?: string;
       archive?: boolean;
@@ -414,7 +420,7 @@ export class SophionOSClient {
       page?: number;
       pageSize?: number;
     }) => this.list("/contacts", q),
-    get: (id: string) => this.get(`/contacts/${encodeURIComponent(id)}`),
+    get: (id: string, context?: boolean) => this.get(`/contacts/${encodeURIComponent(id)}`, { context }),
     create: (body: Record<string, unknown>) => this.post("/contacts", body),
     update: (id: string, body: Record<string, unknown>) =>
       this.patch(`/contacts/${encodeURIComponent(id)}`, body),
@@ -453,11 +459,11 @@ export class SophionOSClient {
 
   dashboard = {
     today: () => this.get("/dashboard/today"),
-    activity: () => this.get("/dashboard/activity"),
+    activity: (query?: Query) => this.get("/dashboard/activity", query),
   };
 
   inbox = () => this.get("/inbox");
-  myDay = () => this.get("/my-day");
+  myDay = (brief?: boolean) => this.get("/my-day", { brief });
 
   /** `/knowledge/search` → `{ data: results }`. */
   knowledgeSearch = (q: string) => this.get("/knowledge/search", { q });
@@ -467,8 +473,8 @@ export class SophionOSClient {
     this.get<{ query: string; results: unknown }>("/search", { q });
 
   user = {
-    /** Startup tier/auth probe — 200 = valid key on a paid tier; 403 = free. */
-    health: () => this.get<{ ok: boolean; tier_ok: boolean }>("/mcp/health"),
+    /** Startup tier, authentication and effective access probe. */
+    health: () => this.get<{ ok: boolean; tier_ok: boolean; scopes?: string[]; canUnlink?: boolean }>("/mcp/health"),
     /** Used by startup validation — a 200 means the key is valid. */
     getSettings: () => this.get("/user/settings"),
     updateSettings: (body: Record<string, unknown>) =>

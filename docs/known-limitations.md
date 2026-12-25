@@ -20,11 +20,9 @@ names may change without a long deprecation window.
 
 Verified against this tree:
 
-- **Surface**: 90 route files under `src/app/api/v1`. The MCP server registers
-  66 tools in four groups (`packages/mcp-server/src/tools/core.ts` 16,
-  `knowledge.ts` 27, `links.ts` 12, `parity.ts` 11); `createServer()` in
-  `packages/mcp-server/src/server.ts` registers all four. The authoritative
-  tool list is the `registerTool` calls in those files.
+- **Surface** varies by connection. The 91 REST route files under `src/app/api/v1`
+  support 25 read-only tools, 39 with limited write access and 63 with
+  full standard write access. See [MCP](mcp.md) for details.
 - **Key handling**: API keys are stored as SHA-256 hashes, displayed once at
   creation, and revocable (`src/lib/api/api-key-service.ts`). A MCP client
   validates its key at startup with `GET /api/v1/mcp/health`
@@ -39,9 +37,14 @@ Verified against this tree:
   `SCOPE_DENIED` (fail closed). Clerk sessions retain full dashboard authority.
 - **Destructive operations**: permanent delete from an API key or MCP is always
   rejected with 403 `PERMANENT_DELETE_DISABLED`
-  (`src/lib/api/authorize-scope.ts`). `delete_entity` and `bulk_delete_notes`
-  therefore always fail from a key, by design. Use the reversible archive tools
-  (`archive_entity`, `archive_area`, `bulk_archive_notes`) or the dashboard.
+  (`src/lib/api/authorize-scope.ts`). Permanent delete and bulk tools are
+  omitted from standard connections. Full write keys can still use
+  `archive_entity` and `archive_area`.
+- **History** starts when the new migrations and Core code take effect. The
+  confirmed activity feed uses best-effort audit writes. An empty result
+  cannot prove that no work occurred. Distinct agents need separate keys.
+- **Delivery** requires an authorized external channel. SophionOS records
+  decisions and delivery receipts supplied by that client.
 - **Rate limits**: Postgres shared counters by default; set
   `RATE_LIMIT_STORE=memory` only for tests or a single-process instance
   (`.env.example`).
