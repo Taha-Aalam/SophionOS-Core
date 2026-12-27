@@ -35,7 +35,8 @@ import { goalService } from "@/lib/services/goal.service";
 import { requireAuth } from "@/lib/api/api-auth";
 import { rateLimit } from "@/lib/api/rate-limiter";
 import { createClient, createDataClient } from "@/lib/supabase/server";
-import { AuthError } from "@/lib/api/error-handler";
+import { assertOwnedRow } from "@/lib/api/ownership";
+import { AuthError, NotFoundError } from "@/lib/api/error-handler";
 
 import { GET, POST } from "../goals/route";
 import { GET as DETAIL_GET, PATCH, DELETE } from "../goals/[id]/route";
@@ -88,6 +89,8 @@ function jsonRequest(url: string, method: string, body: unknown): NextRequest {
 function makeParams(id: string) {
   return { params: Promise.resolve({ id }) };
 }
+
+vi.mock("@/lib/api/ownership", () => ({ assertOwnedRow: vi.fn() }));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -310,6 +313,17 @@ describe("POST /api/v1/goals/[id]/archive + /restore", () => {
 });
 
 describe("/api/v1/goals/[id]/areas", () => {
+  it("stops before the junction when the parent is missing or foreign", async () => {
+    vi.mocked(assertOwnedRow).mockRejectedValueOnce(new NotFoundError("Goal", GOAL_ID));
+    const res = await AREAS_GET(
+      new NextRequest(`http://localhost/api/v1/goals/${GOAL_ID}/areas`),
+      makeParams(GOAL_ID),
+    );
+    expect(res.status).toBe(404);
+    expect(assertOwnedRow).toHaveBeenCalledWith(expect.anything(), "goals", "user_1", GOAL_ID);
+    expect(goalService.getLinkedAreaIds).not.toHaveBeenCalled();
+  });
+
   it("GET returns linked area ids", async () => {
     vi.mocked(goalService.getById).mockResolvedValue(makeGoal() as never);
     vi.mocked(goalService.getLinkedAreaIds).mockResolvedValue([AREA_ID]);

@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { taskService } from "@/lib/services/task.service";
@@ -24,7 +25,7 @@ async function handleGet(
     const { id } = await params;
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate, matching the notes/resources/goals/contacts families.
-    await taskService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "tasks", userId, id);
     const projectIds = await taskService.getProjectLinks(userId, id, { supabase });
     return success({ task_id: id, project_ids: projectIds });
   } catch (err) {
@@ -51,7 +52,7 @@ async function handlePost(
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate: the API-key path uses a service-role client that
     // bypasses RLS, so bind the parent task to the caller before mutating.
-    await taskService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "tasks", userId, id);
     const existing = await taskService.getProjectLinks(userId, id, { supabase });
     const next = Array.from(new Set([...existing, body.project_id]));
     await taskService.replaceProjectLinks(userId, id, next, { supabase });
@@ -80,7 +81,7 @@ async function handleDelete(
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate: the API-key path uses a service-role client that
     // bypasses RLS, so bind the parent task to the caller before mutating.
-    await taskService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "tasks", userId, id);
     const existing = await taskService.getProjectLinks(userId, id, { supabase });
     const next = existing.filter((projectId) => projectId !== body.project_id);
     await taskService.replaceProjectLinks(userId, id, next, { supabase });

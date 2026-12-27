@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { noteService } from "@/lib/services/note.service";
@@ -50,7 +51,7 @@ async function handlePut(request: NextRequest, { params }: { params: Promise<{ i
     const supabase = await createDataClient(authResult);
     // replaceNotebooks now ownership-checks the note itself (assertOwnedIds);
     // getById keeps the same 404-first behavior for missing notes.
-    await noteService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "notes", userId, id);
     await noteService.replaceNotebooks(userId, id, body.notebooks, { supabase });
     const note = await noteService.getById(userId, id, { supabase });
     return success(note.notebooks ?? []);

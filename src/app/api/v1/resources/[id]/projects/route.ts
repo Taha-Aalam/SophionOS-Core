@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { resourceService } from "@/lib/services/resource.service";
@@ -20,7 +21,7 @@ async function handleGet(request: NextRequest, { params }: { params: Promise<{ i
 
     const { id } = await params;
     const supabase = await createDataClient(authResult);
-    await resourceService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "resources", userId, id);
     const relations = await resourceService.getWithRelations(id, { supabase });
     return success({ project_ids: relations.project_ids });
   } catch (err) {
@@ -42,7 +43,7 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     const { project_id } = await validateBody(request, linkBodySchema);
     const supabase = await createDataClient(authResult);
-    await resourceService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "resources", userId, id);
     const relations = await resourceService.getWithRelations(id, { supabase });
     const next = Array.from(new Set([...relations.project_ids, project_id]));
     await resourceService.replaceProjectLinks(userId, id, next, { supabase });
@@ -66,7 +67,7 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
     const { id } = await params;
     const { project_id } = await validateBody(request, linkBodySchema);
     const supabase = await createDataClient(authResult);
-    await resourceService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "resources", userId, id);
     const relations = await resourceService.getWithRelations(id, { supabase });
     const next = relations.project_ids.filter((projectId) => projectId !== project_id);
     await resourceService.replaceProjectLinks(userId, id, next, { supabase });

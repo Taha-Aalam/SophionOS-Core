@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import { NextRequest } from "next/server";
 import { contactService } from "@/lib/services/contact.service";
 import { authorizeApiRequest } from "@/lib/api/api-auth";
@@ -116,7 +117,7 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
 
     const supabase = await createDataClient(authResult);
     // Ownership check; throws NotFoundError (404) for a foreign/missing id.
-    await contactService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "contacts", userId, id);
     const path = await contactService.uploadContactImage(userId, id, normalizedFile, { supabase });
     const contact = await contactService.update(userId, id, { image_url: path }, { supabase });
     return success(contact);

@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { noteService } from "@/lib/services/note.service";
@@ -43,7 +44,7 @@ async function handlePost(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     const body = await validateBody(request, linkSchema);
     const supabase = await createDataClient(authResult);
-    await noteService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "notes", userId, id);
     const relations = await noteService.getWithRelations(id, { supabase });
     const next = Array.from(new Set([...relations.goal_ids, body.goal_id]));
     await noteService.replaceGoalLinks(userId, id, next, { supabase });
@@ -68,7 +69,7 @@ async function handleDelete(request: NextRequest, { params }: { params: Promise<
       return error(new AppError("Missing required query parameter: goal_id", 400, "VALIDATION_ERROR"));
     }
     const supabase = await createDataClient(authResult);
-    await noteService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "notes", userId, id);
     const relations = await noteService.getWithRelations(id, { supabase });
     const next = relations.goal_ids.filter((g) => g !== goalId);
     await noteService.replaceGoalLinks(userId, id, next, { supabase });

@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -31,7 +32,7 @@ async function handleGet(
     const { id } = await params;
     const supabase = await createDataClient(authResult);
     // Scope to the caller — getById throws NotFound if the goal isn't theirs.
-    await goalService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "goals", userId, id);
     const areaIds = await goalService.getLinkedAreaIds(id, { supabase });
     return success({ area_ids: areaIds });
   } catch (err) {

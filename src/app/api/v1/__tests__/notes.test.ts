@@ -94,6 +94,8 @@ const authed = () =>
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 
+vi.mock("@/lib/api/ownership", () => ({ assertOwnedRow: vi.fn() }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   authed();

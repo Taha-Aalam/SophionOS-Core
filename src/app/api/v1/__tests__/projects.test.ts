@@ -107,6 +107,8 @@ function makeParams(id: string) {
   return { params: Promise.resolve({ id }) };
 }
 
+vi.mock("@/lib/api/ownership", () => ({ assertOwnedRow: vi.fn() }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   requireAuthMock.mockResolvedValue({ userId: "user_1", type: "clerk" });
