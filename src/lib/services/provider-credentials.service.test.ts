@@ -69,6 +69,9 @@ describe("providerCredentialsService.upsert", () => {
 
     const upsertOp = log.find((op) => op.op === "upsert");
     expect(upsertOp).toBeDefined();
+    expect(log.find((op) => op.op === "select")?.args).toEqual([
+      "provider, auth_method, hint, label, base_url, model, status, last_validated_at",
+    ]);
     const values = upsertOp?.args[0] as Record<string, unknown>;
     expect(values).toMatchObject({
       user_id: "user_1",

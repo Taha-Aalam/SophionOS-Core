@@ -47,6 +47,9 @@ interface ServiceOptions {
   fetchImpl?: typeof fetch;
 }
 
+const META_COLUMNS =
+  "provider, auth_method, hint, label, base_url, model, status, last_validated_at";
+
 interface CredentialRow {
   provider: string;
   auth_method: string;
@@ -163,7 +166,7 @@ export const providerCredentialsService = {
     const { data, error } = await options.supabase
       .from("provider_credentials")
       .upsert(values, { onConflict: "user_id,provider" })
-      .select()
+      .select(META_COLUMNS)
       .single();
 
     if (error) throw new DatabaseError(error.message);
@@ -176,9 +179,7 @@ export const providerCredentialsService = {
   ): Promise<ProviderCredentialMeta[]> {
     const { data, error } = await options.supabase
       .from("provider_credentials")
-      .select(
-        "provider, auth_method, hint, label, base_url, model, status, last_validated_at",
-      )
+      .select(META_COLUMNS)
       .eq("user_id", userId);
 
     if (error) throw new DatabaseError(error.message);
