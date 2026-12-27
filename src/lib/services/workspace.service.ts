@@ -16,6 +16,15 @@ type WorkNote = {
   task_id?: string; project_id?: string; area_id?: string; assigned_to?: string; recording_mode?: string;
 };
 
+type WorkspaceFields = Omit<WorkNote, "id" | "name" | "content" | "updated_at" | "created_at">;
+
+function workspaceFields(value: unknown): WorkspaceFields | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const fields = value as Record<string, unknown>;
+  if (typeof fields.kind !== "string" || typeof fields.actor !== "string") return;
+  return fields as WorkspaceFields;
+}
+
 // Read stable ordered pages so an API row cap cannot hide an earlier answer.
 async function rows<T>(query: {
   range(start: number, end: number): PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
@@ -35,10 +44,10 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
   if (view === "changes") {
     if (!!since === !!handoff_id) throw new ValidationError("Specify since or handoff_id");
     if (handoff_id) {
-      const { data, error } = await db.from("notes").select("metadata,created_at,task_notes(task_id),note_projects(project_id)")
+      const { data, error } = await db.from("notes").select("workspace:metadata->workspace,created_at,task_notes(task_id),note_projects(project_id)")
         .eq("user_id", userId).eq("id", handoff_id).eq("is_archived", false).maybeSingle();
       if (error) throw new DatabaseError(error.message);
-      const ref = data?.metadata?.workspace;
+      const ref = workspaceFields(data?.workspace);
       if (ref?.kind !== "handoff" || !data?.task_notes.some(t => t.task_id === ref.task_id)
         || (ref.project_id && !data.note_projects.some(p => p.project_id === ref.project_id))
         || (task_id && task_id !== ref.task_id) || (project_id && project_id !== ref.project_id)) {
@@ -62,7 +71,7 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
   if (task_id) filters.push("metadata->workspace->>task_id.eq." + task_id);
   if (project_id) filters.push("metadata->workspace->>project_id.eq." + project_id);
   const notes = db.from("notes")
-    .select("id,name,content,metadata,created_at,updated_at,task_notes(task_id),note_projects(project_id),note_areas(area_id)")
+    .select("id,name,content,workspace:metadata->workspace,created_at,updated_at,task_notes(task_id),note_projects(project_id),note_areas(area_id)")
     .eq("user_id", userId).eq("is_archived", false).not("metadata->workspace", "is", null)
     .order("created_at", { ascending: false }).order("id");
   if (view === "preferences") notes.eq("metadata->workspace->>kind", "preferences");
@@ -71,8 +80,9 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
   if (since) notes.gte("updated_at", since);
   if (until) notes.lt("updated_at", until);
   const records: WorkNote[] = [];
-  for (const { metadata, task_notes, note_projects, note_areas, ...note } of await rows(notes)) {
-    const w = metadata.workspace;
+  for (const { workspace, task_notes, note_projects, note_areas, ...note } of await rows(notes)) {
+    const w = workspaceFields(workspace);
+    if (!w) continue;
     // A removed link must stop contributing context, even if the original scope remains in metadata.
     if ((w.task_id && !task_notes.some(t => t.task_id === w.task_id))
       || (w.project_id && !note_projects.some(p => p.project_id === w.project_id))
@@ -86,6 +96,10 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
     records.push({ ...note, kind, trigger: w.trigger, previous, state, actor, api_key_id, assigned_to, recording_mode,
       task_id: w.task_id, project_id: w.project_id, area_id: w.area_id });
   }
+  if (view === "changes") {
+    const activity = await changedTasks(db, userId, since, until, task_id, project_id);
+    return { since, until, ...activity, notes: records.filter(n => n.id !== handoff_id && n.kind !== "preferences") };
+  }
   const rank = (n: WorkNote) => n.task_id ? 3 : n.project_id ? 2 : n.area_id ? 1 : 0;
   const preferences = records.filter(n => n.kind === "preferences").sort((a, b) => rank(b) - rank(a));
   const first = preferences.find(n => n.recording_mode);
@@ -93,10 +107,6 @@ export async function readWorkspace(db: SupabaseClient, userId: string, input: Q
   const recording_mode = conflict ? "manual" : first?.recording_mode ?? "assisted";
   if (view === "preferences") return { preferences, recording_mode };
 
-  if (view === "changes") {
-    const activity = await changedTasks(db, userId, since, until, task_id, project_id);
-    return { since, until, ...activity, notes: records.filter(n => n.id !== handoff_id && n.kind !== "preferences") };
-  }
   const replaced = new Set(records.map(n => n.previous));
   const current = records.filter(n => !replaced.has(n.id));
   const decisions = current.filter(n => n.kind === "decision");
