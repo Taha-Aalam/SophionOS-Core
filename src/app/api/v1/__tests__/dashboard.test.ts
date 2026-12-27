@@ -6,6 +6,7 @@ import { AuthError } from "@/lib/api/error-handler";
 vi.mock("@/lib/services/dashboard.service", () => ({
   dashboardService: {
     getToday: vi.fn(),
+    getRecentActivity: vi.fn(),
     getAnalytics: vi.fn(),
   },
 }));
@@ -96,12 +97,14 @@ describe("GET /api/v1/dashboard/today", () => {
 
 describe("GET /api/v1/dashboard/activity", () => {
   it("returns the recent activity slice (200)", async () => {
-    mockGetToday.mockResolvedValue(TODAY_DATA as never);
+    vi.mocked(dashboardService.getRecentActivity).mockResolvedValue(TODAY_DATA.recentActivity as never);
 
     const res = await getActivity(new NextRequest("http://localhost/api/v1/dashboard/activity"));
     expect(res.status).toBe(200);
 
     const json = await res.json();
+    expect(mockGetToday).not.toHaveBeenCalled();
+    expect(dashboardService.getRecentActivity).toHaveBeenCalledWith("user_123", { supabase: {} });
     expect(Array.isArray(json.data)).toBe(true);
     expect(json.data[0]).toMatchObject({ id: "t1", entityType: "task" });
   });
