@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  listNotificationCandidates,
   runBriefDispatch,
   type BriefDispatchDeps,
 } from "./dispatch";
@@ -231,5 +232,26 @@ describe("runBriefDispatch narration", () => {
         }),
       }),
     );
+  });
+});
+
+describe("brief candidate pages", () => {
+  it("keeps paging through short and malformed pages and normalizes timezones", async () => {
+    const gt = vi.fn();
+    const pages = [
+      [{ user_id: "a", prefs: {}, timezone: " Europe/Paris " }],
+      [{ user_id: "b", prefs: [], timezone: null }],
+      [{ user_id: "c", prefs: {}, timezone: 42 }],
+      [],
+    ];
+    const from = vi.fn(() => ({
+      select: () => ({ order: () => ({ limit: () => ({ gt, data: pages.shift() }) }) }),
+    }));
+    expect(await listNotificationCandidates({ from } as never)).toEqual([
+      { userId: "a", prefs: {}, timezone: "Europe/Paris" },
+      { userId: "c", prefs: {}, timezone: "UTC" },
+    ]);
+    expect(from).toHaveBeenCalledWith("brief_candidates");
+    expect(gt.mock.calls).toEqual([["user_id", "a"], ["user_id", "b"], ["user_id", "c"]]);
   });
 });
