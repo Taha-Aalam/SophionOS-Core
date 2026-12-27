@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { DatabaseError } from "../api/error-handler";
 import { createClient } from "../supabase/client";
 import type { Note, Resource } from "../types/domain.types";
-import { topicService, type TopicWithCounts } from "./topic.service";
+import { mapTopicCounts, selectTopicsWithCounts, type TopicWithCounts } from "./topic.service";
 
 type ServiceOptions = { supabase?: SupabaseClient };
 const NOTE_SELECT =
@@ -56,10 +56,7 @@ export const knowledgeService = {
         .or(`name.ilike.${pattern},url.ilike.${pattern},reason.ilike.${pattern}`)
         .order("updated_at", { ascending: false })
         .limit(20),
-      sb
-        .from("topics")
-        .select(TOPIC_SELECT)
-        .eq("user_id", userId)
+      selectTopicsWithCounts(sb, userId, TOPIC_SELECT)
         .ilike("name", p)
         .order("name")
         .limit(20),
@@ -74,12 +71,7 @@ export const knowledgeService = {
       return { ...note, content: null, excerpt: text.slice(start, start + 240) };
     });
     const resources = (rr.data ?? []) as Resource[];
-    const topics = await topicService.enrichWithCounts((tr.data ?? []) as TopicWithCounts[], {
-      // Enrichment must run on the request's data client: on the API-key/MCP
-      // path there is no browser session client, and falling back to
-      // createClient() here 500s every search that matches a topic name.
-      supabase: sb,
-    });
+    const topics = (tr.data ?? []).map(mapTopicCounts);
 
     return {
       notes,

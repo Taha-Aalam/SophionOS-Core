@@ -40,6 +40,7 @@ describe("knowledgeService.search", () => {
     await knowledgeService.search("user-1", "react", { supabase: client as never });
 
     expect(calls.notes?.or).toBe('name.ilike."%react%",content.ilike."%react%"');
+    expect(calls.topics?.select).toContain("notes(count),resources(count),topic_areas(area_id)");
     expect(calls.topics?.ilike?.[1]).toBe("%react%");
     expect(calls.resources?.or).toBe('name.ilike."%react%",url.ilike."%react%",reason.ilike."%react%"');
     // The resource select must not reference columns the table no longer has
@@ -62,7 +63,10 @@ describe("knowledgeService.search topic enrichment client", () => {
   it("passes the request's data client to topic enrichment (API-key search must not 500 on a topic match)", async () => {
     // On the API-key/MCP path the only Supabase client is the one passed via
     // options; enrichment falling back to createClient() throws (500) there.
-    const topicRow = { id: "topic-1", user_id: "user-1", name: "Deep Work" };
+    const topicRow = {
+      id: "topic-1", user_id: "user-1", name: "Deep Work",
+      notes: [{ count: 1500 }], resources: [{ count: 0 }], topic_areas: [{ area_id: "a" }],
+    };
     const client = {
       from: vi.fn((t: string) => {
         const chain: Record<string, unknown> = {};
@@ -90,7 +94,8 @@ describe("knowledgeService.search topic enrichment client", () => {
 
     expect(res.topics).toHaveLength(1);
     expect(res.topics[0].id).toBe("topic-1");
-    // every query, including enrichment, must run on the request's client
-    expect(client.from).toHaveBeenCalledWith("topic_areas");
+    expect(res.topics[0]).toMatchObject({ notesCount: 1500, resourcesCount: 0, linkedAreaIds: ["a"] });
+    expect(res.topics[0]).not.toHaveProperty("notes");
+    expect(client.from.mock.calls).toEqual([["notes"], ["resources"], ["topics"]]);
   });
 });
