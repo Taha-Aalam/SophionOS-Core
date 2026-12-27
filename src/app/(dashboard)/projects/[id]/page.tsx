@@ -13,7 +13,6 @@ import { TASKS_QUERY_KEY } from "@/lib/hooks/use-tasks";
 import { TOPICS_QUERY_KEY } from "@/lib/hooks/use-topics";
 import {
   serverFetchProjectByIdentifier,
-  serverFetchProjectWithRelations,
   serverFetchResourcesByProject,
   serverFetchContactsByProject,
 } from "@/lib/queries/project-detail.queries";
@@ -32,7 +31,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const queryClient = makeQueryClient();
 
   // Stage 1: resolve identifier → project (slug or UUID)
-  const project = await serverFetchProjectByIdentifier(supabase, userId, id);
+  const detail = await serverFetchProjectByIdentifier(supabase, userId, id);
+  const project = detail?.project ?? null;
+  if (detail?.relations) {
+    queryClient.setQueryData([PROJECTS_QUERY_KEY, "relations", project.id], detail.relations);
+  }
   await queryClient.prefetchQuery({
     queryKey: [PROJECTS_QUERY_KEY, id],
     queryFn: () => Promise.resolve(project),
@@ -45,10 +48,6 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   // as each independent list hook finishes its own client fetch.
   if (project) {
     await Promise.allSettled([
-      queryClient.prefetchQuery({
-        queryKey: [PROJECTS_QUERY_KEY, "relations", project.id],
-        queryFn: () => serverFetchProjectWithRelations(supabase, project.id),
-      }),
       queryClient.prefetchQuery({
         queryKey: [RESOURCES_QUERY_KEY, "byProject", userId, project.id],
         queryFn: () => serverFetchResourcesByProject(supabase, userId, project.id),
