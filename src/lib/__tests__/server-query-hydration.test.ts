@@ -69,9 +69,14 @@ describe("server query hydration", () => {
       topics: [{ id: "t", user_id: "user-1", is_archived: false }],
       topic_areas: [{ topic_id: "t", area_id: "one" }, { topic_id: "t", area_id: "two" }],
       notes: [{ topic_id: "t", is_archived: false }],
+      resources: [
+        { topic_id: "t", is_archived: false },
+        { topic_id: "t", is_archived: true },
+        { topic_id: "another", is_archived: false },
+      ],
     });
     const [topic] = await serverFetchTopics(supabase as never, "user-1");
-    expect(topic).toMatchObject({ linkedAreaIds: ["one", "two"], notesCount: 1, resourcesCount: 0 });
+    expect(topic).toMatchObject({ linkedAreaIds: ["one", "two"], notesCount: 1, resourcesCount: 1 });
   });
 
   it("hydrates goals with linked area ids and recomputed progress", async () => {
