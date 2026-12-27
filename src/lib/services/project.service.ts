@@ -1,4 +1,4 @@
-import { loadProjectItems, projectProgress } from "../queries/project-progress";
+import { activeProjectGoalIds, loadProjectItems, projectProgress } from "../queries/project-progress";
 import { createClient } from "../supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreateProjectInput, Project, UpdateProjectInput } from "../types/domain.types";
@@ -290,24 +290,13 @@ async function hydrateProjectRollupCounts(projects: Project[], options?: Service
   // project; aggregate the task/note/resource counts in SQL (RLS-scoped
   // project_progress_summary RPC) instead of pulling every child row into the
   // browser and de-duplicating FK vs junction rows by hand.
-  const [activeGoalsResult, summaryResult] = await Promise.all([
-    allGoalIds.length > 0
-      ? supabase
-          .from("goals")
-          .select("id, is_completed, is_archived")
-          .in("id", allGoalIds)
-      : Promise.resolve({ data: [] as Array<{ id: string; is_completed: boolean; is_archived: boolean }> }),
+  const [activeGoalIdSet, summaryResult] = await Promise.all([
+    activeProjectGoalIds(supabase, allGoalIds),
     supabase.rpc("project_progress_summary", { p_project_ids: projectIds, p_user_id: options?.userId ?? projects[0].user_id }),
   ]);
 
   const summaryError = (summaryResult as { error?: { message: string } | null }).error;
   if (summaryError) throw new DatabaseError(summaryError.message);
-
-  const activeGoalIdSet = new Set(
-    ((activeGoalsResult as { data?: Array<{ id: string; is_completed: boolean; is_archived: boolean }> }).data ?? [])
-      .filter((g) => !g.is_completed && !g.is_archived)
-      .map((g) => g.id),
-  );
 
   const goalCountByProject = new Map<string, number>();
   for (const project of projects) {

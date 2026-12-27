@@ -11,6 +11,15 @@ import { serverFetchTasks } from "@/lib/queries/tasks.queries";
 type QueryRow = Record<string, unknown>;
 
 class MockSupabaseQuery {
+  private start = 0;
+  private end = 1000;
+
+  range(from: number, to: number) {
+    this.start = from;
+    this.end = to + 1;
+    return this;
+  }
+
   private readonly filters: Array<(row: QueryRow) => boolean> = [];
 
   constructor(
@@ -52,7 +61,7 @@ class MockSupabaseQuery {
   }
 
   private applyFilters(): QueryRow[] {
-    return this.rows.filter((row) => this.filters.every((filter) => filter(row)));
+    return this.rows.filter((row) => this.filters.every((filter) => filter(row))).slice(this.start, this.end);
   }
 }
 
@@ -150,6 +159,35 @@ describe("server query hydration", () => {
     const [goal] = await serverFetchGoals(supabase as never, "user-1", { status: "all" });
 
     expect(goal?.progress).toBe(0);
+  });
+
+  it("surfaces a failed goal lookup instead of reporting zero linked goals", async () => {
+    const client = createMockSupabase({
+      projects: [{ id: "b", user_id: "user-1", is_archived: false }],
+      goal_projects: [{ project_id: "b", goal_id: "g" }],
+    });
+    const failed = {
+      from(table: string) {
+        if (table !== "goals") return client.from(table);
+        return {
+          select() { return this; }, order() { return this; }, range() { return this; },
+          in: async () => ({ data: null, error: { code: "XX000", message: "Goal lookup failed" } }),
+        };
+      },
+    };
+    await expect(serverFetchProjects(failed as never, "user-1")).rejects.toThrow("Goal lookup failed");
+  });
+
+  it("includes secondary tasks beyond the database row cap", async () => {
+    const client = createMockSupabase({
+      projects: [{ id: "b", user_id: "user-1", is_archived: false }],
+      task_projects: Array.from({ length: 1010 }, (_, i) => ({
+        project_id: "b",
+        task: { id: String(i), is_archived: false, is_completed: i < 1000 },
+      })),
+    });
+    const [project] = await serverFetchProjects(client as never, "user-1");
+    expect(project).toMatchObject({ progress: 99, taskCount: 10 });
   });
 
   it.each([false, true])("uses the same task membership for projects and goals (done=%s)", async done => {

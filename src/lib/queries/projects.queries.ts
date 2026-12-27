@@ -1,4 +1,4 @@
-import { loadProjectItems, projectProgress } from "./project-progress";
+import { activeProjectGoalIds, loadProjectItems, projectProgress } from "./project-progress";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const PROJECT_SELECT =
@@ -33,13 +33,10 @@ export async function hydrateProjectRollupCounts<T extends ProjectWithLinkedGoal
   loaded?: Awaited<ReturnType<typeof loadProjectItems>>,
 ): Promise<Array<T & ProjectRollupCounts>> {
   const ids = [...new Set(projects.flatMap(p => p.linkedGoalIds ?? []))];
-  const [items, goals] = await Promise.all([
+  const [items, active] = await Promise.all([
     loaded ?? loadProjectItems(supabase, projects.map(p => p.id)),
-    ids.length
-      ? supabase.from("goals").select("id, is_completed, is_archived").in("id", ids)
-      : { data: [] },
+    activeProjectGoalIds(supabase, ids),
   ]);
-  const active = new Set((goals.data ?? []).filter(g => !g.is_archived && !g.is_completed).map(g => g.id));
   return projects.map(project => {
     const stats = items.get(project.id);
     return {

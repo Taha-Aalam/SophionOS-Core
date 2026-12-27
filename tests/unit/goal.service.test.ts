@@ -105,6 +105,8 @@ describe("goalService", () => {
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
@@ -187,6 +189,8 @@ describe("goalService", () => {
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
@@ -264,6 +268,8 @@ describe("goalService", () => {
       }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
@@ -335,6 +341,8 @@ describe("goalService", () => {
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
@@ -414,6 +422,8 @@ describe("goalService", () => {
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };
@@ -507,6 +517,8 @@ describe("goalService", () => {
       }),
     };
     const emptyTable = {
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     };

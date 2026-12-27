@@ -16,6 +16,7 @@ function makeSupabase(tables: Record<string, unknown[]>) {
       eq: () => b,
       in: () => b,
       order: () => b,
+      range: () => b,
       maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
       single: async () => ({ data: rows[0] ?? null, error: null }),
       then: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>

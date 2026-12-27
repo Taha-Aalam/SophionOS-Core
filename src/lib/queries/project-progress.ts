@@ -19,6 +19,37 @@ type KnowledgeRow = { status: string; is_archived: boolean };
 type NoteRow = KnowledgeRow & { id: string };
 const active = new Set(["inbox", "to_review", "active"]);
 
+// Keep pages below PostgREST's configured 1,000-row cap. Every caller
+// orders by a unique key so a page boundary cannot split tied rows.
+async function projectRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: { message: string; code: string } | null;
+  }>,
+  optionalJunction = false,
+) {
+  const rows: T[] = [];
+  const pageSize = 500;
+  for (;;) {
+    const { data, error } = await fetchPage(rows.length, rows.length + pageSize - 1);
+    if (error) {
+      if (optionalJunction && error.code === "42P01" && !rows.length) return [];
+      throw new DatabaseError(error.message);
+    }
+    if (!data) return rows;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
+export async function activeProjectGoalIds(sb: SupabaseClient, ids: string[]) {
+  if (!ids.length) return new Set<string>();
+  const goals = await projectRows((from, to) =>
+    sb.from("goals").select("id, is_completed, is_archived")
+      .order("id").range(from, to).in("id", ids));
+  return new Set(goals.filter(g => !g.is_archived && !g.is_completed).map(g => g.id));
+}
+
 // A primary FK and a junction can describe the same membership. Count each
 // item once per project, even when fetching several projects in one batch.
 export async function loadProjectItems(sb: SupabaseClient, projectIds: string[]) {
@@ -32,17 +63,22 @@ export async function loadProjectItems(sb: SupabaseClient, projectIds: string[])
   if (!byProject.size) return byProject;
 
   const [tasks, taskLinks, notes, noteLinks, resources] = await Promise.all([
-    sb.from("tasks").select("id, project_id, is_completed, is_archived").in("project_id", projectIds),
-    sb.from("task_projects").select("project_id, task:tasks(id, is_completed, is_archived)").in("project_id", projectIds),
-    sb.from("notes").select("id, project_id, status, is_archived").in("project_id", projectIds),
-    sb.from("note_projects").select("project_id, note_id, note:notes(id, status, is_archived)").in("project_id", projectIds),
-    sb.from("resource_projects").select("project_id, resource_id, resource:resources(status, is_archived)").in("project_id", projectIds),
+    projectRows((from, to) =>
+      sb.from("tasks").select("id, project_id, is_completed, is_archived")
+        .order("id").range(from, to).in("project_id", projectIds)),
+    projectRows((from, to) =>
+      sb.from("task_projects").select("project_id, task:tasks(id, is_completed, is_archived)")
+        .order("project_id").order("task_id").range(from, to).in("project_id", projectIds), true),
+    projectRows((from, to) =>
+      sb.from("notes").select("id, project_id, status, is_archived")
+        .order("id").range(from, to).in("project_id", projectIds)),
+    projectRows((from, to) =>
+      sb.from("note_projects").select("project_id, note_id, note:notes(id, status, is_archived)")
+        .order("project_id").order("note_id").range(from, to).in("project_id", projectIds), true),
+    projectRows((from, to) =>
+      sb.from("resource_projects").select("project_id, resource_id, resource:resources(status, is_archived)")
+        .order("project_id").order("resource_id").range(from, to).in("project_id", projectIds)),
   ]);
-  for (const result of [tasks, taskLinks, notes, noteLinks, resources]) {
-    if (!result.error) continue;
-    if ((result === noteLinks || result === taskLinks) && result.error.code === "42P01") continue;
-    throw new DatabaseError(result.error.message);
-  }
 
   function task(id: string, row: TaskRow | null) {
     const items = byProject.get(id);
@@ -62,16 +98,16 @@ export async function loadProjectItems(sb: SupabaseClient, projectIds: string[])
     if (active.has(row.status)) items.noteCount++;
   }
 
-  for (const row of tasks.data ?? []) task(row.project_id, row);
-  for (const link of taskLinks.data ?? []) {
+  for (const row of tasks) task(row.project_id, row);
+  for (const link of taskLinks) {
     task(link.project_id, Array.isArray(link.task) ? link.task[0] : link.task);
   }
-  for (const row of notes.data ?? []) note(row.project_id, row);
-  for (const link of noteLinks.data ?? []) {
+  for (const row of notes) note(row.project_id, row);
+  for (const link of noteLinks) {
     note(link.project_id, Array.isArray(link.note) ? link.note[0] : link.note);
     if (link.note_id) byProject.get(link.project_id)?.noteIds.add(link.note_id);
   }
-  for (const link of resources.data ?? []) {
+  for (const link of resources) {
     const items = byProject.get(link.project_id);
     const row = Array.isArray(link.resource) ? link.resource[0] : link.resource;
     if (!items || !row || row.is_archived || items.resourceIds.has(link.resource_id)) continue;
