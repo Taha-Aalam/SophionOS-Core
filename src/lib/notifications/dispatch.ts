@@ -8,7 +8,7 @@ import {
 } from "./delivery-log";
 import { sendBriefEmail } from "./email";
 import { narrateBrief, type NarrationOutcome } from "./narrate";
-import { kindsDueForUser, type NotificationPrefs } from "./schedule";
+import { kindsDueForUser, type NotificationPrefs, type ZonedClock } from "./schedule";
 import { resolveUserEmail } from "./resolve-email";
 import type { BriefKind, DeliveryStatus } from "./types";
 
@@ -71,6 +71,8 @@ export async function runBriefDispatch(
   deps: BriefDispatchDeps,
 ): Promise<BriefDispatchResult> {
   const now = deps.now ?? new Date();
+  // Every candidate in this tick shares the same instant. Never reuse across ticks.
+  const clocks = new Map<string, ZonedClock>();
   const maxSends = deps.maxSendsPerRun ?? MAX_SENDS_PER_RUN;
   const result: BriefDispatchResult = {
     candidates: 0,
@@ -94,11 +96,10 @@ export async function runBriefDispatch(
     // 500 the endpoint for every other user. The catch records the failure
     // and moves on; the response reports per-candidate outcomes.
     try {
-      const dueList = kindsDueForUser({
-        prefs: candidate.prefs,
-        timezone: candidate.timezone,
-        now,
-      });
+      const dueList = kindsDueForUser(
+        { prefs: candidate.prefs, timezone: candidate.timezone, now },
+        clocks,
+      );
 
       for (const due of dueList) {
         if (sendAttempts >= maxSends) break;

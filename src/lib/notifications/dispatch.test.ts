@@ -60,6 +60,35 @@ function makeDeps(
 }
 
 describe("runBriefDispatch", () => {
+  it("converts each enabled zone once per tick and checks each user's own schedule", async () => {
+    const deps = makeDeps({
+      listNotificationCandidates: async () => [
+        { userId: "a", timezone: "UTC", prefs },
+        { userId: "b", timezone: "UTC", prefs: { ...prefs, morning_briefing_hour: 9 } },
+        { userId: "c", timezone: "America/New_York", prefs },
+        { userId: "d", timezone: "Invalid/Zone", prefs: { email_enabled: false } },
+      ],
+      hasTerminalDelivery: vi.fn(async () => true),
+    });
+    const format = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    try {
+      expect(await runBriefDispatch(deps)).toMatchObject({ due: 1, failed: 0 });
+      expect(format).toHaveBeenCalledTimes(2);
+      deps.now = new Date("2026-07-24T12:05:00Z");
+      expect(await runBriefDispatch(deps)).toMatchObject({ due: 3, failed: 0 });
+      expect(format).toHaveBeenCalledTimes(4);
+      expect(vi.mocked(deps.hasTerminalDelivery).mock.calls.map(([a]) => [a.userId, a.localDate]))
+        .toEqual([
+          ["a", "2026-07-23"],
+          ["a", "2026-07-24"],
+          ["b", "2026-07-24"],
+          ["c", "2026-07-24"],
+        ]);
+    } finally {
+      format.mockRestore();
+    }
+  });
+
   it("sends once and records sent when due and no prior delivery", async () => {
     const deps = makeDeps();
     const result = await runBriefDispatch(deps);
