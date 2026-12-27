@@ -58,12 +58,15 @@ describe("brief delivery lookahead", () => {
   });
 
   it("falls back to individual checks for an unavailable batch", async () => {
+    const reads: (string | null)[] = [];
     const deps = makeDeps([candidate("a"), candidate("b"), candidate("c")], async request => {
       const id = new URL(String(request)).searchParams.get("user_id");
+      reads.push(id);
       if (id?.startsWith("in.")) return Response.json({ message: "bad request" }, { status: 400 });
       return Response.json(id === "eq.c" ? [] : [{ id: "found" }]);
     });
     expect(await runBriefDispatch(deps)).toMatchObject({ skipped: 2, sent: 1, failed: 0 });
+    expect(reads).toEqual(["eq.a", "in.(b,c)", "eq.b", "eq.c"]);
     expect(deps.resolveEmail.mock.calls).toEqual([["c"]]);
   });
 
