@@ -1,9 +1,10 @@
 import type { Area, Goal, Note, Project, Resource, Task } from "@/lib/types/domain.types";
 import { NOTE_STATUS, RESOURCE_STATUS } from "@/lib/utils/constants";
-import { goalMatchesAreaId } from "@/lib/utils/goals";
-import { noteMatchesAreaId } from "@/lib/utils/notes";
-import { projectMatchesAreaId } from "@/lib/utils/projects";
-import { taskMatchesAreaId } from "@/lib/utils/tasks";
+import { getGoalLinkedAreaIds, goalMatchesAreaId } from "@/lib/utils/goals";
+import { getNoteLinkedAreaIds, noteMatchesAreaId } from "@/lib/utils/notes";
+import { getProjectLinkedAreaIds, projectMatchesAreaId } from "@/lib/utils/projects";
+import { getResourceLinkedAreaIds } from "@/lib/utils/resources";
+import { getTaskLinkedAreaIds, taskMatchesAreaId } from "@/lib/utils/tasks";
 
 export type AreaStatus = "active" | "inactive" | "archived";
 
@@ -110,56 +111,71 @@ export function getSuggestedAreaTypes(areas: Area[]): string[] {
   );
 }
 
-/**
- * Returns the linked area IDs for a resource, falling back to the primary
- * `area_id` when the optional `linkedAreaIds` array isn't hydrated.
- */
-function getResourceLinkedAreaIds(resource: Resource): string[] {
-  if (resource.linkedAreaIds && resource.linkedAreaIds.length > 0) {
-    return resource.linkedAreaIds;
-  }
-  return resource.area_id ? [resource.area_id] : [];
-}
-
-function resourceMatchesAreaId(resource: Resource, areaId: string): boolean {
-  return getResourceLinkedAreaIds(resource).includes(areaId);
-}
-
-export function getAreaRollups(params: {
-  areaId: string;
+interface AreaRollupEntities {
   goals: Goal[];
   projects: Project[];
   tasks: Task[];
   notes?: Note[];
   resources?: Resource[];
-}): AreaRollups {
-  const { areaId, goals, projects, tasks, notes = [], resources = [] } = params;
+}
 
+const activeGoal = (g: Goal) => !g.is_archived && !g.is_completed;
+const activeProject = (p: Project) => !p.is_archived && p.status !== "completed";
+const activeTask = (t: Task) => !t.is_archived && !t.is_completed;
+const activeNote = (n: Note) => !n.is_archived && ACTIVE_NOTE_STATUSES.has(n.status);
+const activeResource = (r: Resource) => !r.is_archived && ACTIVE_RESOURCE_STATUSES.has(r.status);
+
+export function getAreaRollups(params: AreaRollupEntities & { areaId: string }): AreaRollups {
+  const { areaId, goals, projects, tasks, notes = [], resources = [] } = params;
   return {
-    goalsCount: goals.filter(
-      (goal) => goalMatchesAreaId(goal, areaId) && !goal.is_archived && !goal.is_completed,
-    ).length,
-    projectsCount: projects.filter(
-      (project) =>
-        projectMatchesAreaId(project, areaId) &&
-        !project.is_archived &&
-        project.status !== "completed",
-    ).length,
-    tasksCount: tasks.filter(
-      (task) =>
-        taskMatchesAreaId(task, areaId) && !task.is_archived && !task.is_completed,
-    ).length,
-    notesCount: notes.filter(
-      (note) =>
-        noteMatchesAreaId(note, areaId) &&
-        !note.is_archived &&
-        ACTIVE_NOTE_STATUSES.has(note.status),
-    ).length,
+    goalsCount: goals.filter((g) => activeGoal(g) && goalMatchesAreaId(g, areaId)).length,
+    projectsCount: projects.filter((p) => activeProject(p) && projectMatchesAreaId(p, areaId)).length,
+    tasksCount: tasks.filter((t) => activeTask(t) && taskMatchesAreaId(t, areaId)).length,
+    notesCount: notes.filter((n) => activeNote(n) && noteMatchesAreaId(n, areaId)).length,
     resourcesCount: resources.filter(
-      (resource) =>
-        resourceMatchesAreaId(resource, areaId) &&
-        !resource.is_archived &&
-        ACTIVE_RESOURCE_STATUSES.has(resource.status),
+      (r) => activeResource(r) && getResourceLinkedAreaIds(r).includes(areaId),
     ).length,
   };
+}
+
+/** Visit each entity once instead of rescanning all five lists for every card. */
+export function getAreaRollupsById(
+  areas: Pick<Area, "id">[],
+  entities: AreaRollupEntities,
+): Map<string, AreaRollups> {
+  const result = new Map<string, AreaRollups>();
+  if (!areas.length) return result;
+  if (areas.length === 1) {
+    const areaId = areas[0].id;
+    return result.set(areaId, getAreaRollups({ areaId, ...entities }));
+  }
+
+  for (const { id } of areas) {
+    result.set(id, { goalsCount: 0, projectsCount: 0, tasksCount: 0, notesCount: 0, resourcesCount: 0 });
+  }
+
+  function count(ids: string[], field: keyof AreaRollups) {
+    // Like includes(), repeated links on one row count only once.
+    for (const id of ids.length > 1 ? new Set(ids) : ids) {
+      const rollups = result.get(id);
+      if (rollups) rollups[field]++;
+    }
+  }
+
+  for (const goal of entities.goals) {
+    if (activeGoal(goal)) count(getGoalLinkedAreaIds(goal), "goalsCount");
+  }
+  for (const project of entities.projects) {
+    if (activeProject(project)) count(getProjectLinkedAreaIds(project), "projectsCount");
+  }
+  for (const task of entities.tasks) {
+    if (activeTask(task)) count(getTaskLinkedAreaIds(task), "tasksCount");
+  }
+  for (const note of entities.notes ?? []) {
+    if (activeNote(note)) count(getNoteLinkedAreaIds(note), "notesCount");
+  }
+  for (const resource of entities.resources ?? []) {
+    if (activeResource(resource)) count(getResourceLinkedAreaIds(resource), "resourcesCount");
+  }
+  return result;
 }
