@@ -38,7 +38,18 @@ begin
   select array(select id from public.task_revisions
     where user_id='bench_1' and changed_at >= now() - since_days * interval '1 day'
     order by changed_at desc, id limit 100 offset skip) into ids;
-  if cardinality(ids) <> expected or ids <> array(select unnest(ids) order by 1) then
+  -- The seed inserts newest first. Within each timestamp, the next
+  -- revision must have a larger id even if other tenants interleave.
+  if cardinality(ids) <> expected or exists (
+    select from (
+      select r.id, r.changed_at,
+        lag(r.id) over w as prev_id, lag(r.changed_at) over w as prev_time
+      from unnest(ids) with ordinality as page(id, pos)
+      join public.task_revisions r on r.id=page.id
+      window w as (order by page.pos)
+    ) checked
+    where changed_at > prev_time or (changed_at = prev_time and id <= prev_id)
+  ) then
     raise exception 'Unexpected page or tie order';
   end if;
   raise notice 'offset %, rows %, median % ms, blocks %', skip,expected,
