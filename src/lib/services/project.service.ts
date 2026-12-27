@@ -1,3 +1,4 @@
+import { loadProjectItems, projectProgress } from "../queries/project-progress";
 import { createClient } from "../supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CreateProjectInput, Project, UpdateProjectInput } from "../types/domain.types";
@@ -234,110 +235,8 @@ async function hydrateProjectGoalLinks(projects: Project[], options?: ServiceOpt
 async function hydrateProjectProgress(projects: Project[], options?: ServiceOptions): Promise<Project[]> {
   if (projects.length === 0) return projects;
 
-  const projectIds = projects.map((p) => p.id);
-  const supabase = options?.supabase ?? createClient();
-
-  const [
-    { data: taskRows },
-    { data: noteRows },
-    { data: noteJunctionRows },
-    { data: resourceRows },
-  ] = await Promise.all([
-    supabase
-      .from("tasks")
-      .select("project_id, is_completed, is_archived")
-      .in("project_id", projectIds),
-    supabase
-      .from("notes")
-      .select("id, project_id, status, is_archived")
-      .in("project_id", projectIds),
-    supabase
-      .from("note_projects")
-      .select("project_id, note:notes(id, status, is_archived)")
-      .in("project_id", projectIds),
-    supabase
-      .from("resource_projects")
-      .select("project_id, resource:resources(status, is_archived)")
-      .in("project_id", projectIds),
-  ]);
-
-  // Build per-project completion stats matching buildProjectCompletionStats
-  // semantics: tasks (any status, !archived), notes (status !== "archive" &&
-  // !archived, distinct via project_id OR junction), resources (!archived).
-  // "Completed" means task.is_completed, note.status === "completed", or
-  // resource.status === "completed".
-  const completedByProject = new Map<string, number>();
-  const totalByProject = new Map<string, number>();
-  const seenNotesByProject = new Map<string, Set<string>>();
-
-  const bump = (projectId: string, done: boolean) => {
-    completedByProject.set(projectId, (completedByProject.get(projectId) ?? 0) + (done ? 1 : 0));
-    totalByProject.set(projectId, (totalByProject.get(projectId) ?? 0) + 1);
-  };
-
-  for (const t of (taskRows ?? []) as Array<{
-    project_id: string | null;
-    is_completed: boolean;
-    is_archived: boolean;
-  }>) {
-    if (!t.project_id || t.is_archived) continue;
-    bump(t.project_id, t.is_completed);
-  }
-
-  for (const n of (noteRows ?? []) as Array<{
-    id: string;
-    project_id: string | null;
-    status: string;
-    is_archived: boolean;
-  }>) {
-    if (!n.project_id || n.is_archived || n.status === "archive") continue;
-    const seen = seenNotesByProject.get(n.project_id) ?? new Set<string>();
-    if (seen.has(n.id)) continue;
-    seen.add(n.id);
-    seenNotesByProject.set(n.project_id, seen);
-    bump(n.project_id, n.status === "completed");
-  }
-
-  for (const link of (noteJunctionRows ?? []) as Array<{
-    project_id: string;
-    note:
-      | { id: string; status: string; is_archived: boolean }
-      | { id: string; status: string; is_archived: boolean }[]
-      | null;
-  }>) {
-    const note = Array.isArray(link.note) ? link.note[0] : link.note;
-    if (!note || note.is_archived || note.status === "archive") continue;
-    const seen = seenNotesByProject.get(link.project_id) ?? new Set<string>();
-    if (seen.has(note.id)) continue;
-    seen.add(note.id);
-    seenNotesByProject.set(link.project_id, seen);
-    bump(link.project_id, note.status === "completed");
-  }
-
-  for (const link of (resourceRows ?? []) as Array<{
-    project_id: string;
-    resource:
-      | { status: string; is_archived: boolean }
-      | { status: string; is_archived: boolean }[]
-      | null;
-  }>) {
-    const resource = Array.isArray(link.resource) ? link.resource[0] : link.resource;
-    if (!resource || resource.is_archived) continue;
-    bump(link.project_id, resource.status === "completed");
-  }
-
-  return projects.map((project) => {
-    if (project.status === "completed") {
-      return { ...project, progress: 100 };
-    }
-    const total = totalByProject.get(project.id) ?? 0;
-    if (total === 0) {
-      // Keep stored progress when there are no items to derive from.
-      return { ...project, progress: project.progress ?? 0 };
-    }
-    const completed = completedByProject.get(project.id) ?? 0;
-    return { ...project, progress: Math.round((completed / total) * 100) };
-  });
+  const items = await loadProjectItems(options?.supabase ?? createClient(), projects.map(p => p.id));
+  return projects.map(p => ({ ...p, progress: projectProgress(p, items.get(p.id)) }));
 }
 
 export interface ProjectProgressSummaryRow {

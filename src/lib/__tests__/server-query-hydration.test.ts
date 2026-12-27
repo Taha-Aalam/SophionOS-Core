@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { projectService } from "@/lib/services/project.service";
+import { goalService } from "@/lib/services/goal.service";
 import { serverFetchGoals } from "@/lib/queries/goals.queries";
 import { serverFetchNotes } from "@/lib/queries/notes.queries";
 import { serverFetchProjects } from "@/lib/queries/projects.queries";
@@ -148,6 +150,44 @@ describe("server query hydration", () => {
     const [goal] = await serverFetchGoals(supabase as never, "user-1", { status: "all" });
 
     expect(goal?.progress).toBe(0);
+  });
+
+  it.each([false, true])("uses the same task membership for projects and goals (done=%s)", async done => {
+    const project = { id: "b", user_id: "user-1", name: "B", slug: "b", status: "active", is_archived: false, progress: 7 };
+    const direct = { id: "1", project_id: "b", is_completed: true, is_archived: false };
+    const shared = { id: "2", project_id: "a", is_completed: done, is_archived: false };
+    const supabase = {
+      ...createMockSupabase({
+        projects: [project],
+        goals: [{ ...project, id: "goal", is_completed: false }],
+        goal_projects: [{ goal_id: "goal", project_id: "b", project }],
+        goal_tasks: [
+          { goal_id: "goal", task: shared },
+          { goal_id: "goal", task: { id: "3", is_completed: false, is_archived: false } },
+        ],
+        tasks: [direct, shared],
+        task_projects: [
+          { project_id: "b", task: direct },
+          { project_id: "b", task: [shared] },
+          { project_id: "b", task: { id: "4", is_completed: false, is_archived: true } },
+          { project_id: "b", task: null },
+        ],
+      }),
+      rpc: async () => ({ data: [], error: null }),
+    } as never;
+
+    const [card] = await serverFetchProjects(supabase, "user-1");
+    const [refetched] = await projectService.list("user-1", {}, { supabase });
+    expect(card.taskCount).toBe(done ? 0 : 1);
+    expect(card.progress).toBe(done ? 100 : 50);
+    expect(refetched.progress).toBe(card.progress);
+
+    // One weighted project and one standalone task. The shared task also
+    // has a direct goal link, which must not give it a second vote.
+    const [goal] = await serverFetchGoals(supabase, "user-1");
+    const [refetchedGoal] = await goalService.list("user-1", {}, { supabase });
+    expect(goal.progress).toBe(done ? 50 : 25);
+    expect(refetchedGoal.progress).toBe(goal.progress);
   });
 
   it("hydrates projects with linked area ids", async () => {
