@@ -91,18 +91,24 @@ describe("note status backfill", () => {
   });
 
   it("preserves legacy missing-junction handling and still checks remaining links", async () => {
+    const paths: string[] = [];
     const count = await backfill((url, request) => {
       if (request?.method === "PATCH") return updated(1);
       if (url.searchParams.has("task_notes.limit")) {
         return Response.json({ code: "PGRST200", message: "Missing relation" }, { status: 400 });
       }
       if (url.pathname.endsWith("/notes")) return Response.json([note]);
+      paths.push(url.pathname);
+      expect(url.searchParams.get("note_id")).toBe("eq.n1");
       if (url.pathname.endsWith("/task_notes")) {
         return Response.json({ code: "42P01", message: "Missing table" }, { status: 404 });
       }
       if (url.pathname.endsWith("/goal_notes")) return Response.json([{ goal_id: "g" }]);
       return Response.json([]);
     });
+    expect(paths.sort()).toEqual([
+      "/rest/v1/goal_notes", "/rest/v1/note_areas", "/rest/v1/note_projects", "/rest/v1/task_notes",
+    ]);
     expect(count).toBe(1);
   });
 
