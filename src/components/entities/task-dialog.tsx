@@ -402,8 +402,13 @@ export function TaskDialog({
     // Late reads establish the baseline, never an edit. Keep selections the
     // user has already made while the request was in flight.
     for (const field of ["area_ids", "goal_ids", "project_ids"] as const) {
-      const ids = taskRelations[field];
-      if (!ids?.length) continue;
+      // Empty goal links are authoritative. Legacy tasks may still have
+      // a primary area or project even when the junction is empty.
+      const primary = field === "area_ids" ? task.area_id
+        : field === "project_ids" ? task.project_id : null;
+      const ids = taskRelations[field]?.length
+        ? taskRelations[field]
+        : primary ? [primary] : [];
       const changed = !sameIds(form.getValues(field), initialValues.current[field]);
       initialValues.current[field] = ids;
       if (!changed) form.setValue(field, ids);
@@ -656,7 +661,7 @@ export function TaskDialog({
             form.setError("repeat_cycle", { message: "Repeat cycle is required." });
             return;
           }
-          if (changes.due_date === "") {
+          if (!values.due_date) {
             form.setError("due_date", { message: "Recurring tasks require a due date." });
             return;
           }

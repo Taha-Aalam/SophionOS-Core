@@ -107,6 +107,34 @@ describe("TaskDialog recurring-task UI", () => {
     },
   );
 
+  it("accepts empty goal links from the server without submitting a removal", async () => {
+    relations.mockReturnValue({ goal_ids: [], area_ids: [], project_ids: [] });
+    const user = userEvent.setup();
+    renderDialog({
+      id: "t-1", name: "Standup", status: "todo", priority: "medium",
+      linkedGoalIds: ["48049a9d-0724-4b97-8be1-a4b1b78367c3"],
+    } as NonNullable<Parameters<typeof TaskDialog>[0]["task"]>);
+    expect(screen.queryByText("1 selected")).toBeNull();
+    await user.type(screen.getByDisplayValue("Standup"), " meeting");
+    await user.click(screen.getByRole("button", { name: /update task/i }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({
+      id: "t-1", input: { name: "Standup meeting" },
+    }));
+  });
+
+  it("requires an effective due date even when editing only the name", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      id: "t-1", name: "Standup", status: "todo", priority: "medium",
+      due_date: null, is_recurring: true, repeat_every: 1,
+      repeat_cycle: TASK_REPEAT_CYCLE.DAYS,
+    } as NonNullable<Parameters<typeof TaskDialog>[0]["task"]>);
+    await user.type(screen.getByDisplayValue("Standup"), " meeting");
+    await user.click(screen.getByRole("button", { name: /update task/i }));
+    expect(await screen.findByText("Recurring tasks require a due date.")).toBeDefined();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("keeps invalid schedule edits in the dialog", async () => {
     const user = userEvent.setup();
     renderDialog({
