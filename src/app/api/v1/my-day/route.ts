@@ -28,17 +28,11 @@ async function handleGet(request: NextRequest) {
     const prefs = await userSettingsService.getPreferences(userId, { supabase });
     const tz = prefs?.timezone;
     const todayKey = getLocalDateKey(tz);
-    const tasks = await taskService.list(userId, { supabase });
-    const activeTasks = tasks.filter((t) => !t.is_completed);
-
-    const dueToday = activeTasks.filter((t) => t.due_date != null && t.due_date === todayKey);
-    const dueTodayIds = new Set(dueToday.map((t) => t.id));
-    const focused = activeTasks.filter((t) => t.is_focused && !dueTodayIds.has(t.id));
-
     if (request.nextUrl.searchParams.get("brief") === "true") {
-      const [goals, contacts, ...counts] = await Promise.all([
+      const [tasks, goals, contacts, ...counts] = await Promise.all([
+        taskService.listForBrief(userId, todayKey, { supabase }),
         goalService.list(userId, { status: "active" }, { supabase }),
-        contactService.getNeedFollowUp(userId, { supabase }),
+        contactService.getBriefFollowUps(userId, { supabase }),
         ...["tasks", "projects", "notes", "resources"].map(table =>
           supabase.from(table).select("id", { count: "exact", head: true })
             .eq("user_id", userId).eq("is_archived", false).eq("status", "inbox")),
@@ -50,15 +44,19 @@ async function handleGet(request: NextRequest) {
       return success({
         date: todayKey,
         timezone: tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
-        dueToday: dueToday.map(compact),
-        focused: focused.filter(t => !t.due_date || t.due_date > todayKey).map(compact),
-        overdue: activeTasks.filter(t => t.due_date && t.due_date < todayKey).map(compact),
+        dueToday: tasks.filter(t => t.due_date === todayKey).map(compact),
+        focused: tasks.filter(t => t.is_focused && (!t.due_date || t.due_date > todayKey)).map(compact),
+        overdue: tasks.filter(t => t.due_date && t.due_date < todayKey).map(compact),
         goals: goals.map(({ id, name, progress, target_date }) => ({ id, name, progress, target_date })),
         followUps: contacts.map(({ id, name, last_interaction_at }) => ({ id, name, last_interaction_at })),
         inbox: { tasks: taskCount, projects, notes, resources, total: taskCount + projects + notes + resources },
       });
     }
 
+    const tasks = await taskService.list(userId, { supabase });
+    const activeTasks = tasks.filter((t) => !t.is_completed);
+    const dueToday = activeTasks.filter((t) => t.due_date === todayKey);
+    const focused = activeTasks.filter((t) => t.is_focused && t.due_date !== todayKey);
     return success({
       // New shape: two sections, each with its own count.
       dueToday,
