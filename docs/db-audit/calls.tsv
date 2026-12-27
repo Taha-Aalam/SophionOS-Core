@@ -1,0 +1,610 @@
+scope	file	line	function	object	operation	projection	chain
+test	packages/mcp-server/src/workflows.test.ts	58	module	subscriptions	insert	-	insert.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	59	module	user_settings	insert	-	insert.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	61	module	user_settings	insert	-	insert.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	324	module	tasks	insert	id	insert.select.single.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	330	module	tasks	delete	-	delete.eq.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	334	module	audit_events	delete	-	delete.eq.throwOnError
+test	packages/mcp-server/src/workflows.test.ts	336	module	table	delete	-	delete.eq.throwOnError
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	41	main	` INSERT INTO public.contacts (id, user_id, name) VALUES ('${p1ContactId}', '${p1User}', 'Initial Contact'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	44	main	` INSERT INTO public.tasks (id, user_id, name) SELECT gen_random_uuid(), '${p1User}', 'Task ' || i FROM generate_series(1, 99) i; `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	49	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	60	main	` INSERT INTO public.contact_logs (id, user_id, contact_id, message) VALUES ('${p1LogId}', '${p1User}', '${p1ContactId}', 'Log created while user is at the 100-item cap'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	65	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	77	main	` INSERT INTO public.contacts (id, user_id, name) VALUES (gen_random_uuid(), '${p1User}', 'Blocked Contact'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	91	main	`DELETE FROM public.contact_logs WHERE id = '${p1LogId}'`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	92	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	109	main	` INSERT INTO public.contacts (id, user_id, name) VALUES ('${p2ContactId}', '${p2User}', 'Meeting Partner'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	122	main	`INSERT INTO public.contact_logs (id, user_id, contact_id, message) VALUES ($1, $2, $3, $4)`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	127	main	`SELECT message FROM public.contact_logs WHERE id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	149	main	`INSERT INTO public.contact_logs (id, user_id, contact_id, message) VALUES ($1, $2, $3, $4)`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	153	main	`SELECT message FROM public.contact_logs WHERE id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	181	main	` INSERT INTO public.areas (id, user_id, name, slug) VALUES (gen_random_uuid(), '${p3User}', 'Area 1', 'area-1'), (gen_random_uuid(), '${p3User}', 'Area 2', 'area-2'); INSERT INTO public.goals (id, user_id, name, slug, term) VALUES (gen_random_uuid(), '${p3User}', 'Goal 1', 'goal-1', 'short'); INSERT INTO public.projects (id, user_id, name, slug) VALUES (gen_random_uuid(), '${p3User}', 'Project 1', 'proj-1'), (gen_random_uuid(), '${p3User}', 'Project 2', 'proj-2'); INSERT INTO public.tasks (id, user_id, name) VALUES (gen_random_uuid(), '${p3User}', 'Task 1'), (gen_random_uuid(), '${p3User}', 'Task 2'), (gen_random_uuid(), '${p3User}', 'Task 3'); INSERT INTO public.notes (id, user_id, name, slug) VALUES (gen_random_uuid(), '${p3User}', 'Note 1', 'note-1'), (gen_random_uuid(), '${p3User}', 'Note 2', 'note-2'); INSERT INTO public.resources (id, user_id, name, type) VALUES (gen_random_uuid(), '${p3User}', 'Resource 1', 'article'); INSERT INTO public.contacts (id, user_id, name) VALUES ('${p3ContactId}', '${p3User}', 'Contact 1'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	204	main	` INSERT INTO public.contact_logs (id, user_id, contact_id, message) VALUES (gen_random_uuid(), '${p3User}', '${p3ContactId}', 'Log A'), (gen_random_uuid(), '${p3User}', '${p3ContactId}', 'Log B'), (gen_random_uuid(), '${p3User}', '${p3ContactId}', 'Log C'), (gen_random_uuid(), '${p3User}', '${p3ContactId}', 'Log D'), (gen_random_uuid(), '${p3User}', '${p3ContactId}', 'Log E'); `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	214	main	` UPDATE public.user_entity_counts SET entity_count = 999 WHERE clerk_user_id = '${p3User}'; `	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	219	main	SELECT public.recount_entity_counts();	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	221	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-contact-logs-exempt-proofs.mjs	226	main	`SELECT count(*)::int as count FROM contact_logs WHERE user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	33	main	` INSERT INTO public.areas (user_id, id, name, type, slug, archive) VALUES ('${p1User}', gen_random_uuid(), 'Area 1', 'personal', 'area-1', false), ('${p1User}', gen_random_uuid(), 'Area 2', 'personal', 'area-2', false), ('${p1User}', gen_random_uuid(), 'Area 3', 'personal', 'area-3', false), ('${p1User}', gen_random_uuid(), 'Area 4', 'personal', 'area-4', false), ('${p1User}', gen_random_uuid(), 'Area 5', 'personal', 'area-5', false), ('${p1User}', gen_random_uuid(), 'Area 6', 'personal', 'area-6', false), ('${p1User}', gen_random_uuid(), 'Area 7', 'personal', 'area-7', false), ('${p1User}', gen_random_uuid(), 'Area 8', 'personal', 'area-8', false) ON CONFLICT (user_id, slug) DO NOTHING; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	47	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	51	main	`SELECT count(*)::int as count FROM areas WHERE user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	58	main	` INSERT INTO public.areas (user_id, id, name, type, slug, archive) VALUES ('${p1User}', gen_random_uuid(), 'Area 1', 'personal', 'area-1', false), ('${p1User}', gen_random_uuid(), 'Area 2', 'personal', 'area-2', false), ('${p1User}', gen_random_uuid(), 'Area 3', 'personal', 'area-3', false), ('${p1User}', gen_random_uuid(), 'Area 4', 'personal', 'area-4', false), ('${p1User}', gen_random_uuid(), 'Area 5', 'personal', 'area-5', false), ('${p1User}', gen_random_uuid(), 'Area 6', 'personal', 'area-6', false), ('${p1User}', gen_random_uuid(), 'Area 7', 'personal', 'area-7', false), ('${p1User}', gen_random_uuid(), 'Area 8', 'personal', 'area-8', false) ON CONFLICT (user_id, slug) DO NOTHING; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	72	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	76	main	`SELECT count(*)::int as count FROM areas WHERE user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	92	main	` INSERT INTO public.contacts (id, user_id, name) VALUES ('${contactId}', '${p2User}', 'Bob'); `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	96	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	103	main	` INSERT INTO public.contacts (id, user_id, name) VALUES ('${contactId}', '${p2User}', 'Bob') ON CONFLICT (id) DO NOTHING; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	108	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	125	main	` INSERT INTO public.resources (id, user_id, name, type) VALUES ('${resourceId}', '${p3User}', 'Article 1', 'article'); `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	129	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	136	main	`DELETE FROM public.resources WHERE id = '${resourceId}'`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	137	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	144	main	` INSERT INTO public.resources (id, user_id, name, type) VALUES ('${resourceId}', '${p3User}', 'Article 1', 'article'); `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	148	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	165	main	` INSERT INTO public.tasks (id, user_id, name) SELECT gen_random_uuid(), '${p4User}', 'Task ' || i FROM generate_series(1, 100) i; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	170	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	178	main	` INSERT INTO public.tasks (id, user_id, name) VALUES (gen_random_uuid(), '${p4User}', 'Task 101'); `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	198	main	` INSERT INTO public.areas (id, user_id, name, slug) SELECT gen_random_uuid(), '${p5User}', 'Area ' || i, 'area-' || i FROM generate_series(1, 8) i; INSERT INTO public.contacts (id, user_id, name) VALUES (gen_random_uuid(), '${p5User}', 'C1'); INSERT INTO public.goals (id, user_id, name, slug, term) VALUES (gen_random_uuid(), '${p5User}', 'G1', 'g1', 'short'); INSERT INTO public.projects (id, user_id, name, slug) VALUES (gen_random_uuid(), '${p5User}', 'P1', 'p1'); INSERT INTO public.tasks (id, user_id, name) VALUES (gen_random_uuid(), '${p5User}', 'T1'); `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	208	main	`UPDATE public.user_entity_counts SET entity_count = 100 WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	212	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	219	main	`SELECT public.recount_entity_counts();`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	220	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	227	main	`SELECT public.recount_entity_counts();`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	228	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	244	main	` INSERT INTO public.tasks (id, user_id, name) SELECT gen_random_uuid(), '${p6User}', 'Task ' || i FROM generate_series(1, 99) i; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	249	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	262	main	`INSERT INTO public.tasks (id, user_id, name) VALUES (gen_random_uuid(), '${p6User}', 'Parallel A')`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	263	main	`INSERT INTO public.tasks (id, user_id, name) VALUES (gen_random_uuid(), '${p6User}', 'Parallel B')`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	273	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	290	main	` INSERT INTO public.tasks (id, user_id, name) SELECT gen_random_uuid(), '${p7User}', 'Task ' || i FROM generate_series(1, 98) i; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	295	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	304	main	` INSERT INTO public.tasks (id, user_id, name) SELECT gen_random_uuid(), '${p7User}', 'Bulk Task ' || i FROM generate_series(1, 5) i; `	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	318	main	`SELECT entity_count FROM user_entity_counts WHERE clerk_user_id = $1`	query	-	-
+ops	scripts/ci/assert-entity-cap-proofs.mjs	322	main	`SELECT count(*)::int as count FROM tasks WHERE user_id = $1`	query	-	-
+ops	scripts/security/rls-matrix.ts	217	main	table	insert	id	insert.select.single
+ops	scripts/security/rls-matrix.ts	233	main	table	select	id	select.eq
+ops	scripts/security/rls-matrix.ts	248	main	table	update	id	update.eq.select
+ops	scripts/security/rls-matrix.ts	255	main	table	select	id	select.eq.single
+ops	scripts/security/rls-matrix.ts	262	main	table	delete	id	delete.eq.select
+ops	scripts/security/rls-matrix.ts	269	main	table	select	id	select.eq.single
+ops	scripts/security/rls-matrix.ts	292	main	junction	insert	*	insert.select
+ops	scripts/security/rls-matrix.ts	303	main	junction	select	*	select.eq.eq
+ops	scripts/security/rls-matrix.ts	320	main	table	select	id	select.limit
+ops	scripts/security/rls-matrix.ts	340	main	table	delete	-	delete.eq
+ops	scripts/security/rls-matrix.ts	359	main	table	select	*	select.eq
+ops	scripts/test-project-insert.mjs	25	module	projects	insert	*	insert.select
+ops	scripts/test-project-insert.mjs	42	module	projects	delete	-	delete.eq
+ops	scripts/test-project-service-flow.mjs	24	module	get_policies_for_table	rpc	-	-
+ops	scripts/test-project-service-flow.mjs	28	module	pg_policies	select	*	select.eq
+ops	scripts/test-project-service-flow.mjs	34	module	exec_sql	rpc	-	-
+ops	scripts/test-project-service-flow.mjs	55	module	project_progress_summary	rpc	-	-
+ops	scripts/test-project-service-flow.mjs	67	module	projects	insert	id, user_id, name, status, slug	insert.select.single
+ops	scripts/test-project-service-flow.mjs	86	module	project_areas	select	id	select.eq
+ops	scripts/test-project-service-flow.mjs	90	module	goal_projects	select	id	select.eq
+ops	scripts/test-project-service-flow.mjs	94	module	tasks	select	id, is_completed, is_archived	select.eq
+ops	scripts/test-project-service-flow.mjs	98	module	notes	select	id, is_archived	select.eq
+ops	scripts/test-project-service-flow.mjs	102	module	note_projects	select	note_id	select.eq
+ops	scripts/test-project-service-flow.mjs	106	module	resource_projects	select	resource_id	select.eq
+ops	scripts/test-project-service-flow.mjs	110	module	goals	select	id, is_completed, is_archived	select.limit
+ops	scripts/test-project-service-flow.mjs	114	module	project_progress_summary	rpc	-	-
+ops	scripts/test-project-service-flow.mjs	121	module	projects	delete	-	delete.eq
+app	src/app/api/v1/billing/webhook/route.ts	58	applyEntitlement	subscriptions	upsert	-	upsert
+app	src/app/api/v1/billing/webhook/route.ts	116	handlePost	billing_events	select	id	select.eq.maybeSingle
+app	src/app/api/v1/billing/webhook/route.ts	138	handlePost	billing_events	insert	-	insert
+app	src/app/api/v1/contacts/[id]/route.ts	24	handleGet	tasks	select	id,name,due_date,status,contact_tasks!inner(contact_id,role_in_task)	select.eq.eq.eq.eq.order
+app	src/app/api/v1/contacts/[id]/route.ts	27	handleGet	contact_logs	select	id,message,logged_at	select.eq.eq.order.limit
+app	src/app/api/v1/my-day/route.ts	43	handleGet	table	select	id	select.eq.eq.eq
+app	src/app/api/v1/notes/workspace/route.ts	76	handle	save_workspace_note	rpc	-	-
+app	src/app/api/v1/projects/[id]/route.ts	42	handleGet	tasks	select	id,name,due_date,task_projects()	select.eq.eq.eq.eq.or.or.order
+app	src/app/api/v1/tasks/[id]/work/route.ts	50	handlePost	record_task_work	rpc	-	-
+app	src/app/api/v1/tasks/route.ts	97	handleGet	contact_tasks	select	task_id	select.eq
+app	src/app/api/v1/user/data-export/route.ts	67	handleGet	data_export_jobs	select	id, status, requested_at, completed_at, expires_at, error_code	select.eq.order.limit
+app	src/app/api/v1/user/integrations/[id]/route.ts	25	handleDelete	integrations	delete	id	delete.eq.eq.select.maybeSingle
+app	src/app/api/v1/user/integrations/route.ts	27	handleGet	integrations	select	id, user_id, type, external_id, status, created_at	select.eq.order
+app	src/app/api/v1/user/integrations/route.ts	56	handlePost	integrations	insert	id, user_id, type, external_id, status, created_at	insert.select.single
+app	src/components/entities/resource-dialog.tsx	103	queryFn	goal_tasks	select	goal_id, task_id	select
+app	src/lib/api/ai-access-service.ts	47	getAiAccessSettings	user_settings	select	value	select.eq.eq.maybeSingle
+app	src/lib/api/ai-access-service.ts	73	setAiAccessSettings	user_settings	upsert	-	upsert
+app	src/lib/api/ai-access-service.ts	102	recordAuditEvent	audit_events	insert	-	insert
+app	src/lib/api/api-key-service.ts	113	generateApiKey	api_keys	select	id	select.eq.is
+app	src/lib/api/api-key-service.ts	132	generateApiKey	api_keys	insert	SAFE_SELECT	insert.select.single
+app	src/lib/api/api-key-service.ts	208	validateApiKey	api_keys	select	id, user_id, expires_at, revoked_at, access_mode, client_type, client_name	select.eq.maybeSingle
+app	src/lib/api/api-key-service.ts	230	validateApiKey	api_keys	update	-	update.eq
+app	src/lib/api/api-key-service.ts	251	listApiKeys	api_keys	select	SAFE_SELECT	select.eq.order
+app	src/lib/api/api-key-service.ts	302	updateApiKey	api_keys	update	SAFE_SELECT	update.eq.eq.is.select.maybeSingle
+app	src/lib/api/api-key-service.ts	329	revokeApiKey	api_keys	update	id	update.eq.eq.is.select.maybeSingle
+app	src/lib/api/api-key-service.ts	356	revokeAllApiKeysForUser	api_keys	update	id	update.eq.is.select
+app	src/lib/api/ownership.ts	25	assertOwnedIds	table	select	id	select.eq.in
+app	src/lib/api/rate-limiter.ts	52	resolveTier	subscriptions	select	tier, status	select.eq.maybeSingle
+app	src/lib/api/rate-limiter.ts	99	sharedRateLimit	check_api_rate_limit	rpc	-	-
+app	src/lib/api/subscription.ts	54	getTier	subscriptions	select	tier, status	select.eq.maybeSingle
+app	src/lib/api/subscription.ts	159	getEntityCount	user_entity_counts	select	entity_count	select.eq.maybeSingle
+app	src/lib/api/subscription.ts	179	getEntityCountsPerType	entity	select	*	select.eq
+app	src/lib/audit/audit-service.ts	25	recordAuditEvent	audit_events	insert	-	insert
+app	src/lib/audit/audit-service.ts	139	listAuditEventsForUser	audit_events	select	id, clerk_user_id, actor_type, api_key_id, event_type, action, entity_type, entity_id, target_count, request_id, client_name, client_type, ip_hash, user_agent_summary, metadata, occurred_at	select.eq.order.order.range
+app	src/lib/export/personal-data-export.ts	179	exportPersonalDataForUser	table	select	*	select.eq
+app	src/lib/export/personal-data-export.ts	200	exportPersonalDataForUser	user_settings	select	key, value, updated_at	select.eq
+app	src/lib/export/personal-data-export.ts	217	exportPersonalDataForUser	notification_deliveries	select	id, kind, channel, local_date, status, error, created_at	select.eq.order
+app	src/lib/export/personal-data-export.ts	263	createAndCompleteSyncExportJob	data_export_jobs	insert	id, status	insert.select.single
+app	src/lib/hooks/use-area-detail.ts	125	queryFn	topics	select	id, name	select.eq.in.then
+app	src/lib/hooks/use-contact-relationship-options.ts	88	queryFn	goal_projects	select	goal_id, project_id	select
+app	src/lib/hooks/use-contact-relationship-options.ts	97	queryFn	goal_tasks	select	goal_id, task_id	select
+app	src/lib/hooks/use-goal-detail.ts	136	queryFn	goals	select	id, name	select.eq.in.then
+app	src/lib/hooks/use-goal-detail.ts	144	queryFn	tasks	select	id, name	select.eq.in.then
+app	src/lib/hooks/use-goal-detail.ts	152	queryFn	topics	select	id, name	select.eq.in.then
+app	src/lib/hooks/use-goal-project-ids-map.ts	39	queryFn	goal_projects	select	goal_id, project_id	select
+app	src/lib/notifications/delivery-log.ts	15	hasTerminalDelivery	notification_deliveries	select	id	select.eq.eq.eq.eq.in.limit
+app	src/lib/notifications/delivery-log.ts	39	recordDelivery	notification_deliveries	insert	-	insert
+app	src/lib/notifications/dispatch.ts	269	listNotificationCandidates	user_settings	select	user_id, value	select.eq.order
+app	src/lib/notifications/dispatch.ts	274	listNotificationCandidates	user_settings	select	user_id, value	select.eq
+app	src/lib/privacy/account-deletion.ts	129	requestAccountDeletion	account_deletion_requests	select	id, status	select.eq.maybeSingle
+app	src/lib/privacy/account-deletion.ts	136	requestAccountDeletion	account_deletion_requests	update	*	update.eq.select.single
+app	src/lib/privacy/account-deletion.ts	154	requestAccountDeletion	account_deletion_requests	insert	*	insert.select.single
+app	src/lib/privacy/account-deletion.ts	180	cancelAccountDeletion	account_deletion_requests	update	*	update.eq.eq.select.maybeSingle
+app	src/lib/privacy/account-deletion.ts	207	getAccountDeletionRequest	account_deletion_requests	select	*	select.eq.order.limit.maybeSingle
+app	src/lib/privacy/account-deletion.ts	275	finalizeAccountDeletion	account_deletion_requests	update	id, status	update.eq.eq.select.maybeSingle
+app	src/lib/privacy/account-deletion.ts	301	finalizeAccountDeletion	table	delete	-	delete.eq
+app	src/lib/privacy/account-deletion.ts	308	finalizeAccountDeletion	table	delete	-	delete.eq
+app	src/lib/privacy/account-deletion.ts	335	finalizeAccountDeletion	account_deletion_requests	update	-	update.eq.eq
+app	src/lib/privacy/privacy-summary.ts	56	buildPrivacySummary	table	select	id	select.eq
+app	src/lib/queries/area-detail.queries.ts	34	hydrateProjectAreaIds	project_areas	select	project_id, area_id	select.in
+app	src/lib/queries/area-detail.queries.ts	58	hydrateProjectGoalIds	goal_projects	select	project_id, goal_id	select.in
+app	src/lib/queries/area-detail.queries.ts	84	hydrateTaskAreaIds	task_areas	select	task_id, area_id	select.in
+app	src/lib/queries/area-detail.queries.ts	107	hydrateTaskGoalIds	goal_tasks	select	task_id, goal_id	select.in
+app	src/lib/queries/area-detail.queries.ts	133	hydrateNoteProjectIds	note_projects	select	note_id, project_id	select.in
+app	src/lib/queries/area-detail.queries.ts	156	hydrateNoteAreaIds	note_areas	select	note_id, area_id	select.in
+app	src/lib/queries/area-detail.queries.ts	179	hydrateResourceAreaIds	resource_areas	select	resource_id, area_id	select.in
+app	src/lib/queries/area-detail.queries.ts	202	hydrateNoteGoalIds	goal_notes	select	note_id, goal_id	select.in
+app	src/lib/queries/area-detail.queries.ts	219	hydrateNoteTaskIds	task_notes	select	note_id, task_id	select.in
+app	src/lib/queries/area-detail.queries.ts	236	hydrateResourceGoalIds	goal_resources	select	resource_id, goal_id	select.in
+app	src/lib/queries/area-detail.queries.ts	253	hydrateResourceTaskIds	task_resources	select	resource_id, task_id	select.in
+app	src/lib/queries/area-detail.queries.ts	271	fetchLinkedIds	table	select	fkColumn	select.eq
+app	src/lib/queries/area-detail.queries.ts	286	serverFetchAreaDetail	areas	select	AREA_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/area-detail.queries.ts	295	serverFetchAreaDetail	areas	select	AREA_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/area-detail.queries.ts	323	serverFetchAreaDetail	projects	select	PROJECT_SELECT	select.eq
+app	src/lib/queries/area-detail.queries.ts	324	serverFetchAreaDetail	tasks	select	TASK_SELECT	select.eq.eq
+app	src/lib/queries/area-detail.queries.ts	325	serverFetchAreaDetail	tasks	select	TASK_SELECT	select.eq.eq
+app	src/lib/queries/area-detail.queries.ts	326	serverFetchAreaDetail	notes	select	NOTE_SELECT	select.eq.eq
+app	src/lib/queries/area-detail.queries.ts	327	serverFetchAreaDetail	resources	select	RESOURCE_SELECT	select.eq.eq
+app	src/lib/queries/area-detail.queries.ts	386	serverFetchAreaDetail	topics	select	id, name	select.eq.in
+app	src/lib/queries/areas.queries.ts	11	serverFetchAreas	areas	select	AREA_SELECT	select.eq.order
+app	src/lib/queries/contact-detail.queries.ts	12	serverFetchContactBySlug	contacts	select	CONTACT_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/contact-detail.queries.ts	22	serverFetchContactProjectLinks	contact_projects	select	contact_id, project_id, role_in_project	select.eq
+app	src/lib/queries/contact-detail.queries.ts	30	serverFetchContactTaskLinks	contact_tasks	select	contact_id, task_id, role_in_task	select.eq
+app	src/lib/queries/contact-detail.queries.ts	38	serverFetchContactAreaLinks	contact_areas	select	contact_id, area_id	select.eq
+app	src/lib/queries/contact-detail.queries.ts	46	serverFetchContactGoalLinks	contact_goals	select	contact_id, goal_id	select.eq
+app	src/lib/queries/contact-detail.queries.ts	58	serverFetchContactLogs	contact_logs	select	*	select.eq.eq.order
+app	src/lib/queries/contacts.queries.ts	11	serverFetchContacts	contacts	select	CONTACT_SELECT	select.eq.eq.order
+app	src/lib/queries/dashboard.queries.ts	26	serverFetchRecentActivity	tasks	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/queries/dashboard.queries.ts	32	serverFetchRecentActivity	goals	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/queries/dashboard.queries.ts	38	serverFetchRecentActivity	projects	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/queries/dashboard.queries.ts	44	serverFetchRecentActivity	areas	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/queries/dashboard.queries.ts	132	serverFetchDashboardToday	tasks	select	taskSelect	select.eq.eq.eq.eq.order
+app	src/lib/queries/dashboard.queries.ts	140	serverFetchDashboardToday	tasks	select	taskSelect	select.eq.eq.eq.eq.limit
+app	src/lib/queries/dashboard.queries.ts	148	serverFetchDashboardToday	goals	select	id, name, description, progress, target_date, area_id, areas(name)	select.eq.eq.eq.order.limit
+app	src/lib/queries/dashboard.queries.ts	156	serverFetchDashboardToday	tasks	select	*	select.eq.eq.gte
+app	src/lib/queries/dashboard.queries.ts	162	serverFetchDashboardToday	goals	select	*	select.eq.eq.eq
+app	src/lib/queries/dashboard.queries.ts	168	serverFetchDashboardToday	tasks	select	*	select.eq.eq.eq.lt
+app	src/lib/queries/goal-detail.queries.ts	21	hydrateProjectAreaIds	project_areas	select	project_id, area_id	select.in
+app	src/lib/queries/goal-detail.queries.ts	53	groupJunction	table	select	selectCols	select.in
+app	src/lib/queries/goal-detail.queries.ts	115	serverFetchGoalDetail	goals	select	GOAL_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/goal-detail.queries.ts	124	serverFetchGoalDetail	goals	select	GOAL_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/goal-detail.queries.ts	146	serverFetchGoalDetail	goal_areas	select	area_id	select.eq
+app	src/lib/queries/goal-detail.queries.ts	147	serverFetchGoalDetail	goal_projects	select	project:projects(*)	select.eq
+app	src/lib/queries/goal-detail.queries.ts	148	serverFetchGoalDetail	goal_tasks	select	task:tasks(*)	select.eq
+app	src/lib/queries/goal-detail.queries.ts	149	serverFetchGoalDetail	goal_notes	select	note:notes(*)	select.eq
+app	src/lib/queries/goal-detail.queries.ts	150	serverFetchGoalDetail	goal_resources	select	resource:resources(*)	select.eq
+app	src/lib/queries/goal-detail.queries.ts	204	serverFetchGoalDetail	tasks	select	project_id, is_completed, is_archived	select.in
+app	src/lib/queries/goal-detail.queries.ts	208	serverFetchGoalDetail	notes	select	id, project_id, status, is_archived	select.in
+app	src/lib/queries/goal-detail.queries.ts	212	serverFetchGoalDetail	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in
+app	src/lib/queries/goal-detail.queries.ts	216	serverFetchGoalDetail	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in
+app	src/lib/queries/goal-detail.queries.ts	296	serverFetchGoalDetail	note_projects	select	note_id, project_id	select.in
+app	src/lib/queries/goal-detail.queries.ts	370	serverFetchGoalDetail	goal_projects	select	project_id, goal_id	select.in
+app	src/lib/queries/goal-detail.queries.ts	428	serverFetchGoalDetail	goals	select	id, name	select.eq.in.then
+app	src/lib/queries/goal-detail.queries.ts	436	serverFetchGoalDetail	tasks	select	id, name	select.eq.in.then
+app	src/lib/queries/goal-detail.queries.ts	444	serverFetchGoalDetail	topics	select	id, name	select.eq.in.then
+app	src/lib/queries/goals.queries.ts	36	hydrateGoalAreaLinks	goal_areas	select	goal_id, area_id	select.in
+app	src/lib/queries/goals.queries.ts	64	hydrateGoalProgress	goal_projects	select	goal_id, project:projects(id, status, is_archived, progress)	select.in.then
+app	src/lib/queries/goals.queries.ts	69	hydrateGoalProgress	goal_tasks	select	goal_id, task:tasks(is_completed, is_archived, project_id)	select.in.then
+app	src/lib/queries/goals.queries.ts	74	hydrateGoalProgress	goal_notes	select	goal_id, note:notes(id, status, is_archived, project_id)	select.in.then
+app	src/lib/queries/goals.queries.ts	79	hydrateGoalProgress	goal_resources	select	goal_id, resource_id, resource:resources(id, status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	134	hydrateGoalProgress	resource_projects	select	resource_id, project_id	select.in
+app	src/lib/queries/goals.queries.ts	157	hydrateGoalProgress	note_projects	select	note_id, project_id	select.in
+app	src/lib/queries/goals.queries.ts	180	hydrateGoalProgress	tasks	select	project_id, is_completed, is_archived	select.in.then
+app	src/lib/queries/goals.queries.ts	185	hydrateGoalProgress	notes	select	id, project_id, status, is_archived	select.in.then
+app	src/lib/queries/goals.queries.ts	190	hydrateGoalProgress	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	195	hydrateGoalProgress	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	330	hydrateGoalRollupCounts	goal_projects	select	goal_id, project:projects(status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	335	hydrateGoalRollupCounts	goal_tasks	select	goal_id, task:tasks(is_completed, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	340	hydrateGoalRollupCounts	goal_notes	select	goal_id, note:notes(status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	345	hydrateGoalRollupCounts	goal_resources	select	goal_id, resource:resources(status, is_archived)	select.in.then
+app	src/lib/queries/goals.queries.ts	403	serverFetchGoals	goals	select	GOAL_SELECT	select.eq.order
+app	src/lib/queries/note-detail.queries.ts	17	hydrateNoteLinks	note_areas	select	area_id	select.eq
+app	src/lib/queries/note-detail.queries.ts	18	hydrateNoteLinks	goal_notes	select	goal_id	select.eq
+app	src/lib/queries/note-detail.queries.ts	19	hydrateNoteLinks	note_projects	select	project_id	select.eq
+app	src/lib/queries/note-detail.queries.ts	20	hydrateNoteLinks	task_notes	select	task_id	select.eq
+app	src/lib/queries/note-detail.queries.ts	21	hydrateNoteLinks	note_notebooks	select	notebook	select.eq
+app	src/lib/queries/note-detail.queries.ts	42	serverFetchNoteByIdentifier	notes	select	NOTE_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/note-detail.queries.ts	50	serverFetchNoteByIdentifier	notes	select	NOTE_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/note-detail.queries.ts	63	serverFetchNoteTypes	note_types	select	id, name, slug	select.eq.order
+app	src/lib/queries/notes.queries.ts	10	hydrateNotebooks	note_notebooks	select	note_id, notebook	select.in
+app	src/lib/queries/notes.queries.ts	38	hydrateAreaLinks	note_areas	select	note_id, area_id	select.in
+app	src/lib/queries/notes.queries.ts	65	hydrateGoalLinks	goal_notes	select	note_id, goal_id	select.in
+app	src/lib/queries/notes.queries.ts	92	hydrateProjectLinks	note_projects	select	note_id, project_id	select.in
+app	src/lib/queries/notes.queries.ts	115	serverFetchNotes	notes	select	NOTE_SELECT	select.eq.order
+app	src/lib/queries/project-detail.queries.ts	25	hydrateResourceLinks	goal_resources	select	resource_id, goal_id	select.in
+app	src/lib/queries/project-detail.queries.ts	26	hydrateResourceLinks	task_resources	select	resource_id, task_id	select.in
+app	src/lib/queries/project-detail.queries.ts	27	hydrateResourceLinks	resource_projects	select	resource_id, project_id	select.in
+app	src/lib/queries/project-detail.queries.ts	66	hydrateProject	project_areas	select	area_id	select.eq
+app	src/lib/queries/project-detail.queries.ts	67	hydrateProject	goal_projects	select	goal_id	select.eq
+app	src/lib/queries/project-detail.queries.ts	69	hydrateProject	tasks	select	project_id, is_completed, is_archived	select.eq
+app	src/lib/queries/project-detail.queries.ts	73	hydrateProject	notes	select	id, project_id, status, is_archived	select.eq
+app	src/lib/queries/project-detail.queries.ts	77	hydrateProject	note_projects	select	project_id, note:notes(id, status, is_archived)	select.eq
+app	src/lib/queries/project-detail.queries.ts	81	hydrateProject	resource_projects	select	resource:resources(status, is_archived)	select.eq
+app	src/lib/queries/project-detail.queries.ts	109	hydrateProject	goals	select	id, is_completed, is_archived	select.in
+app	src/lib/queries/project-detail.queries.ts	215	serverFetchProjectByIdentifier	projects	select	PROJECT_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/project-detail.queries.ts	223	serverFetchProjectByIdentifier	projects	select	PROJECT_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/project-detail.queries.ts	240	serverFetchProjectWithRelations	goal_projects	select	goal_id	select.eq
+app	src/lib/queries/project-detail.queries.ts	241	serverFetchProjectWithRelations	project_areas	select	area_id	select.eq
+app	src/lib/queries/project-detail.queries.ts	255	serverFetchResourcesByProject	resource_projects	select	resource_id	select.eq
+app	src/lib/queries/project-detail.queries.ts	263	serverFetchResourcesByProject	resources	select	RESOURCE_SELECT	select.eq.in.order
+app	src/lib/queries/project-detail.queries.ts	276	serverFetchContactsByProject	contact_projects	select	contact_id, project_id, role_in_project	select.eq
+app	src/lib/queries/projects.queries.ts	71	hydrateProjectRollupCounts	goals	select	id, is_completed, is_archived	select.in
+app	src/lib/queries/projects.queries.ts	78	hydrateProjectRollupCounts	tasks	select	id, project_id, is_completed, is_archived	select.in
+app	src/lib/queries/projects.queries.ts	82	hydrateProjectRollupCounts	task_projects	select	project_id, task:tasks(id, is_completed, is_archived)	select.in
+app	src/lib/queries/projects.queries.ts	86	hydrateProjectRollupCounts	notes	select	id, project_id, status, is_archived	select.in
+app	src/lib/queries/projects.queries.ts	90	hydrateProjectRollupCounts	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in
+app	src/lib/queries/projects.queries.ts	94	hydrateProjectRollupCounts	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in
+app	src/lib/queries/projects.queries.ts	239	hydrateProjectProgress	tasks	select	project_id, is_completed, is_archived	select.in
+app	src/lib/queries/projects.queries.ts	243	hydrateProjectProgress	notes	select	id, project_id, status, is_archived	select.in
+app	src/lib/queries/projects.queries.ts	247	hydrateProjectProgress	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in
+app	src/lib/queries/projects.queries.ts	251	hydrateProjectProgress	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in
+app	src/lib/queries/projects.queries.ts	339	hydrateAreaLinks	project_areas	select	project_id, area_id	select.in
+app	src/lib/queries/projects.queries.ts	366	hydrateGoalLinks	goal_projects	select	project_id, goal_id	select.in
+app	src/lib/queries/projects.queries.ts	389	serverFetchProjects	projects	select	PROJECT_SELECT	select.eq.eq.order
+app	src/lib/queries/resources.queries.ts	25	hydrateAreaLinks	resource_areas	select	resource_id, area_id	select.in
+app	src/lib/queries/resources.queries.ts	49	hydrateGoalLinks	goal_resources	select	resource_id, goal_id	select.in
+app	src/lib/queries/resources.queries.ts	69	hydrateTaskLinks	task_resources	select	resource_id, task_id	select.in
+app	src/lib/queries/resources.queries.ts	87	serverFetchResources	resources	select	RESOURCE_SELECT	select.eq.eq.order
+app	src/lib/queries/tasks.queries.ts	43	serverFetchTasks	tasks	select	TASK_SELECT	select.eq.eq.order.order.limit
+app	src/lib/queries/tasks.queries.ts	61	serverFetchTasks	task_areas	select	task_id, area_id	select.in
+app	src/lib/queries/tasks.queries.ts	62	serverFetchTasks	goal_tasks	select	task_id, goal_id	select.in
+app	src/lib/queries/tasks.queries.ts	63	serverFetchTasks	task_projects	select	task_id, project_id	select.in
+app	src/lib/queries/topic-detail.queries.ts	20	hydrateTopic	topic_areas	select	area_id	select.eq
+app	src/lib/queries/topic-detail.queries.ts	41	serverFetchTopicByIdentifier	topics	select	TOPIC_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/topic-detail.queries.ts	51	serverFetchTopicByIdentifier	topics	select	TOPIC_SELECT	select.eq.eq.maybeSingle
+app	src/lib/queries/topic-detail.queries.ts	69	serverFetchNotesForTopic	notes	select	NOTE_SELECT	select.eq.eq.order
+app	src/lib/queries/topic-detail.queries.ts	93	serverFetchResourcesForTopic	resources	select	RESOURCE_SELECT	select.eq.eq.order
+app	src/lib/queries/topics.queries.ts	11	serverFetchTopics	topics	select	TOPIC_SELECT	select.eq.eq.order
+app	src/lib/services/area.service.ts	47	list	areas	select	AREA_SELECT	select.order
+app	src/lib/services/area.service.ts	95	getGroupedByType	areas	select	AREA_SELECT	select.eq.eq.order.order
+app	src/lib/services/area.service.ts	130	getById	areas	select	AREA_SELECT	select.eq.eq.single
+app	src/lib/services/area.service.ts	153	getBySlug	areas	select	AREA_SELECT	select.eq.eq.single
+app	src/lib/services/area.service.ts	183	create	areas	insert	AREA_SELECT	insert.select.single
+app	src/lib/services/area.service.ts	210	update	areas	update	AREA_SELECT	update.eq.eq.select.single
+app	src/lib/services/area.service.ts	237	restore	areas	update	AREA_SELECT	update.eq.eq.select.single
+app	src/lib/services/area.service.ts	261	archive	areas	update	AREA_SELECT	update.eq.eq.select.single
+app	src/lib/services/area.service.ts	287	listByIds	areas	select	AREA_SELECT	select.eq.in
+app	src/lib/services/area.service.ts	302	delete	areas	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	83	syncContactLinks	contact_areas	delete	-	delete.eq
+app	src/lib/services/contact.service.ts	86	syncContactLinks	contact_areas	insert	-	insert
+app	src/lib/services/contact.service.ts	92	syncContactLinks	contact_goals	delete	-	delete.eq
+app	src/lib/services/contact.service.ts	95	syncContactLinks	contact_goals	insert	-	insert
+app	src/lib/services/contact.service.ts	101	syncContactLinks	contact_projects	delete	-	delete.eq
+app	src/lib/services/contact.service.ts	104	syncContactLinks	contact_projects	insert	-	insert
+app	src/lib/services/contact.service.ts	116	syncContactLinks	contact_tasks	delete	-	delete.eq
+app	src/lib/services/contact.service.ts	119	syncContactLinks	contact_tasks	insert	-	insert
+storage	src/lib/services/contact.service.ts	175	signContactImage	contact-avatars	from	-	createSignedUrl
+storage	src/lib/services/contact.service.ts	196	attachSignedImageUrls	contact-avatars	from	-	createSignedUrls
+storage	src/lib/services/contact.service.ts	232	deleteContactImage	contact-avatars	from	-	remove
+storage	src/lib/services/contact.service.ts	255	uploadContactImage	contact-avatars	from	-	upload
+app	src/lib/services/contact.service.ts	270	list	contacts	select	CONTACT_SELECT	select.eq
+app	src/lib/services/contact.service.ts	303	list	contact_areas	select	contact_id, area_id	select.in
+app	src/lib/services/contact.service.ts	304	list	contact_goals	select	contact_id, goal_id	select.in
+app	src/lib/services/contact.service.ts	305	list	contact_projects	select	contact_id, project_id	select.in
+app	src/lib/services/contact.service.ts	306	list	contact_tasks	select	contact_id, task_id	select.in
+app	src/lib/services/contact.service.ts	352	getById	contacts	select	CONTACT_SELECT	select.eq.eq.single
+app	src/lib/services/contact.service.ts	385	insert	contacts	insert	CONTACT_SELECT	insert.select.single
+app	src/lib/services/contact.service.ts	439	update	contacts	update	CONTACT_SELECT	update.eq.eq.select.single
+app	src/lib/services/contact.service.ts	467	delete	contacts	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	479	toggleFavorite	contacts	update	CONTACT_SELECT	update.eq.eq.select.single
+app	src/lib/services/contact.service.ts	496	logInteraction	contacts	update	CONTACT_SELECT	update.eq.eq.select.single
+app	src/lib/services/contact.service.ts	541	linkToProject	contact_projects	upsert	-	upsert
+app	src/lib/services/contact.service.ts	555	unlinkFromProject	contact_projects	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	567	getProjectLinks	contact_projects	select	contact_id, project_id, role_in_project	select.eq
+app	src/lib/services/contact.service.ts	586	linkToTask	contact_tasks	upsert	-	upsert
+app	src/lib/services/contact.service.ts	600	unlinkFromTask	contact_tasks	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	612	getTaskLinks	contact_tasks	select	contact_id, task_id, role_in_task	select.eq
+app	src/lib/services/contact.service.ts	624	getAreaLinks	contact_areas	select	contact_id, area_id	select.eq
+app	src/lib/services/contact.service.ts	636	getGoalLinks	contact_goals	select	contact_id, goal_id	select.eq
+app	src/lib/services/contact.service.ts	649	linkToArea	contact_areas	upsert	-	upsert
+app	src/lib/services/contact.service.ts	662	unlinkFromArea	contact_areas	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	674	linkToGoal	contact_goals	upsert	-	upsert
+app	src/lib/services/contact.service.ts	687	unlinkFromGoal	contact_goals	delete	-	delete.eq.eq
+app	src/lib/services/contact.service.ts	697	getBySlug	contacts	select	CONTACT_SELECT	select.eq.eq.single
+app	src/lib/services/contact.service.ts	713	getByGoal	contact_goals	select	contact_id, goal_id	select.eq
+app	src/lib/services/contact.service.ts	723	getByArea	contact_areas	select	contact_id, area_id	select.eq
+app	src/lib/services/contact.service.ts	733	getByProject	contact_projects	select	contact_id, project_id, role_in_project	select.eq
+app	src/lib/services/contact.service.ts	744	getContactsGroupedByProject	contact_projects	select	contact_id, project_id, role_in_project	select
+app	src/lib/services/contact.service.ts	753	getContactsGroupedByProject	projects	select	id, name	select.eq.in
+app	src/lib/services/contact.service.ts	767	getContactsGroupedByProject	contacts	select	CONTACT_SELECT	select.eq.in
+app	src/lib/services/contact.service.ts	799	getByTask	contact_tasks	select	contact_id, task_id, role_in_task	select.eq
+app	src/lib/services/contact.service.ts	820	getContactsGroupedByArea	contacts	select	`${CONTACT_SELECT}, contact_areas(area_id, areas(id, name))`	select.eq.eq.order.limit
+app	src/lib/services/contact.service.ts	851	getContactsGroupedByGoal	contacts	select	`${CONTACT_SELECT}, contact_goals(goal_id, goals(id, name))`	select.eq.eq.order.limit
+app	src/lib/services/contact.service.ts	882	listLogs	contact_logs	select	*	select.eq.eq.order
+app	src/lib/services/contact.service.ts	900	createLog	contact_logs	insert	id, contact_id, user_id, message, logged_at, created_at	insert.select.single
+app	src/lib/services/contact.service.ts	908	createLog	contacts	update	-	update.eq.eq
+app	src/lib/services/dashboard.service.ts	100	getRecentActivity	tasks	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/services/dashboard.service.ts	106	getRecentActivity	goals	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/services/dashboard.service.ts	112	getRecentActivity	projects	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/services/dashboard.service.ts	118	getRecentActivity	areas	select	id, name, description, created_at, updated_at	select.eq.order.limit
+app	src/lib/services/dashboard.service.ts	218	getToday	tasks	select	taskSelect	select.eq.eq.eq.eq.order
+app	src/lib/services/dashboard.service.ts	228	getToday	tasks	select	taskSelect	select.eq.eq.eq.eq.limit
+app	src/lib/services/dashboard.service.ts	236	getToday	goals	select	id, name, description, progress, target_date, area_id, areas(name)	select.eq.eq.eq.order.limit
+app	src/lib/services/dashboard.service.ts	244	getToday	tasks	select	*	select.eq.eq.gte
+app	src/lib/services/dashboard.service.ts	250	getToday	goals	select	*	select.eq.eq.eq
+app	src/lib/services/dashboard.service.ts	256	getToday	tasks	select	*	select.eq.eq.eq.lt
+app	src/lib/services/goal.service.ts	108	hydrateGoalAreaLinks	goal_areas	select	goal_id, area_id	select.in
+app	src/lib/services/goal.service.ts	156	hydrateGoalProgress	goal_projects	select	goal_id, project:projects(id, status, is_archived, progress)	select.in
+app	src/lib/services/goal.service.ts	160	hydrateGoalProgress	goal_tasks	select	goal_id, task:tasks(is_completed, is_archived, project_id)	select.in
+app	src/lib/services/goal.service.ts	164	hydrateGoalProgress	goal_notes	select	goal_id, note:notes(id, status, is_archived, project_id)	select.in
+app	src/lib/services/goal.service.ts	168	hydrateGoalProgress	goal_resources	select	goal_id, resource:resources(id, status, is_archived)	select.in
+app	src/lib/services/goal.service.ts	247	hydrateGoalProgress	resource_projects	select	resource_id, project_id	select.in
+app	src/lib/services/goal.service.ts	273	hydrateGoalProgress	note_projects	select	note_id, project_id	select.in
+app	src/lib/services/goal.service.ts	310	hydrateGoalProgress	tasks	select	project_id, is_completed, is_archived	select.in
+app	src/lib/services/goal.service.ts	314	hydrateGoalProgress	notes	select	id, project_id, status, is_archived	select.in
+app	src/lib/services/goal.service.ts	318	hydrateGoalProgress	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in
+app	src/lib/services/goal.service.ts	322	hydrateGoalProgress	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in
+app	src/lib/services/goal.service.ts	485	hydrateGoalRollupCounts	goal_progress_summary	rpc	-	-
+app	src/lib/services/goal.service.ts	522	list	goals	select	GOAL_SELECT	select.eq
+app	src/lib/services/goal.service.ts	574	getById	goals	select	GOAL_SELECT	select.eq.eq.single
+app	src/lib/services/goal.service.ts	596	getBySlug	goals	select	GOAL_SELECT	select.eq.eq.single
+app	src/lib/services/goal.service.ts	646	create	goals	insert	GOAL_SELECT	insert.select.single
+app	src/lib/services/goal.service.ts	673	generateUniqueSlug	goals	select	slug	select.eq.ilike
+app	src/lib/services/goal.service.ts	724	update	goals	update	GOAL_SELECT	update.eq.eq.select.single
+app	src/lib/services/goal.service.ts	756	countByArea	goals	select	id	select.eq.eq.eq
+app	src/lib/services/goal.service.ts	762	countByArea	goal_areas	select	goal_id, goal:goals!inner(id, user_id, is_archived)	select.eq
+app	src/lib/services/goal.service.ts	794	getLinkedAreaIds	goal_areas	select	area_id	select.eq
+app	src/lib/services/goal.service.ts	801	getLinkedAreaIds	goals	select	area_id	select.eq.single
+app	src/lib/services/goal.service.ts	820	getLinkedAreaIds	goals	select	area_id	select.eq.single
+app	src/lib/services/goal.service.ts	845	replaceAreaLinks	goals	update	-	update.eq.eq
+app	src/lib/services/goal.service.ts	856	replaceAreaLinks	goal_areas	delete	-	delete.eq
+app	src/lib/services/goal.service.ts	881	replaceAreaLinks	goal_areas	insert	-	insert
+app	src/lib/services/goal.service.ts	922	delete	goals	delete	-	delete.eq.eq
+app	src/lib/services/knowledge.service.ts	44	search	notes	select	NOTE_SELECT	select.eq.eq.or.order.limit
+app	src/lib/services/knowledge.service.ts	52	search	resources	select	RESOURCE_SELECT	select.eq.eq.or.order.limit
+app	src/lib/services/knowledge.service.ts	60	search	topics	select	TOPIC_SELECT	select.eq.ilike.order.limit
+app	src/lib/services/note.service.ts	48	hydrateNoteAreaLinks	note_areas	select	note_id, area_id	select.in
+app	src/lib/services/note.service.ts	84	hydrateNoteGoalLinks	goal_notes	select	note_id, goal_id	select.in
+app	src/lib/services/note.service.ts	112	hydrateNoteTaskLinks	task_notes	select	note_id, task_id	select.in
+app	src/lib/services/note.service.ts	149	hydrateNoteProjectLinks	note_projects	select	note_id, project_id	select.in
+app	src/lib/services/note.service.ts	190	hydrateNoteNotebookLinks	note_notebooks	select	note_id, notebook	select.in
+app	src/lib/services/note.service.ts	249	upsertNoteType	note_types	upsert	-	upsert
+app	src/lib/services/note.service.ts	272	list	notes	select	NOTE_SELECT	select.eq
+app	src/lib/services/note.service.ts	304	getById	notes	select	NOTE_SELECT	select.eq.eq.single
+app	src/lib/services/note.service.ts	322	getBySlug	notes	select	NOTE_SELECT	select.eq.eq.maybeSingle
+app	src/lib/services/note.service.ts	408	create	notes	insert	NOTE_SELECT	insert.select.single
+app	src/lib/services/note.service.ts	517	update	notes	update	NOTE_SELECT	update.eq.eq.select.single
+app	src/lib/services/note.service.ts	535	update	notes	select	NOTE_SELECT	select.eq.eq.single
+app	src/lib/services/note.service.ts	583	archive	notes	update	NOTE_SELECT	update.eq.eq.select.single
+app	src/lib/services/note.service.ts	602	delete	notes	delete	-	delete.eq.eq
+app	src/lib/services/note.service.ts	618	listByTopic	notes	select	NOTE_SELECT	select.eq.eq.order
+app	src/lib/services/note.service.ts	630	listByProject	note_projects	select	note_id	select.eq
+app	src/lib/services/note.service.ts	643	listByProject	notes	select	NOTE_SELECT	select.eq.in.order
+app	src/lib/services/note.service.ts	655	listNotebooks	note_notebooks	select	notebook, notes!inner(user_id)	select.eq
+app	src/lib/services/note.service.ts	673	listByGoal	goal_notes	select	note:notes(*)	select.eq
+app	src/lib/services/note.service.ts	690	linkToGoal	goal_notes	upsert	-	upsert
+app	src/lib/services/note.service.ts	705	unlinkFromGoal	goal_notes	delete	-	delete.eq.eq
+app	src/lib/services/note.service.ts	722	linkToTask	task_notes	upsert	-	upsert
+app	src/lib/services/note.service.ts	739	unlinkFromTask	task_notes	delete	-	delete.eq.eq
+app	src/lib/services/note.service.ts	757	syncNoteStatusFromContext	notes	select	status, area_id, project_id, topic_id	select.eq.maybeSingle
+app	src/lib/services/note.service.ts	790	syncNoteStatusFromContext	notes	update	-	update.eq
+app	src/lib/services/note.service.ts	802	getWithRelations	goal_notes	select	goal_id	select.eq
+app	src/lib/services/note.service.ts	803	getWithRelations	task_notes	select	task_id	select.eq
+app	src/lib/services/note.service.ts	804	getWithRelations	note_areas	select	area_id	select.eq
+app	src/lib/services/note.service.ts	805	getWithRelations	note_projects	select	project_id	select.eq
+app	src/lib/services/note.service.ts	868	replaceGoalLinks	goal_notes	insert	-	insert
+app	src/lib/services/note.service.ts	878	replaceGoalLinks	goal_notes	delete	-	delete.eq.in
+app	src/lib/services/note.service.ts	904	replaceAreaLinks	note_areas	insert	-	insert
+app	src/lib/services/note.service.ts	914	replaceAreaLinks	note_areas	delete	-	delete.eq.in
+app	src/lib/services/note.service.ts	925	replaceAreaLinks	notes	update	-	update.eq.eq.in
+app	src/lib/services/note.service.ts	949	replaceProjectLinks	note_projects	insert	-	insert
+app	src/lib/services/note.service.ts	961	replaceProjectLinks	note_projects	delete	-	delete.eq.in
+app	src/lib/services/note.service.ts	974	replaceProjectLinks	notes	update	-	update.eq.eq.in
+app	src/lib/services/note.service.ts	998	replaceTaskLinks	task_notes	insert	-	insert
+app	src/lib/services/note.service.ts	1010	replaceTaskLinks	task_notes	delete	-	delete.eq.in
+app	src/lib/services/note.service.ts	1027	getByNotebook	notes	select	`${NOTE_SELECT}, note_notebooks!inner(notebook)`	select.eq.eq.eq.order.limit
+app	src/lib/services/note.service.ts	1048	replaceNotebooks	note_notebooks	delete	-	delete.eq
+app	src/lib/services/note.service.ts	1055	replaceNotebooks	note_notebooks	insert	-	insert
+app	src/lib/services/note.service.ts	1076	addNotesToNotebook	note_notebooks	upsert	-	upsert
+app	src/lib/services/note.service.ts	1093	removeNoteFromNotebook	note_notebooks	delete	-	delete.eq.eq
+app	src/lib/services/note.service.ts	1105	getRelatedByNotebook	note_notebooks	select	notebook	select.eq
+app	src/lib/services/note.service.ts	1128	bulkArchive	notes	update	-	update.eq.in
+app	src/lib/services/note.service.ts	1141	bulkUpdateStatus	notes	update	-	update.eq.in
+app	src/lib/services/note.service.ts	1155	bulkDelete	notes	delete	-	delete.eq.in
+app	src/lib/services/note.service.ts	1167	restore	notes	update	NOTE_SELECT	update.eq.eq.select.single
+app	src/lib/services/note.service.ts	1191	backfillStaleStatuses	notes	select	NOTE_SELECT	select.eq.eq.not
+app	src/lib/services/note.service.ts	1216	backfillStaleStatuses	notes	update	-	update.eq.eq
+app	src/lib/services/note.service.ts	1232	listTypes	note_types	select	id, name, slug	select.eq.order
+app	src/lib/services/note.service.ts	1250	getNoteGoalIds	goal_notes	select	goal_id, note_id	select.in
+app	src/lib/services/note.service.ts	1271	getNoteAreaIds	note_areas	select	area_id, note_id	select.in
+app	src/lib/services/note.service.ts	1301	getNoteTaskIds	task_notes	select	task_id, note_id	select.in
+app	src/lib/services/note.service.ts	1334	getNoteRelatedCounts	note_notebooks	select	note_id, notebook	select.in
+app	src/lib/services/note.service.ts	1352	getNoteRelatedCounts	note_notebooks	select	note_id, notebook	select.in
+app	src/lib/services/onboarding.service.ts	39	seedDefaultAreas	seed_default_areas	rpc	-	-
+app	src/lib/services/onboarding.service.ts	57	provisionSubscription	provision_subscription	rpc	-	-
+app	src/lib/services/project.service.ts	157	hydrateProjectAreaLinks	project_areas	select	project_id, area_id	select.in
+app	src/lib/services/project.service.ts	202	hydrateProjectGoalLinks	goal_projects	select	project_id, goal_id	select.in
+app	src/lib/services/project.service.ts	247	hydrateProjectProgress	tasks	select	project_id, is_completed, is_archived	select.in
+app	src/lib/services/project.service.ts	251	hydrateProjectProgress	notes	select	id, project_id, status, is_archived	select.in
+app	src/lib/services/project.service.ts	255	hydrateProjectProgress	note_projects	select	project_id, note:notes(id, status, is_archived)	select.in
+app	src/lib/services/project.service.ts	259	hydrateProjectProgress	resource_projects	select	project_id, resource:resources(status, is_archived)	select.in
+app	src/lib/services/project.service.ts	397	hydrateProjectRollupCounts	goals	select	id, is_completed, is_archived	select.in
+app	src/lib/services/project.service.ts	401	hydrateProjectRollupCounts	project_progress_summary	rpc	-	-
+app	src/lib/services/project.service.ts	542	listProjectsForSlugFallback	projects	select	selectClause	select.eq.order
+app	src/lib/services/project.service.ts	574	list	projects	select	selectClause	select.eq.order
+app	src/lib/services/project.service.ts	613	getById	projects	select	selectClause	select.eq.eq.single
+app	src/lib/services/project.service.ts	626	getBySlug	projects	select	PROJECT_SELECT	select.eq.eq.single
+app	src/lib/services/project.service.ts	670	generateUniqueSlug	projects	select	slug	select.eq.ilike
+app	src/lib/services/project.service.ts	731	create	projects	insert	selectClause	insert.select.single
+app	src/lib/services/project.service.ts	792	update	projects	update	selectClause	update.eq.eq.select.single
+app	src/lib/services/project.service.ts	815	delete	projects	delete	-	delete.eq.eq
+app	src/lib/services/project.service.ts	829	archive	projects	update	selectClause	update.eq.eq.select.single
+app	src/lib/services/project.service.ts	845	restore	projects	update	selectClause	update.eq.eq.select.single
+app	src/lib/services/project.service.ts	864	listByStatus	projects	select	selectClause	select.eq.order
+app	src/lib/services/project.service.ts	887	listByArea	projects	select	selectClause	select.eq.eq.eq.order
+app	src/lib/services/project.service.ts	907	getWithRelations	goal_projects	select	goal_id, goals(id, name)	select.eq
+app	src/lib/services/project.service.ts	908	getWithRelations	project_areas	select	area_id	select.eq
+app	src/lib/services/project.service.ts	951	replaceAreaLinks	project_areas	insert	-	insert
+app	src/lib/services/project.service.ts	961	replaceAreaLinks	project_areas	delete	-	delete.eq.in
+app	src/lib/services/project.service.ts	977	replaceAreaLinks	projects	select	status, start_date, due_date	select.eq.eq.maybeSingle
+app	src/lib/services/project.service.ts	1012	replaceAreaLinks	projects	update	-	update.eq.eq
+app	src/lib/services/project.service.ts	1057	replaceGoalLinks	goal_projects	insert	-	insert
+app	src/lib/services/project.service.ts	1067	replaceGoalLinks	goal_projects	delete	-	delete.eq.in
+app	src/lib/services/project.service.ts	1080	replaceGoalLinks	projects	select	status, area_id, start_date, due_date	select.eq.eq.maybeSingle
+app	src/lib/services/project.service.ts	1109	replaceGoalLinks	projects	update	-	update.eq.eq
+app	src/lib/services/project.service.ts	1127	linkToGoal	goal_projects	insert	-	insert
+app	src/lib/services/project.service.ts	1142	unlinkFromGoal	goal_projects	delete	-	delete.eq.eq
+app	src/lib/services/project.service.ts	1167	syncProjectStatusFromContext	projects	select	status, area_id, start_date, due_date	select.eq.eq.maybeSingle
+app	src/lib/services/project.service.ts	1196	syncProjectStatusFromContext	projects	update	-	update.eq.eq
+app	src/lib/services/project.service.ts	1213	listByGoal	goal_projects	select	project:projects(*)	select.eq
+app	src/lib/services/project.service.ts	1238	backfillStaleStatuses	projects	select	PROJECT_SELECT	select.eq.eq.neq.neq.neq
+app	src/lib/services/project.service.ts	1268	backfillStaleStatuses	goal_projects	select	project_id, goal_id	select.in
+app	src/lib/services/project.service.ts	1269	backfillStaleStatuses	project_areas	select	project_id, area_id	select.in
+app	src/lib/services/project.service.ts	1307	backfillStaleStatuses	projects	update	-	update.in.eq
+app	src/lib/services/provider-credentials.service.ts	164	upsert	provider_credentials	upsert	*	upsert.select.single
+app	src/lib/services/provider-credentials.service.ts	178	list	provider_credentials	select	provider, auth_method, hint, label, base_url, model, status, last_validated_at	select.eq
+app	src/lib/services/provider-credentials.service.ts	194	remove	provider_credentials	delete	-	delete.eq.eq
+app	src/lib/services/provider-credentials.service.ts	209	markCredentialInvalid	provider_credentials	update	-	update.eq.eq
+app	src/lib/services/provider-credentials.service.ts	223	getActiveCredential	provider_credentials	select	provider, encrypted_secret, base_url, model	select.eq.eq
+app	src/lib/services/resource.service.ts	86	hydrateResourceAreaLinks	resource_areas	select	resource_id, area_id	select.in
+app	src/lib/services/resource.service.ts	227	hydrateResourceGoalLinks	goal_resources	select	resource_id, goal_id	select.in
+app	src/lib/services/resource.service.ts	261	hydrateResourceTaskLinks	task_resources	select	resource_id, task_id	select.in
+app	src/lib/services/resource.service.ts	301	hydrateResourceProjectLinks	resource_projects	select	resource_id, project_id	select.in
+app	src/lib/services/resource.service.ts	385	list	resources	select	RESOURCE_SELECT	select.eq.eq.order
+app	src/lib/services/resource.service.ts	419	list	resource_projects	select	resource_id	select.eq
+app	src/lib/services/resource.service.ts	450	getById	resources	select	RESOURCE_SELECT	select.eq.eq.single
+app	src/lib/services/resource.service.ts	505	create	resources	insert	RESOURCE_SELECT	insert.select.single
+app	src/lib/services/resource.service.ts	591	update	resources	update	RESOURCE_SELECT	update.eq.eq.select.single
+app	src/lib/services/resource.service.ts	609	update	resources	select	RESOURCE_SELECT	select.eq.eq.single
+app	src/lib/services/resource.service.ts	654	archive	resources	update	RESOURCE_SELECT	update.eq.eq.select.single
+app	src/lib/services/resource.service.ts	674	unarchive	resources	update	RESOURCE_SELECT	update.eq.eq.select.single
+app	src/lib/services/resource.service.ts	694	delete	resources	delete	-	delete.eq.eq
+app	src/lib/services/resource.service.ts	715	listByProject	resource_projects	select	resource_id	select.eq
+app	src/lib/services/resource.service.ts	732	listByProject	resources	select	RESOURCE_SELECT	select.eq.in.order
+app	src/lib/services/resource.service.ts	748	listByTopic	resources	select	RESOURCE_SELECT	select.eq.eq.order
+app	src/lib/services/resource.service.ts	768	listArchived	resources	select	RESOURCE_SELECT	select.eq.eq.order
+app	src/lib/services/resource.service.ts	787	listByGoal	goal_resources	select	resource:resources(*)	select.eq
+app	src/lib/services/resource.service.ts	804	linkToGoal	goal_resources	upsert	-	upsert
+app	src/lib/services/resource.service.ts	824	unlinkFromGoal	goal_resources	delete	-	delete.eq.eq
+app	src/lib/services/resource.service.ts	841	linkToTask	task_resources	upsert	-	upsert
+app	src/lib/services/resource.service.ts	861	unlinkFromTask	task_resources	delete	-	delete.eq.eq
+app	src/lib/services/resource.service.ts	881	syncResourceStatusFromContext	resources	select	status, area_id, topic_id	select.eq.maybeSingle
+app	src/lib/services/resource.service.ts	913	syncResourceStatusFromContext	resources	update	-	update.eq
+app	src/lib/services/resource.service.ts	929	getWithRelations	goal_resources	select	goal_id	select.eq
+app	src/lib/services/resource.service.ts	930	getWithRelations	task_resources	select	task_id	select.eq
+app	src/lib/services/resource.service.ts	931	getWithRelations	resource_areas	select	area_id	select.eq
+app	src/lib/services/resource.service.ts	932	getWithRelations	resource_projects	select	project_id	select.eq
+app	src/lib/services/resource.service.ts	977	replaceGoalLinks	goal_resources	insert	-	insert
+app	src/lib/services/resource.service.ts	987	replaceGoalLinks	goal_resources	delete	-	delete.eq.in
+app	src/lib/services/resource.service.ts	1018	replaceAreaLinks	resource_areas	insert	-	insert
+app	src/lib/services/resource.service.ts	1028	replaceAreaLinks	resource_areas	delete	-	delete.eq.in
+app	src/lib/services/resource.service.ts	1039	replaceAreaLinks	resources	update	-	update.eq.eq.in
+app	src/lib/services/resource.service.ts	1068	replaceTaskLinks	task_resources	insert	-	insert
+app	src/lib/services/resource.service.ts	1080	replaceTaskLinks	task_resources	delete	-	delete.eq.in
+app	src/lib/services/resource.service.ts	1115	replaceProjectLinks	resource_projects	insert	-	insert
+app	src/lib/services/resource.service.ts	1125	replaceProjectLinks	resource_projects	delete	-	delete.eq.in
+app	src/lib/services/resource.service.ts	1146	backfillStaleStatuses	resources	select	RESOURCE_SELECT	select.eq.eq.not
+app	src/lib/services/resource.service.ts	1168	backfillStaleStatuses	goal_resources	select	resource_id, goal_id	select.in
+app	src/lib/services/resource.service.ts	1169	backfillStaleStatuses	task_resources	select	resource_id, task_id	select.in
+app	src/lib/services/resource.service.ts	1170	backfillStaleStatuses	resource_areas	select	resource_id, area_id	select.in
+app	src/lib/services/resource.service.ts	1171	backfillStaleStatuses	resource_projects	select	resource_id, project_id	select.in
+app	src/lib/services/resource.service.ts	1224	backfillStaleStatuses	resources	update	-	update.in.eq
+app	src/lib/services/task-context.ts	7	taskContext	notes	select	id,name,type,status,content,project_id,task_notes!inner(task_id),note_projects(project_id)	select.eq.eq.eq
+app	src/lib/services/task-context.ts	13	taskContext	resources	select	id,name,url,reason,task_resources!inner(task_id)	select.eq.eq.eq
+app	src/lib/services/task-context.ts	15	taskContext	contacts	select	id,name,organization,role,contact_tasks!inner(task_id,role_in_task)	select.eq.eq.eq
+app	src/lib/services/task-context.ts	17	taskContext	task_revisions	select	before,after,changed_at,api_key_id,actor	select.eq.eq.order.limit
+app	src/lib/services/task-context.ts	19	taskContext	current_task_work	select	work_id,revision,action,payload,note_id,created_at,api_key_id	select.eq.eq.order
+app	src/lib/services/task-context.ts	21	taskContext	projects	select	id,name	select.eq.in
+app	src/lib/services/task-context.ts	22	taskContext	goals	select	id,name	select.eq.in
+app	src/lib/services/task-context.ts	23	taskContext	areas	select	id,name	select.eq.in
+app	src/lib/services/task.service.ts	99	hydrateTaskAreaLinks	task_areas	select	task_id, area_id	select.in
+app	src/lib/services/task.service.ts	140	hydrateTaskGoalLinks	goal_tasks	select	task_id, goal_id	select.in
+app	src/lib/services/task.service.ts	183	hydrateTaskProjectLinks	task_projects	select	task_id, project_id	select.in
+app	src/lib/services/task.service.ts	305	list	tasks	select	TASK_SELECT	select.eq.eq.order
+app	src/lib/services/task.service.ts	331	listArchived	tasks	select	TASK_SELECT	select.eq.eq.order.limit
+app	src/lib/services/task.service.ts	347	getById	tasks	select	TASK_SELECT	select.eq.eq.single
+app	src/lib/services/task.service.ts	402	create	tasks	insert	TASK_SELECT	insert.select.single
+app	src/lib/services/task.service.ts	557	update	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	610	complete	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	634	complete	tasks	select	id	select.eq.eq.limit.maybeSingle
+app	src/lib/services/task.service.ts	649	complete	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	695	complete	complete_recurring_task	rpc	-	single
+app	src/lib/services/task.service.ts	727	undoComplete	undo_complete_recurring_task	rpc	-	-
+app	src/lib/services/task.service.ts	742	getByStatus	tasks	select	TASK_SELECT	select.eq.order
+app	src/lib/services/task.service.ts	772	getOverdue	tasks	select	TASK_SELECT	select.eq.eq.lt.eq.order
+app	src/lib/services/task.service.ts	787	getFocused	tasks	select	TASK_SELECT	select.eq.eq.eq.eq.order
+app	src/lib/services/task.service.ts	809	uncomplete	tasks	select	id	select.eq.eq.eq.eq.limit.maybeSingle
+app	src/lib/services/task.service.ts	819	uncomplete	undo_complete_recurring_task	rpc	-	-
+app	src/lib/services/task.service.ts	839	uncomplete	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	856	archive	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	878	permanentDelete	task_areas	delete	-	delete.eq
+app	src/lib/services/task.service.ts	887	permanentDelete	goal_tasks	delete	-	delete.eq
+app	src/lib/services/task.service.ts	895	permanentDelete	task_projects	delete	-	delete.eq
+app	src/lib/services/task.service.ts	903	permanentDelete	tasks	delete	-	delete.eq.eq
+app	src/lib/services/task.service.ts	915	restore	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	939	getWithRelations	goal_tasks	select	goal_id	select.eq
+app	src/lib/services/task.service.ts	940	getWithRelations	task_areas	select	area_id	select.eq
+app	src/lib/services/task.service.ts	941	getWithRelations	task_projects	select	project_id	select.eq
+app	src/lib/services/task.service.ts	984	replaceAreaLinks	task_areas	insert	-	insert
+app	src/lib/services/task.service.ts	994	replaceAreaLinks	task_areas	delete	-	delete.eq.in
+app	src/lib/services/task.service.ts	1005	replaceAreaLinks	tasks	update	-	update.eq.eq.in
+app	src/lib/services/task.service.ts	1031	replaceGoalLinks	goal_tasks	insert	-	insert
+app	src/lib/services/task.service.ts	1039	replaceGoalLinks	goal_tasks	delete	-	delete.eq.in
+app	src/lib/services/task.service.ts	1074	replaceProjectLinks	task_projects	insert	-	insert
+app	src/lib/services/task.service.ts	1084	replaceProjectLinks	task_projects	delete	-	delete.eq.in
+app	src/lib/services/task.service.ts	1095	replaceProjectLinks	tasks	update	-	update.eq.eq.in
+app	src/lib/services/task.service.ts	1110	syncTaskStatusFromContext	tasks	select	status, area_id, project_id, due_date	select.eq.eq.maybeSingle
+app	src/lib/services/task.service.ts	1148	syncTaskStatusFromContext	tasks	update	-	update.eq.eq
+app	src/lib/services/task.service.ts	1161	listByGoal	goal_tasks	select	task:tasks(*)	select.eq
+app	src/lib/services/task.service.ts	1173	touch	tasks	update	TASK_SELECT	update.eq.eq.select.single
+app	src/lib/services/task.service.ts	1200	backfillStaleStatuses	tasks	select	TASK_SELECT	select.eq.eq.not
+app	src/lib/services/task.service.ts	1222	backfillStaleStatuses	task_areas	select	task_id, area_id	select.in
+app	src/lib/services/task.service.ts	1223	backfillStaleStatuses	goal_tasks	select	task_id, goal_id	select.in
+app	src/lib/services/task.service.ts	1224	backfillStaleStatuses	task_projects	select	task_id, project_id	select.in
+app	src/lib/services/task.service.ts	1270	backfillStaleStatuses	tasks	update	-	update.in.eq
+app	src/lib/services/task.service.ts	1290	getGoalLinks	goal_tasks	select	goal_id	select.eq
+app	src/lib/services/task.service.ts	1301	getAreaLinks	task_areas	select	area_id	select.eq
+app	src/lib/services/task.service.ts	1314	getProjectLinks	task_projects	select	project_id	select.eq
+app	src/lib/services/topic.service.ts	31	list	topics	select	TOPIC_SELECT	select.eq.eq.order.limit
+app	src/lib/services/topic.service.ts	49	getById	topics	select	TOPIC_SELECT	select.eq.eq.single
+app	src/lib/services/topic.service.ts	73	getByIdentifier	topics	select	TOPIC_SELECT	select.eq.eq.maybeSingle
+app	src/lib/services/topic.service.ts	93	create	topics	insert	TOPIC_SELECT	insert.select.single
+app	src/lib/services/topic.service.ts	109	create	topic_areas	insert	-	insert
+app	src/lib/services/topic.service.ts	146	update	topics	from	-	-
+app	src/lib/services/topic.service.ts	164	update	topic_areas	delete	-	delete.eq
+app	src/lib/services/topic.service.ts	174	update	topic_areas	insert	-	insert
+app	src/lib/services/topic.service.ts	203	delete	topics	delete	-	delete.eq.eq
+app	src/lib/services/topic.service.ts	216	archive	topics	update	-	update.eq.eq
+app	src/lib/services/topic.service.ts	226	restore	topics	update	-	update.eq.eq
+app	src/lib/services/topic.service.ts	236	listArchived	topics	select	TOPIC_SELECT	select.eq.eq.order.limit
+app	src/lib/services/topic.service.ts	249	getActive	topics	select	TOPIC_SELECT	select.eq.eq.order.limit
+app	src/lib/services/topic.service.ts	267	getInactive	topics	select	TOPIC_SELECT	select.eq.eq.order.limit
+app	src/lib/services/topic.service.ts	285	getFavorite	topics	select	TOPIC_SELECT	select.eq.eq.order.limit
+app	src/lib/services/topic.service.ts	303	getGroupedByArea	topic_areas	select	topic_id, area_id, areas(name)	select.filter
+app	src/lib/services/topic.service.ts	312	getGroupedByArea	topics	select	TOPIC_SELECT	select.eq.order.limit
+app	src/lib/services/topic.service.ts	351	getLinkedAreaIds	topic_areas	select	area_id	select.eq
+app	src/lib/services/topic.service.ts	367	linkNotes	notes	update	-	update.eq.in
+app	src/lib/services/topic.service.ts	379	linkResources	resources	update	-	update.eq.in
+app	src/lib/services/topic.service.ts	402	enrichWithCounts	notes	select	topic_id	select.in.eq
+app	src/lib/services/topic.service.ts	403	enrichWithCounts	resources	select	topic_id	select.in.eq
+app	src/lib/services/topic.service.ts	404	enrichWithCounts	topic_areas	select	topic_id, area_id	select.in
+app	src/lib/services/user-settings.service.ts	91	get	user_settings	select	value	select.eq.eq.single
+app	src/lib/services/user-settings.service.ts	113	set	user_settings	upsert	-	upsert
+app	src/lib/services/user-settings.service.ts	187	getOnboardingRow	user_settings	select	value, areas_seeded_at	select.eq.eq.single
+app	src/lib/services/workspace.service.ts	38	readWorkspace	notes	select	metadata,created_at,task_notes(task_id),note_projects(project_id)	select.eq.eq.eq.maybeSingle
+app	src/lib/services/workspace.service.ts	64	readWorkspace	notes	select	id,name,content,metadata,created_at,updated_at,task_notes(task_id),note_projects(project_id),note_areas(area_id)	select.eq.eq.not.order.order
+app	src/lib/services/workspace.service.ts	136	changedTasks	tasks	select	id,name,status,due_date,completed_at,created_at,updated_at,project_id,task_projects(project_id)	select.eq.eq.order.order
+app	src/lib/services/workspace.service.ts	142	changedTasks	task_revisions	select	task_id,before,after,changed_at,actor,api_key_id	select.eq.gte.order.order
+app	src/lib/services/workspace.service.ts	144	changedTasks	task_work	select	task_id,work_id,revision,action,api_key_id,note_id,created_at	select.eq.gte.order.order
+app	src/lib/services/workspace.service.ts	146	changedTasks	notes	select	id,name,type,updated_at,project_id,task_notes(task_id),note_projects(project_id)	select.eq.eq.is.gte.order.order
