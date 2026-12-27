@@ -22,10 +22,13 @@ vi.mock("@/lib/hooks/use-projects", () => ({
   useProjects: () => ({ data: [], isLoading: false }),
 }));
 
+const update = vi.hoisted(() => vi.fn());
+const relations = vi.hoisted(() => vi.fn());
+
 vi.mock("@/lib/hooks/use-tasks", () => ({
   useCreateTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useTaskWithRelations: () => ({ data: undefined }),
+  useUpdateTask: () => ({ mutateAsync: update, isPending: false }),
+  useTaskWithRelations: () => ({ data: relations() }),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
@@ -68,6 +71,8 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  update.mockReset();
+  relations.mockReset();
 });
 
 function futureDate(daysAhead: number): string {
@@ -77,6 +82,44 @@ function futureDate(daysAhead: number): string {
 }
 
 describe("TaskDialog recurring-task UI", () => {
+  it.each(["completed", "in_progress", "todo"] as const)(
+    "sends only the rename after late relation hydration (%s)",
+    async (status) => {
+      const user = userEvent.setup();
+      const task = {
+        id: "t-1", name: "Standup", status, priority: "medium",
+        linkedProjectIds: ["48049a9d-0724-4b97-8be1-a4b1b78367c3"],
+        is_completed: status === "completed", due_date: futureDate(1),
+        is_recurring: true, repeat_every: 1, repeat_cycle: TASK_REPEAT_CYCLE.DAYS,
+        is_focused: false, is_urgent: false, is_important: false, is_archived: false,
+      } as NonNullable<Parameters<typeof TaskDialog>[0]["task"]>;
+      renderDialog(task);
+      const name = screen.getByDisplayValue("Standup");
+      relations.mockReturnValue({
+        goal_ids: [], area_ids: [], project_ids: ["48049a9d-0724-4b97-8be1-a4b1b78367c3"],
+      });
+      await user.type(name, " tomorrow");
+      await user.click(screen.getByRole("button", { name: /update task/i }));
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+      expect(update.mock.calls[0][0]).toEqual({
+        id: task.id, input: { name: "Standup tomorrow" },
+      });
+    },
+  );
+
+  it("keeps invalid schedule edits in the dialog", async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      id: "t-1", name: "Standup", status: "todo", priority: "medium",
+      due_date: futureDate(1), is_recurring: true, repeat_every: 1,
+      repeat_cycle: TASK_REPEAT_CYCLE.DAYS,
+    } as NonNullable<Parameters<typeof TaskDialog>[0]["task"]>);
+    await user.clear(screen.getByTestId("task-dialog-repeat-every-input"));
+    await user.click(screen.getByRole("button", { name: /update task/i }));
+    expect(await screen.findByText("Repeat every is required.")).toBeDefined();
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("renders the recurring checkbox under the Focus / Important / Urgent row", () => {
     renderDialog();
 
