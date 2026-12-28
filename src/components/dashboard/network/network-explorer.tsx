@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -176,6 +176,14 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const [includeTopics, setIncludeTopics] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const refit = useRef<(() => void) | null>(null);
+  const moved = useRef(false);
+  const wasPartial = useRef(props.partial);
+  useEffect(() => {
+    if (wasPartial.current && !props.partial && !moved.current) refit.current?.();
+    wasPartial.current = props.partial;
+  }, [props.partial]);
 
   const graph = useMemo(
     () =>
@@ -350,7 +358,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         <TabsContent value="map">
           {graph.nodes.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              {t("networkExplorer.nothingToShowTryEnablingArchivedNotebooksO")}
+              {props.partial ? t("networkExplorer.contextNetwork") : t("networkExplorer.nothingToShowTryEnablingArchivedNotebooksO")}
             </Card>
           ) : (
             <div className="h-[65vh] min-h-105 overflow-hidden rounded-xl border border-border/70 bg-card">
@@ -359,6 +367,8 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                 edges={flowEdges}
                 nodeTypes={nodeTypes}
                 onNodeClick={(_, node) => setSelectedId(node.id)}
+                onInit={(flow) => { refit.current = () => void flow.fitView(); }}
+                onMoveStart={(event) => { if (event) moved.current = true; }}
                 onlyRenderVisibleElements={virtualize}
                 fitView
                 minZoom={0.1}

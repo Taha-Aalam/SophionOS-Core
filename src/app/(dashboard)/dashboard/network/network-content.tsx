@@ -62,7 +62,7 @@ export function NetworkContent() {
   ];
   const failed = sources.filter((query) => query.isError);
   const pending = sources.some((query) => query.isPending);
-  const ready = !core.some((query) => query.isPending) && sources.some((q) => q.data?.length);
+  const ready = !core.some((query) => query.isPending);
   const complete = !pending && !failed.length;
 
   return (
@@ -81,7 +81,7 @@ export function NetworkContent() {
           <span className="text-sm">{t("networkContent.loadingNetwork2")}</span>
         </div>
       )}
-      {(ready || complete) && (
+      {ready && (
         <NetworkExplorer
           partial={!complete}
           areas={areas.data ?? []}

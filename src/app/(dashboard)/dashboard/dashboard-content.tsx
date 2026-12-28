@@ -28,6 +28,7 @@ export function DashboardContent() {
   const topics = useTopics();
   const contacts = useContacts({ archive: false });
   const sources = { areas, goals, projects, tasks, notes, resources, topics, contacts };
+  const missing = Object.entries(sources).flatMap(([key, query]) => query.isError && !query.data ? [key] : []);
   const failed = Object.values(sources).filter((query) => query.isError);
 
   return (
@@ -50,7 +51,7 @@ export function DashboardContent() {
         resources={resources.data}
         topics={topics.data}
         contacts={contacts.data}
-        failed={Object.entries(sources).flatMap(([key, query]) => query.isError && !query.data ? [key] : [])}
+        failed={missing.length ? missing : undefined}
       />
     </div>
   );

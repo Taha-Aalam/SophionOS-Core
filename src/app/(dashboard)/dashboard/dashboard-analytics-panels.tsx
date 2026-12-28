@@ -26,7 +26,7 @@ import type {
 import { Skeleton } from "@/components/ui/skeleton";
 
 export interface DashboardAnalyticsPanelsProps {
-  failed: string[];
+  failed?: string[];
   areas?: Area[];
   goals?: Goal[];
   projects?: Project[];
@@ -40,7 +40,7 @@ export interface DashboardAnalyticsPanelsProps {
 function DashboardAnalyticsPanelsImpl(props: DashboardAnalyticsPanelsProps) {
   const { areas, goals, projects, tasks, notes, resources, topics, contacts } = props;
   function panel(keys: (Exclude<keyof DashboardAnalyticsPanelsProps, "failed">)[], content: ReactNode) {
-    if (keys.some((key) => props.failed.includes(key))) return null;
+    if (keys.some((key) => props.failed?.includes(key))) return null;
     if (keys.some((key) => !props[key])) return <Skeleton className="min-h-28 w-full" />;
     return content;
   }
