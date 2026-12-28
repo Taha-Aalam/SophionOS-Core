@@ -1122,6 +1122,17 @@ export const noteService = {
     return groups;
   },
 
+  async changeSelection(
+    userId: string, ids: string[], action: "restore" | "archive" | "delete", options?: ServiceOptions,
+  ): Promise<string[]> {
+    if (!ids.length) return [];
+    const table = (options?.supabase ?? createClient()).from("notes");
+    const write = action === "delete" ? table.delete() : table.update({ is_archived: action === "archive" });
+    const { data, error } = await write.eq("user_id", userId).in("id", ids).select("id");
+    if (error) throw new DatabaseError(error.message);
+    return (data ?? []).map((row) => row.id);
+  },
+
   async bulkArchive(userId: string, noteIds: string[], options?: ServiceOptions): Promise<void> {
     if (noteIds.length === 0) return;
     const { error } = await (options?.supabase ?? createClient())

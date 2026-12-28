@@ -30,7 +30,11 @@ const noteMutationSequence = new Map<string, number>();
 function enqueueNoteMutation<T>(id: string, task: () => Promise<T>): Promise<T> {
   const previous = noteMutationChains.get(id) ?? Promise.resolve();
   const result = previous.catch(() => undefined).then(task);
-  noteMutationChains.set(id, result.catch(() => undefined));
+  const tail = result.catch(() => undefined);
+  noteMutationChains.set(id, tail);
+  void tail.then(() => {
+    if (noteMutationChains.get(id) === tail) noteMutationChains.delete(id);
+  });
   return result;
 }
 
@@ -50,11 +54,16 @@ function isLatestNoteMutation(id: string, sequence: number): boolean {
  * detail caches (area-detail, goal-detail). Values that contain no copy of the
  * note are returned unchanged so unrelated caches are not rewritten.
  */
-function patchNoteValue(value: unknown, id: string, patch: Partial<Note>): unknown {
+function patchNoteValue(
+  value: unknown,
+  id: string,
+  patch: Partial<Note> | ((row: Note) => Partial<Note>),
+): unknown {
+  const apply = (row: Note) => ({ ...row, ...(typeof patch === "function" ? patch(row) : patch) });
   const patchEntry = (entry: unknown) => {
     if (!entry || typeof entry !== "object") return entry;
     const candidate = entry as { id?: unknown };
-    return candidate.id === id ? { ...(entry as object), ...patch } : entry;
+    return candidate.id === id ? apply(entry as Note) : entry;
   };
 
   if (Array.isArray(value)) {
@@ -70,7 +79,7 @@ function patchNoteValue(value: unknown, id: string, patch: Partial<Note>): unkno
   if (!value || typeof value !== "object") return value;
 
   const record = value as Record<string, unknown>;
-  if (record.id === id) return { ...record, ...patch };
+  if (record.id === id) return apply(value as Note);
 
   let changed = false;
   const next: Record<string, unknown> = { ...record };
@@ -118,10 +127,23 @@ function applyNotePatch(
 function restoreNoteCaches(
   queryClient: ReturnType<typeof useQueryClient>,
   snapshot: NoteMutationSnapshot | undefined,
+  id: string,
+  input: Partial<Note>,
 ): void {
-  if (!snapshot) return;
-  for (const [queryKey, data] of snapshot) {
-    queryClient.setQueryData(queryKey as readonly unknown[], data);
+  for (const [key, previous] of snapshot ?? []) {
+    const parent = previous as { notes?: Note[]; archivedNotes?: Note[]; allNotes?: Note[] } | undefined;
+    const find = (rows?: Note[]) => rows?.find((row) => row?.id === id);
+    const before = Array.isArray(previous) ? find(previous)
+      : (previous as Note | undefined)?.id === id ? previous as Note
+      : find(parent?.notes) ?? find(parent?.archivedNotes) ?? find(parent?.allNotes);
+    if (!before) continue;
+    queryClient.setQueryData(key, (current: unknown) =>
+      patchNoteValue(current, id, (row) => Object.fromEntries(
+        Object.entries(input)
+          .filter(([field, value]) => Reflect.get(row, field) === value)
+          .map(([field]) => [field, Reflect.get(before, field)]),
+      )),
+    );
   }
 }
 
@@ -393,28 +415,29 @@ export function useUpdateNote() {
       if (context && !isLatestNoteMutation(variables.id, context.sequence)) {
         return;
       }
-      queryClient.setQueryData(
-        [NOTES_QUERY_KEY, "detail", user?.id ?? null, updated.id],
-        updated,
+      // Keep independent pending fields such as pin and favorite intact.
+      const confirmed = Object.fromEntries(
+        Object.keys(variables.input)
+          .filter((key) => key in updated)
+          .map((key) => [key, Reflect.get(updated, key)]),
       );
-      if (updated.slug) {
-        queryClient.setQueryData(
-          [NOTES_QUERY_KEY, "detail", user?.id ?? null, updated.slug],
-          updated,
-        );
-      }
+      applyNotePatch(queryClient, updated.id, { ...confirmed, updated_at: updated.updated_at });
     },
     onError: (error: Error, variables, context) => {
       // Roll back only our own optimistic patch, and only while it is still the
       // newest intent — a newer toggle keeps its state. The settle refetch then
       // reconciles with server truth.
       if (!context || isLatestNoteMutation(variables.id, context.sequence)) {
-        restoreNoteCaches(queryClient, context?.previous);
+        restoreNoteCaches(queryClient, context?.previous, variables.id, variables.input as Partial<Note>);
       }
       toast.error(error.message || "Failed to save note");
     },
-    onSettled: async () => {
-      await invalidateNoteGraph(queryClient);
+    onSettled: (_, error, { id, input }, context) => {
+      if (context && !isLatestNoteMutation(id, context.sequence)) return;
+      noteMutationSequence.delete(id);
+      // Content edits do not change relationships, counts or note types.
+      if (!error && Object.keys(input).length === 1 && input.content !== undefined) return;
+      void invalidateNoteGraph(queryClient);
     },
   });
 }
@@ -433,12 +456,12 @@ export function useArchiveNote() {
       applyNotePatch(queryClient, id, { is_archived: true } as Partial<Note>);
       return { previous };
     },
-    onSuccess: async () => {
-      await invalidateNoteGraph(queryClient);
+    onSuccess: () => {
+      void invalidateNoteGraph(queryClient);
       toast.success("Note archived");
     },
     onError: (error: Error, _id, context) => {
-      restoreNoteCaches(queryClient, context?.previous);
+      restoreNoteCaches(queryClient, context?.previous, _id, { is_archived: true });
       toast.error(error.message || "Failed to archive note");
     },
   });
@@ -622,15 +645,17 @@ export function useArchiveNoteWithUndo() {
 
   return useMutation({
     mutationFn: (id: string) => noteService.archive(user!.id, id),
-    onSuccess: async (_, id) => {
-      await invalidateNoteGraph(queryClient);
+    onSuccess: (_, id) => {
+      applyNotePatch(queryClient, id, { is_archived: true });
+      void invalidateNoteGraph(queryClient);
       toast.success("Note archived", {
         action: {
           label: "Undo",
           onClick: async () => {
             try {
               await noteService.restore(user!.id, id);
-              await invalidateNoteGraph(queryClient);
+              applyNotePatch(queryClient, id, { is_archived: false });
+              void invalidateNoteGraph(queryClient);
               toast.success("Note restored");
             } catch {
               toast.error("Failed to undo");
@@ -645,34 +670,45 @@ export function useArchiveNoteWithUndo() {
   });
 }
 
-export function useBulkArchiveNotes() {
-  const queryClient = useQueryClient();
+export function useNoteSelection() {
+  const client = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: (noteIds: string[]) => noteService.bulkArchive(user!.id, noteIds),
-    onSuccess: async () => {
-      await invalidateNoteGraph(queryClient);
-      toast.success("Notes archived");
+    mutationFn: async ({ ids, action }: {
+      ids: string[]; action: "restore" | "archive" | "delete";
+    }) => {
+      const confirmed = new Set<string>();
+      // Bound the PostgREST URL. Stop on transport failure and leave the
+      // rest selected. A successful response can itself omit inaccessible IDs.
+      for (let start = 0; start < ids.length; start += 100) {
+        try {
+          const changed = await noteService.changeSelection(user!.id, ids.slice(start, start + 100), action);
+          for (const id of changed) confirmed.add(id);
+        } catch {
+          break;
+        }
+      }
+      return confirmed;
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to archive notes");
-    },
-  });
-}
-
-export function useBulkDeleteNotes() {
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
-
-  return useMutation({
-    mutationFn: (noteIds: string[]) => noteService.bulkDelete(user!.id, noteIds),
-    onSuccess: async () => {
-      await invalidateNoteGraph(queryClient);
-      toast.success("Notes deleted");
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to delete notes");
+    onSuccess: (confirmed, { ids, action }) => {
+      for (const [key, value] of client.getQueriesData<Note[] | Note>({ queryKey: [NOTES_QUERY_KEY] })) {
+        if (Array.isArray(value)) {
+          if (!value.some((row) => confirmed.has(row?.id))) continue;
+          client.setQueryData(key, action === "delete"
+            ? value.filter((row) => !confirmed.has(row.id))
+            : value.map((row) => confirmed.has(row.id) ? { ...row, is_archived: action === "archive" } : row));
+        } else if (value && confirmed.has(value.id)) {
+          if (action === "delete") client.removeQueries({ queryKey: key, exact: true });
+          else client.setQueryData(key, { ...value, is_archived: action === "archive" });
+        }
+      }
+      void invalidateNoteGraph(client);
+      if (confirmed.size !== ids.length) {
+        toast.error(`Changed ${confirmed.size} of ${ids.length} notes. Try the remaining selection again.`);
+      } else {
+        toast.success({ delete: "Notes deleted", archive: "Notes archived", restore: "Notes restored" }[action]);
+      }
     },
   });
 }
@@ -689,12 +725,12 @@ export function useRestoreNote() {
       applyNotePatch(queryClient, id, { is_archived: false } as Partial<Note>);
       return { previous };
     },
-    onSuccess: async () => {
-      await invalidateNoteGraph(queryClient);
+    onSuccess: () => {
+      void invalidateNoteGraph(queryClient);
       toast.success("Note restored");
     },
     onError: (error: Error, _id, context) => {
-      restoreNoteCaches(queryClient, context?.previous);
+      restoreNoteCaches(queryClient, context?.previous, _id, { is_archived: false });
       toast.error(error.message || "Failed to restore note");
     },
   });

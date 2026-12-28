@@ -34,8 +34,7 @@ import { useAreas } from "@/lib/hooks/use-areas";
 import { useGoals } from "@/lib/hooks/use-goals";
 import {
   useArchiveNote,
-  useBulkArchiveNotes,
-  useBulkDeleteNotes,
+  useNoteSelection,
   useDeleteNote,
   useNotes,
   useRestoreNote,
@@ -104,8 +103,7 @@ export function NotesContent() {
 
   const updateNote = useUpdateNote();
   const archiveNote = useArchiveNote();
-  const bulkArchive = useBulkArchiveNotes();
-  const bulkDelete = useBulkDeleteNotes();
+  const selection = useNoteSelection();
   const restoreNote = useRestoreNote();
   const deleteNote = useDeleteNote();
 
@@ -322,26 +320,16 @@ export function NotesContent() {
   );
   const compactTabTriggerClassName = "snap-start";
 
-  const handleArchiveSelected = async () => {
-    if (selectedIds.size === 0) return;
-    await bulkArchive.mutateAsync(Array.from(selectedIds));
-    setSelectedIds(new Set());
-  };
+  function changeSelection(action: "archive" | "restore" | "delete") {
+    if (!selectedIds.size || selection.isPending) return;
+    selection.mutate({ ids: [...selectedIds], action }, {
+      onSuccess: (confirmed) => {
+        setSelectedIds((current) => new Set([...current].filter((id) => !confirmed.has(id))));
+      },
+    });
+  }
 
-  const handleDeleteSelected = async () => {
-    if (selectedIds.size === 0) return;
-    await bulkDelete.mutateAsync(Array.from(selectedIds));
-    setSelectedIds(new Set());
-  };
-
-  const handleRestoreSelected = async () => {
-    for (const id of selectedIds) {
-      await restoreNote.mutateAsync(id);
-    }
-    setSelectedIds(new Set());
-  };
-
-  // ── Note row renderer (shared by flat list and grouped views) ──────────────
+  // Note row renderer (shared by flat list and grouped views) ──────────────
 
   const renderNoteRow = (note: Note) => {
     const isSelected = selectedIds.has(note.id);
@@ -497,11 +485,11 @@ export function NotesContent() {
               {t("notes.selected", { count: selectedIds.size })}
             </span>
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" onClick={handleArchiveSelected}>
+              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" disabled={selection.isPending} onClick={() => changeSelection("archive")}>
                 <Archive className="mr-1.5 size-3.5" />
                 {t("notes.bulk.archive")}
               </Button>
-              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" onClick={handleRestoreSelected}>
+              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" disabled={selection.isPending} onClick={() => changeSelection("restore")}>
                 <Archive className="mr-1.5 size-3.5" />
                 {t("notes.bulk.restore")}
               </Button>
@@ -509,8 +497,8 @@ export function NotesContent() {
                 variant="destructive"
                 size="sm"
                 className="h-10 sm:h-8 text-xs"
-                onClick={handleDeleteSelected}
-                disabled={bulkDelete.isPending}
+                onClick={() => changeSelection("delete")}
+                disabled={selection.isPending}
               >
                 <Trash2 className="mr-1.5 size-3.5" />
                 {t("notes.bulk.delete")}
