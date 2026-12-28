@@ -180,10 +180,6 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const refit = useRef<(() => void) | null>(null);
   const moved = useRef(false);
   const wasPartial = useRef(props.partial);
-  useEffect(() => {
-    if (wasPartial.current && !props.partial && !moved.current) refit.current?.();
-    wasPartial.current = props.partial;
-  }, [props.partial]);
 
   const graph = useMemo(
     () =>
@@ -217,6 +213,13 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const nodesById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
 
   const virtualize = graph.nodes.length > 300;
+  useEffect(() => {
+    // A virtualized graph only has DOM bounds for visible cards. Fitting
+    // those would zoom into the last streamed column on a large account.
+    if (wasPartial.current && !props.partial && !virtualize && !moved.current) refit.current?.();
+    wasPartial.current = props.partial;
+  }, [props.partial, virtualize]);
+
   const flowNodes: FlowNode[] = useMemo(() => {
     const perColumn = new Map<number, number>();
     return graph.nodes.map((node) => {
