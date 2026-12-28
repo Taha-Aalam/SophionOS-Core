@@ -44,7 +44,7 @@ interface KanbanBoardProps {
 }
 
 export function KanbanBoard({ projects, areas, duplicateIndices, onProjectClick }: KanbanBoardProps) {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const updateStatus = useUpdateProjectStatus();
   const areaMap = React.useMemo(() => new Map(areas.map((area) => [area.id, area])), [areas]);
   const projectsByStatus = React.useMemo(() => groupProjectsByStatus(projects), [projects]);
