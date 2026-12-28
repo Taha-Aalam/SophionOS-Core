@@ -19,7 +19,65 @@ export interface KnowledgeSearchResults {
   counts: { notes: number; resources: number; topics: number };
 }
 
+function wildcard(q: string) {
+  return `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+}
+
 export const knowledgeService = {
+  async notes(userId: string, query: string, options?: ServiceOptions) {
+    const sb = options?.supabase ?? createClient();
+    const q = query.trim();
+    if (!q) return [];
+    const pattern = JSON.stringify(wildcard(q));
+    const { data, error } = await sb
+      .from("notes")
+      .select(NOTE_SELECT)
+      .eq("user_id", userId)
+      .eq("is_archived", false)
+      .or(`name.ilike.${pattern},content.ilike.${pattern}`)
+      .order("updated_at", { ascending: false })
+      .limit(20);
+    if (error) throw new DatabaseError(error.message);
+    return ((data ?? []) as Note[]).map(note => {
+      const text = note.content ?? "";
+      const start = Math.max(0, text.toLowerCase().indexOf(q.toLowerCase()) - 80);
+      return { ...note, content: null, excerpt: text.slice(start, start + 240) };
+    });
+  },
+
+  async resources(userId: string, query: string, options?: ServiceOptions) {
+    const sb = options?.supabase ?? createClient();
+    const q = query.trim();
+    if (!q) return [];
+    const pattern = JSON.stringify(wildcard(q));
+    const { data, error } = await sb
+      .from("resources")
+      .select(RESOURCE_SELECT)
+      .eq("user_id", userId)
+      .eq("is_archived", false)
+      .or(`name.ilike.${pattern},url.ilike.${pattern},reason.ilike.${pattern}`)
+      .order("updated_at", { ascending: false })
+      .limit(20);
+    if (error) throw new DatabaseError(error.message);
+    return (data ?? []) as Resource[];
+  },
+
+  async topics(userId: string, query: string, options?: ServiceOptions) {
+    const sb = options?.supabase ?? createClient();
+    const q = query.trim();
+    if (!q) return [];
+    const p = wildcard(q);
+    const { data, error } = await sb
+      .from("topics")
+      .select(TOPIC_SELECT)
+      .eq("user_id", userId)
+      .ilike("name", p)
+      .order("name")
+      .limit(20);
+    if (error) throw new DatabaseError(error.message);
+    return topicService.enrichWithCounts((data ?? []) as TopicWithCounts[], { supabase: sb });
+  },
+
   async search(
     userId: string,
     query: string,
@@ -36,50 +94,11 @@ export const knowledgeService = {
       };
     }
 
-    const p = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-    const pattern = JSON.stringify(p);
-
-    const [nr, rr, tr] = await Promise.all([
-      sb
-        .from("notes")
-        .select(NOTE_SELECT)
-        .eq("user_id", userId)
-        .eq("is_archived", false)
-        .or(`name.ilike.${pattern},content.ilike.${pattern}`)
-        .order("updated_at", { ascending: false })
-        .limit(20),
-      sb
-        .from("resources")
-        .select(RESOURCE_SELECT)
-        .eq("user_id", userId)
-        .eq("is_archived", false)
-        .or(`name.ilike.${pattern},url.ilike.${pattern},reason.ilike.${pattern}`)
-        .order("updated_at", { ascending: false })
-        .limit(20),
-      sb
-        .from("topics")
-        .select(TOPIC_SELECT)
-        .eq("user_id", userId)
-        .ilike("name", p)
-        .order("name")
-        .limit(20),
+    const [notes, resources, topics] = await Promise.all([
+      knowledgeService.notes(userId, q, { supabase: sb }),
+      knowledgeService.resources(userId, q, { supabase: sb }),
+      knowledgeService.topics(userId, q, { supabase: sb }),
     ]);
-
-    for (const result of [nr, rr, tr]) {
-      if (result.error) throw new DatabaseError(result.error.message);
-    }
-    const notes = ((nr.data ?? []) as Note[]).map(note => {
-      const text = note.content ?? "";
-      const start = Math.max(0, text.toLowerCase().indexOf(q.toLowerCase()) - 80);
-      return { ...note, content: null, excerpt: text.slice(start, start + 240) };
-    });
-    const resources = (rr.data ?? []) as Resource[];
-    const topics = await topicService.enrichWithCounts((tr.data ?? []) as TopicWithCounts[], {
-      // Enrichment must run on the request's data client: on the API-key/MCP
-      // path there is no browser session client, and falling back to
-      // createClient() here 500s every search that matches a topic name.
-      supabase: sb,
-    });
 
     return {
       notes,

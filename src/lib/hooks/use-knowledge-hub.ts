@@ -7,19 +7,39 @@ import { knowledgeService } from "@/lib/services/knowledge.service";
 
 export const KNOWLEDGE_SEARCH_KEY = "knowledge-search";
 
-export function useKnowledgeSearch(query: string) {
-  const { user } = useAuth();
-  const trimmed = query.trim();
+export function localMatches<T extends { name: string; is_archived?: boolean }>(
+  rows: T[],
+  query: string,
+): T[] {
+  const term = query.trim().toLowerCase();
+  if (term.length < 2) return [];
+  const matches: T[] = [];
+  for (const row of rows) {
+    if (!row.is_archived && row.name.toLowerCase().includes(term)) matches.push(row);
+    if (matches.length === 20) break;
+  }
+  return matches;
+}
 
-  return useQuery({
-    queryKey: [KNOWLEDGE_SEARCH_KEY, user?.id ?? null, trimmed],
-    queryFn: () => knowledgeService.search(user!.id, trimmed),
-    enabled: !!user && trimmed.length >= 2,
-    placeholderData: {
-      notes: [],
-      resources: [],
-      topics: [],
-      counts: { notes: 0, resources: 0, topics: 0 },
-    },
+export function useKnowledgeSearch(query: string, ready: boolean) {
+  const { user } = useAuth();
+  const term = query.trim();
+  const enabled = !!user && ready && term.length >= 2;
+  const key = [KNOWLEDGE_SEARCH_KEY, user?.id ?? null, term];
+  const notes = useQuery({
+    queryKey: [...key, "notes"],
+    queryFn: () => knowledgeService.notes(user!.id, term),
+    enabled,
   });
+  const resources = useQuery({
+    queryKey: [...key, "resources"],
+    queryFn: () => knowledgeService.resources(user!.id, term),
+    enabled,
+  });
+  const topics = useQuery({
+    queryKey: [...key, "topics"],
+    queryFn: () => knowledgeService.topics(user!.id, term),
+    enabled,
+  });
+  return { notes, resources, topics };
 }

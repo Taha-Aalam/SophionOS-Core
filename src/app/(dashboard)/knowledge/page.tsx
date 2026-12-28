@@ -83,7 +83,7 @@ import {
   useUnarchiveResource,
   useUpdateResource,
 } from "@/lib/hooks/use-resources";
-import { useKnowledgeSearch } from "@/lib/hooks/use-knowledge-hub";
+import { localMatches, useKnowledgeSearch } from "@/lib/hooks/use-knowledge-hub";
 import {
   useTopics,
   useCreateTopic,
@@ -277,8 +277,8 @@ export default function KnowledgeHubPage() {
     const t = setTimeout(() => setDebouncedQuery(rawQuery), 300);
     return () => clearTimeout(t);
   }, [rawQuery]);
-  const isSearchActive = debouncedQuery.trim().length >= 2;
-  const { data: sr, isLoading: srLoading } = useKnowledgeSearch(debouncedQuery);
+  const isSearchActive = rawQuery.trim().length >= 2;
+  const search = useKnowledgeSearch(rawQuery, rawQuery.trim() === debouncedQuery.trim());
 
   // ── data ──────────────────────────────────────────────────────────────────
   const { data: topics = [], isLoading: topicsLoading, isError: topicsError, refetch: refetchTopics } = useTopics();
@@ -738,23 +738,25 @@ export default function KnowledgeHubPage() {
   }
 
   function renderSearchResults() {
-    if (srLoading) {
-      return (
-        <div className="space-y-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full rounded-lg" />
-          ))}
-        </div>
-      );
-    }
+    const sr = {
+      notes: search.notes.data ?? localMatches(notes, rawQuery),
+      topics: search.topics.data ?? localMatches(topics, rawQuery),
+      resources: search.resources.data ?? localMatches(resources, rawQuery),
+    };
+    const sources = [
+      { label: t("nav.notes"), query: search.notes },
+      { label: t("nav.topics"), query: search.topics },
+      { label: t("nav.resources"), query: search.resources },
+    ];
+    const pending = sources.some(({ query }) => query.isPending || query.isFetching);
+    const failed = sources.filter(({ query }) => query.isError);
+    const hasResults = sr.topics.length || sr.notes.length || sr.resources.length;
 
-    const hasResults = sr && (sr.topics.length > 0 || sr.notes.length > 0 || sr.resources.length > 0);
-
-    if (!hasResults) {
+    if (!hasResults && !pending && !failed.length) {
       return (
         <div className="rounded-xl border border-border bg-card p-6 text-center">
           <Search className="mx-auto mb-3 size-10 text-muted-foreground/40" />
-          <p className="font-medium">{t("page.noResultsForLdquo")}{debouncedQuery}{t("areaDialog.rdquo")}</p>
+          <p className="font-medium">{t("page.noResultsForLdquo")}{rawQuery}{t("areaDialog.rdquo")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{t("page.tryDifferentKeywords")}</p>
         </div>
       );
@@ -762,15 +764,24 @@ export default function KnowledgeHubPage() {
 
     return (
       <div className="space-y-8">
-        {sr!.topics.length > 0 && (
+        {pending && <p role="status" className="text-sm text-muted-foreground">{t("action.loading")}</p>}
+        {failed.map(({ label, query }) => (
+          <div role="alert" key={label} className="flex items-center gap-2 text-sm">
+            {label} · {t("error.title")}
+            <Button variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>
+              {t("action.retry")}
+            </Button>
+          </div>
+        ))}
+        {sr.topics.length > 0 && (
           <div>
             <div className="mb-3 flex items-center gap-2">
               <LayersIcon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               <h3 className="font-semibold">{t("nav.topics")}</h3>
-              <Badge variant="secondary" className="text-xs">{sr!.counts.topics} {t("page.found")}</Badge>
+              <Badge variant="secondary" className="text-xs">{sr.topics.length} {t("page.found")}</Badge>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {sr!.topics.map((topic) => (
+              {sr.topics.map((topic) => (
                 <TopicCard
                   key={topic.id}
                   topic={topic}
@@ -786,25 +797,25 @@ export default function KnowledgeHubPage() {
           </div>
         )}
 
-        {sr!.notes.length > 0 && (
+        {sr.notes.length > 0 && (
           <div>
             <div className="mb-3 flex items-center gap-2">
               <SquarePenIcon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               <h3 className="font-semibold">{t("nav.notes")}</h3>
-              <Badge variant="secondary" className="text-xs">{sr!.counts.notes} {t("page.found2")}</Badge>
+              <Badge variant="secondary" className="text-xs">{sr.notes.length} {t("page.found2")}</Badge>
             </div>
-            {renderNotesList(sr!.notes)}
+            {renderNotesList(sr.notes)}
           </div>
         )}
 
-        {sr!.resources.length > 0 && (
+        {sr.resources.length > 0 && (
           <div>
             <div className="mb-3 flex items-center gap-2">
               <Link2Icon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               <h3 className="font-semibold">{t("nav.resources")}</h3>
-              <Badge variant="secondary" className="text-xs">{sr!.counts.resources} {t("page.found3")}</Badge>
+              <Badge variant="secondary" className="text-xs">{sr.resources.length} {t("page.found3")}</Badge>
             </div>
-            {renderResourcesList(sr!.resources)}
+            {renderResourcesList(sr.resources)}
           </div>
         )}
       </div>
@@ -812,8 +823,7 @@ export default function KnowledgeHubPage() {
   }
 
   // ── render ────────────────────────────────────────────────────────────────
-  if (topicsError || notesError || resourcesError) {
-    return (
+  const listError = (topicsError || notesError || resourcesError) && (
       <div className="flex flex-col items-center justify-center px-4 py-16">
         <ErrorState
           message="Failed to load knowledge hub."
@@ -824,8 +834,7 @@ export default function KnowledgeHubPage() {
           }}
         />
       </div>
-    );
-  }
+  );
 
   return (
     <div className={cn("content-fade-in reveal-stagger flex flex-col", contentColumnGrid, sectionGap)}>
@@ -863,7 +872,7 @@ export default function KnowledgeHubPage() {
       {/* Content */}
       {isSearchActive ? (
         renderSearchResults()
-      ) : (
+      ) : listError || (
         <div className="space-y-12">
           {/* ── Topics Section ─────────────────────────────────────────────── */}
           <section>
