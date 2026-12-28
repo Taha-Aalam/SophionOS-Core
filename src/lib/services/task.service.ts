@@ -360,7 +360,11 @@ export const taskService = {
     return hydrateSingleTaskRelations(data, options);
   },
 
-  async create(userId: string, input: CreateTaskInput, options?: ServiceOptions): Promise<Task> {
+  async create(
+    userId: string,
+    input: CreateTaskInput,
+    options?: ServiceOptions & { starterTaskId?: string },
+  ): Promise<Task> {
     try {
       const validated = createTaskSchema.parse(input);
       const { areaIds, taskInput: areaCleanedInput } = extractTaskAreaIds(validated);
@@ -398,10 +402,15 @@ export const taskService = {
         await assertOwnedIds(sb, "projects", userId, projectIds, "Project");
       }
 
+      // Only the onboarding caller supplies a stable per-row UUID. Keep
+      // it out of the public create schema and use the primary key as the
+      // deduplication boundary, including when an insert response is lost.
+      const starterId = options?.starterTaskId;
       const { data, error } = await sb
         .from("tasks")
         .insert({
           ...taskInput,
+          ...(starterId ? { id: starterId } : {}),
           status,
           is_completed: isCompleted,
           completed_at: completedAt,
@@ -410,6 +419,13 @@ export const taskService = {
         .select(TASK_SELECT)
         .single();
 
+      if (starterId && error?.code === "23505") {
+        // An earlier attempt can commit the row before link hydration fails.
+        // Resume through the normal owner-scoped edit path so changed fields
+        // and missing junctions are applied to that same task.
+        const result = await this.update(userId, starterId, input, options);
+        return "completedTask" in result ? result.completedTask : result;
+      }
       if (error) {
         throw mapDatabaseError(error);
       }

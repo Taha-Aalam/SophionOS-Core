@@ -70,7 +70,10 @@ export function OnboardingContent({
     area_ids: [],
     goal_ids: [],
   });
-  const [tasks, setTasks] = useState<TaskItemValue[]>([defaultTask()]);
+  const [tasks, setTasks] = useState<TaskItemValue[]>(() => {
+    const saved = initialState.draft?.pending_tasks;
+    return Array.isArray(saved) && saved.length ? saved.slice(0, 3) : [defaultTask()];
+  });
   const [isBusy, setIsBusy] = useState(false);
 
   // Ids of entities created during the wizard, kept in the store draft so a
@@ -149,22 +152,21 @@ export function OnboardingContent({
             project_ids: draft.project_id ? [draft.project_id] : undefined,
             goal_ids: draft.goal_id ? [draft.goal_id] : undefined,
             area_ids: draft.goal_area_ids?.length ? draft.goal_area_ids : undefined,
-          })),
+          }, { starterTaskId: task.id })),
         );
         const created = results.flatMap((r) => r.status === "fulfilled" ? [r.value.id] : []);
         const failed = validTasks.filter((_, i) => results[i].status === "rejected");
-        if (created.length) {
-          store.getState().setDraft({
-            task_ids: [...(draft.task_ids ?? []), ...created],
-            tasks_created: !failed.length,
-          });
-          void invalidateTaskGraph(queryClient);
-        }
+        store.getState().setDraft({
+          task_ids: [...(draft.task_ids ?? []), ...created],
+          tasks_created: !failed.length,
+          pending_tasks: failed,
+        });
+        if (created.length) void invalidateTaskGraph(queryClient);
         const error = results.find((r) => r.status === "rejected");
         if (error) {
           setTasks(failed);
           toast.error(entityLimitToastMessage(error.reason, "Failed to create task"));
-          if (created.length) await persist({});
+          await persist({});
           return;
         }
       }
