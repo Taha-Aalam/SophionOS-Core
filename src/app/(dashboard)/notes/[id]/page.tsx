@@ -18,16 +18,16 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
 
   const supabase = await createClient();
   const queryClient = makeQueryClient();
-  const note = await serverFetchNoteByIdentifier(supabase, userId, id);
-  await queryClient.prefetchQuery({
-    queryKey: [NOTES_QUERY_KEY, "detail", userId, id],
-    queryFn: () => Promise.resolve(note),
-  });
-
-  await queryClient.prefetchQuery({
-    queryKey: [NOTE_TYPES_QUERY_KEY, userId],
-    queryFn: () => serverFetchNoteTypes(supabase, userId),
-  });
+  await Promise.all([
+    queryClient.fetchQuery({
+      queryKey: [NOTES_QUERY_KEY, "detail", userId, id],
+      queryFn: () => serverFetchNoteByIdentifier(supabase, userId, id),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: [NOTE_TYPES_QUERY_KEY, userId],
+      queryFn: () => serverFetchNoteTypes(supabase, userId),
+    }),
+  ]);
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>

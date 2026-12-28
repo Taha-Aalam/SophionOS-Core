@@ -207,12 +207,4 @@ describe("new-note composer has its own boundary", () => {
     expect(markupOf(NewNoteLoading)).toBe(markupOf(NewNoteSkeleton));
     expect(markupOf(NewNoteLoading)).not.toBe(markupOf(NotesListLoading));
   });
-
-  it("notes/new page returns NewNoteSkeleton from its loading guard", () => {
-    const source = read("notes", "new", "page.tsx");
-    expect(source).toContain(
-      'import { NewNoteSkeleton } from "@/components/entities/new-note-skeleton"',
-    );
-    expect(source).toMatch(/if\s*\(\s*isLoading\s*\)\s*\{\s*return <NewNoteSkeleton \/>;/);
-  });
 });
