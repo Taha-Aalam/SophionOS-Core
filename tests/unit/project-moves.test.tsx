@@ -39,6 +39,17 @@ it("orders reversals per card while another card fails independently", async () 
   expect(client.getQueryData(["projects", "slug-a"])).toEqual(rows[0]);
 });
 
+it("restores the confirmed status when only a parent detail is cached", async () => {
+  client.clear();
+  const key = ["area-detail", "area"];
+  client.setQueryData(key, { projects: rows });
+  update.mockRejectedValueOnce(new Error("503"));
+  const { result } = renderHook(useUpdateProjectStatus, { wrapper });
+  act(() => result.current.mutate({ id: "a", status: "active" }));
+  await waitFor(() => expect(result.current.isError).toBe(true));
+  expect(client.getQueryData(key)).toEqual({ projects: rows });
+});
+
 it("evicts deleted projects by id and slug without dropping siblings", async () => {
   client.setQueryData(key, rows);
   for (const alias of ["a", "slug-a"]) client.setQueryData(["projects", alias], rows[0]);

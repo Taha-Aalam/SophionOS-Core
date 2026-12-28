@@ -331,6 +331,19 @@ export function useRestoreProject() {
   });
 }
 
+function cachedStatus(client: Client, id: string) {
+  for (const [, value] of client.getQueriesData<Project[] | Project>({ queryKey: [PROJECTS_QUERY_KEY] })) {
+    const row = Array.isArray(value) ? value.find((p) => p.id === id) : value;
+    if (row?.id === id) return row.status;
+  }
+  for (const parent of [AREA_DETAIL_QUERY_KEY, GOAL_DETAIL_QUERY_KEY]) {
+    for (const [, data] of client.getQueriesData<{ projects?: Project[] }>({ queryKey: [parent] })) {
+      const row = data?.projects?.find((p) => p.id === id);
+      if (row) return row.status;
+    }
+  }
+}
+
 interface CardQueue {
   tail: Promise<void>;
   pending: number;
@@ -356,8 +369,7 @@ export function useUpdateProjectStatus() {
       }
       let card = cards.get(id);
       if (!card) {
-        const lists = queryClient.getQueriesData<Project[]>({ queryKey: [PROJECTS_QUERY_KEY] });
-        card = { tail: Promise.resolve(), pending: 0, confirmed: findProjectInCaches(lists, id)?.status };
+        card = { tail: Promise.resolve(), pending: 0, confirmed: cachedStatus(queryClient, id) };
         cards.set(id, card);
       }
       card.pending++;

@@ -44,6 +44,7 @@ function invalidateGoalCoreGraph(
 }
 
 interface GoalMutationContext {
+  applied?: Partial<Goal>;
   goalId: string;
   previousGoalDetails: Array<[readonly unknown[], GoalDetailData | undefined]>;
   previousGoals: Array<[readonly unknown[], Goal | Goal[] | undefined]>;
@@ -181,6 +182,7 @@ async function optimisticallyPatchGoal(
 
   return {
     goalId,
+    applied: nextPatch,
     previousGoalDetails,
     previousGoals,
     previousAreaDetails,
@@ -191,10 +193,23 @@ function restoreGoalCaches(
   queryClient: ReturnType<typeof useQueryClient>,
   context?: GoalMutationContext,
 ): void {
-  if (!context) return;
+  if (!context?.applied) return;
   const id = context.goalId;
+  const fields = Object.entries(context.applied);
+  const undo = (current: Goal, previous: Goal) => {
+    const next = { ...current };
+    for (const [field, applied] of fields) {
+      const value = Reflect.get(current, field);
+      const matches = value === applied || (Array.isArray(value) && Array.isArray(applied) &&
+        value.length === applied.length && value.every((item, i) => item === applied[i]));
+      if (matches) Reflect.set(next, field, Reflect.get(previous, field));
+    }
+    return next;
+  };
   const restoreRow = (current: Goal[], previous: Goal[]) => {
     const old = previous.find((goal) => goal.id === id);
+    const row = current.find((goal) => goal.id === id);
+    if (row && old) return current.map((goal) => goal.id === id ? undo(goal, old) : goal);
     const rows = current.filter((goal) => goal.id !== id);
     if (old) rows.splice(previous.indexOf(old), 0, old);
     return rows;
@@ -202,11 +217,13 @@ function restoreGoalCaches(
   for (const [key, previous] of context.previousGoals) {
     if (Array.isArray(previous)) {
       queryClient.setQueryData<Goal[]>(key, (current) => current && restoreRow(current, previous));
-    } else if (previous?.id === id) queryClient.setQueryData(key, previous);
+    } else if (previous?.id === id) {
+      queryClient.setQueryData<Goal>(key, (current) => current && undo(current, previous));
+    }
   }
   for (const [key, previous] of context.previousGoalDetails) {
     if (previous?.goal.id === id) queryClient.setQueryData<GoalDetailData>(key, (current) =>
-      current && { ...current, goal: previous.goal },
+      current && { ...current, goal: undo(current.goal, previous.goal) },
     );
   }
   for (const [key, previous] of context.previousAreaDetails) {
@@ -365,6 +382,13 @@ export function useDeleteGoal() {
         if (Array.isArray(value)) queryClient.setQueryData(key, value.filter((g) => g.id !== id));
         else if (value?.id === id) queryClient.removeQueries({ queryKey: key, exact: true });
       }
+      queryClient.setQueriesData<AreaDetailData>({ queryKey: [AREA_DETAIL_QUERY_KEY] }, (area) =>
+        area && {
+          ...area,
+          goals: area.goals.filter((goal) => goal.id !== id),
+          allGoals: area.allGoals.filter((goal) => goal.id !== id),
+        },
+      );
       queryClient.removeQueries({
         queryKey: [GOAL_DETAIL_QUERY_KEY],
         predicate: (q) => (q.state.data as GoalDetailData | undefined)?.goal?.id === id,
