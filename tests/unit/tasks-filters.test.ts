@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { TASK_STATUS } from "../../src/lib/utils/constants";
 import {
@@ -151,4 +151,37 @@ describe("task view filters", () => {
       "overdue",
     ]);
   });
+});
+
+it("counts exactly the visible tasks across overlapping views and local day boundaries", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date(2026, 2, 8, 12));
+    const tasks = [null, "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-08T00:00:00Z", "invalid"]
+      .flatMap((due_date) => Array.from({ length: 16 }, (_, flags) => ({
+        ...baseTask,
+        due_date,
+        is_archived: Boolean(flags & 1),
+        is_completed: Boolean(flags & 2),
+        is_focused: Boolean(flags & 4),
+        status: flags & 8 ? TASK_STATUS.INBOX : TASK_STATUS.TODO,
+      }))) as never[];
+    for (const input of [[], tasks]) {
+      const counts = getTaskCounts(input);
+      for (const [name, view] of Object.entries({
+        all: TASK_VIEW.ALL,
+        calendar: TASK_VIEW.CALENDAR,
+        completed: TASK_VIEW.COMPLETED,
+        focus: TASK_VIEW.FOCUS,
+        inbox: TASK_VIEW.INBOX,
+        overdue: TASK_VIEW.OVERDUE,
+        smartPriority: TASK_VIEW.SMART_PRIORITY,
+        upcoming: TASK_VIEW.UPCOMING,
+      })) {
+        expect(counts[name as keyof typeof counts]).toBe(getVisibleTasks(input, view).length);
+      }
+    }
+  } finally {
+    vi.useRealTimers();
+  }
 });
