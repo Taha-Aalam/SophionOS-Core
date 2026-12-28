@@ -13,6 +13,13 @@ export type RoutePermission = {
 
 /** Path pattern after /api/v1 — use :id for dynamic segments. */
 export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
+  // History GETs require a Clerk dashboard session.
+  "interview-sessions": { writeScope: "interview:write" },
+  "interview-sessions/:id": {},
+  "interview-sessions/:id/turns": { writeScope: "interview:write" },
+  "interview-sessions/:id/finalize": { writeScope: "interview:write" },
+  "interview-sessions/:id/abandon": { writeScope: "interview:write" },
+
   // Areas
   "areas": { readScope: "areas:read", writeScope: "areas:write" },
   "areas/:id": { readScope: "areas:read", writeScope: "areas:write", isDestructive: true },

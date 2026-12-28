@@ -19,14 +19,14 @@ import { withApiLogging } from "@/lib/api/api-log";
  */
 async function handleGet(request: NextRequest) {
   try {
-    const { userId, type, accessMode } = await requireAuth(request);
+    const { userId, type, accessMode, interviewEnabled } = await requireAuth(request);
     await requirePaidTier(userId);
     if (type !== "api_key") return success({ ok: true, tier_ok: true });
     const settings = await getAiAccessSettings(userId);
     const writes = !evaluateApiKeyRequestPolicy({ settings, accessMode, method: "PATCH" });
     return success({
       ok: true, tier_ok: true,
-      scopes: scopesForAccessMode(writes ? accessMode : "read_only"),
+      scopes: scopesForAccessMode(writes ? accessMode : "read_only", interviewEnabled),
       canUnlink: !evaluateApiKeyRequestPolicy({ settings, accessMode, method: "DELETE" }),
     });
   } catch (err) {

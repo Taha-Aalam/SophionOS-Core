@@ -213,3 +213,22 @@ describe("AppError codes for trust controls", () => {
     expect(err.code).toBe("AI_ACCESS_DISABLED");
   });
 });
+
+it("health and live authorization agree when interview access is revoked", async () => {
+  const { GET } = await import("@/app/api/v1/mcp/health/route");
+  const headers = { authorization: "Bearer sop_abc" };
+  const health = async () => (await (await GET(new NextRequest("http://localhost/api/v1/mcp/health", { headers }))).json()).data.scopes;
+  const write = () => authorizeApiRequest(new NextRequest("http://localhost/api/v1/interview-sessions", { method: "POST", headers }));
+  const key = { userId: "owner", keyId: "k", accessMode: "write_enabled", interviewEnabled: true };
+  mockGetAiAccessSettings.mockResolvedValue({ ...DEFAULT_AI_ACCESS_SETTINGS, ai_write_access_enabled: true });
+  mockValidateApiKey.mockResolvedValue(key);
+  expect(await health()).toContain("interview:write");
+  await expect(write()).resolves.toMatchObject(key);
+  mockValidateApiKey.mockResolvedValue({ ...key, interviewEnabled: false });
+  expect(await health()).not.toContain("interview:write");
+  await expect(write()).rejects.toMatchObject({ code: "SCOPE_DENIED" });
+  mockValidateApiKey.mockResolvedValue(key);
+  mockGetAiAccessSettings.mockResolvedValue(DEFAULT_AI_ACCESS_SETTINGS);
+  expect(await health()).not.toContain("interview:write");
+  await expect(write()).rejects.toMatchObject({ code: "AI_WRITE_DISABLED" });
+});

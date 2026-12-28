@@ -12,7 +12,7 @@ import {
  * Audit F7: the generic PATCH update surface accepts is_archived, so without
  * this check a write_limited key could archive/restore through it while the
  * dedicated archive/restore routes (perm.isArchive) deny the same key. The
- * per-key scopes column is parsed but ignored (mode preset only), so the
+ * interview opt-in never changes archive permissions, so the
  * check keys off the granted mode preset. Clerk sessions keep full update
  * behavior (dashboard authority).
  */
@@ -71,9 +71,7 @@ export function enforceApiKeyRoutePermission(
     );
   }
 
-  const grantedFromMode = scopesForAccessMode(authResult.accessMode);
-  // Per-key scopes column may refine grants later; empty means mode preset only.
-  const granted = grantedFromMode;
+  const granted = scopesForAccessMode(authResult.accessMode, authResult.interviewEnabled);
 
   if (isWriteMethod(method)) {
     if (perm.isBulk && !granted.includes("bulk:write")) {

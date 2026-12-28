@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
 export interface ApiKeyPermissionDialogProps {
@@ -22,9 +23,11 @@ export interface ApiKeyPermissionDialogProps {
   keyId: string | null;
   keyName: string;
   currentMode: "read_only" | "write_limited" | "write_enabled" | string;
+  interviewEnabled: boolean;
   onSave: (
     keyId: string,
     accessMode: "read_only" | "write_limited" | "write_enabled",
+    interviews: boolean,
   ) => Promise<void>;
 }
 
@@ -34,10 +37,12 @@ export function ApiKeyPermissionDialog({
   keyId,
   keyName,
   currentMode,
+  interviewEnabled,
   onSave,
 }: ApiKeyPermissionDialogProps) {
   const { t } = useI18n();
   const [mode, setMode] = useState(currentMode);
+  const [interviews, setInterviews] = useState(interviewEnabled);
   const [saving, setSaving] = useState(false);
 
   // Reset draft mode when the dialog opens for a key (intentional form sync).
@@ -45,7 +50,8 @@ export function ApiKeyPermissionDialog({
     if (!open) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMode(currentMode);
-  }, [open, currentMode]);
+    setInterviews(interviewEnabled);
+  }, [open, currentMode, interviewEnabled]);
 
   async function handleSave() {
     if (!keyId) return;
@@ -54,6 +60,7 @@ export function ApiKeyPermissionDialog({
       await onSave(
         keyId,
         mode as "read_only" | "write_limited" | "write_enabled",
+        mode === "write_enabled" && interviews,
       );
       toast.success(t("apiKeyPermissionDialog.accessUpdated"));
       onOpenChange(false);
@@ -90,6 +97,18 @@ export function ApiKeyPermissionDialog({
             </option>
           </select>
         </div>
+        {mode === "write_enabled" && (
+          <div className="space-y-2">
+            <Label htmlFor="interview-access">
+              <Checkbox id="interview-access" checked={interviews} onCheckedChange={setInterviews}
+                aria-describedby="interview-access-help" />
+              {t("interviews.access")}
+            </Label>
+            <p className="text-sm text-muted-foreground" id="interview-access-help">
+              {t("interviews.permission")}
+            </p>
+          </div>
+        )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("action.cancel")}

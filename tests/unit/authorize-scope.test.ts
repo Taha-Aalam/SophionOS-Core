@@ -225,3 +225,20 @@ describe("enforceApiKeyRoutePermission", () => {
     ).not.toThrow();
   });
 });
+
+it("only an opted-in full-write key can mutate sessions", () => {
+  const paths = ["/api/v1/interview-sessions", ...["turns", "finalize", "abandon"].map(
+    action => "/api/v1/interview-sessions/550e8400-e29b-41d4-a716-446655440000/" + action,
+  )];
+  for (const path of paths) {
+    for (const accessMode of ["read_only", "write_limited", "write_enabled"]) {
+      const key = { userId: "alice", type: "api_key" as const, accessMode };
+      const check = (interviewEnabled: boolean) =>
+        enforceApiKeyRoutePermission({ ...key, interviewEnabled }, req(path, "POST"));
+      expect(() => check(false)).toThrow();
+      if (accessMode === "write_enabled") expect(() => check(true)).not.toThrow();
+      else expect(() => check(true)).toThrow();
+      expect(scopesForAccessMode(accessMode, true)).not.toContain("bulk:write");
+    }
+  }
+});

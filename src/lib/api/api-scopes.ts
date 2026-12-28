@@ -25,6 +25,7 @@ export const API_SCOPES = [
   "my-day:read",
   "archive:write",
   "bulk:write",
+  "interview:write",
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
@@ -65,10 +66,11 @@ export const WRITE_ENABLED_SCOPES: readonly ApiScope[] = [
 
 export function scopesForAccessMode(
   mode: string | null | undefined,
+  interviewEnabled = false,
 ): readonly ApiScope[] {
   switch (mode) {
     case "write_enabled":
-      return WRITE_ENABLED_SCOPES;
+      return interviewEnabled ? [...WRITE_ENABLED_SCOPES, "interview:write"] : WRITE_ENABLED_SCOPES;
     case "write_limited":
       return WRITE_LIMITED_SCOPES;
     case "read_only":

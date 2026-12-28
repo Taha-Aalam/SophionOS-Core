@@ -24,6 +24,7 @@ export interface AuthResult {
   type: AuthType;
   /** Present when type === "api_key". */
   keyId?: string;
+  interviewEnabled?: boolean;
   accessMode?: ApiKeyAccessMode | string;
   clientType?: string;
   clientName?: string | null;
@@ -63,6 +64,7 @@ function fromValidatedKey(apiKeyResult: ValidatedApiKey): AuthResult {
     userId: apiKeyResult.userId,
     type: "api_key",
     keyId: apiKeyResult.keyId,
+    interviewEnabled: apiKeyResult.interviewEnabled,
     accessMode: apiKeyResult.accessMode,
     clientType: apiKeyResult.clientType,
     clientName: apiKeyResult.clientName,

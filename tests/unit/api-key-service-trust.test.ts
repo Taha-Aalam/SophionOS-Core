@@ -129,7 +129,8 @@ describe("api-key-service trust controls", () => {
         user_id: "user_1",
         expires_at: null,
         revoked_at: null,
-        access_mode: "read_only",
+        access_mode: "write_enabled",
+        scopes: ["interview:write"],
         client_type: "mcp",
         client_name: "Claude",
       },
@@ -140,7 +141,8 @@ describe("api-key-service trust controls", () => {
     expect(result).toEqual({
       userId: "user_1",
       keyId: "k1",
-      accessMode: "read_only",
+      accessMode: "write_enabled",
+      interviewEnabled: true,
       clientType: "mcp",
       clientName: "Claude",
     });

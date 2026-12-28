@@ -1067,6 +1067,8 @@ const en = {
   "apiKeyManager.yourNewKeyCopyItNowItWonapostBeShownAgain": "Your new key (copy it now, it won&apos;t be shown again):",
   "apiKeyManager.loadingKeys": "Loading keys…",
   "apiKeyManager.noActiveKeysYet": "No active keys yet.",
+  "interviews.access": "Interviews and consultations",
+  "interviews.permission": "Allow this key to resume private answers, read your interview report and complete or abandon sessions. Reconnect your assistant after saving.",
   "apiKeyPermissionDialog.accessUpdated": "Access updated.",
   "apiKeyPermissionDialog.changeAccess": "Change access",
   "apiKeyPermissionDialog.chooseWhat": "Choose what",

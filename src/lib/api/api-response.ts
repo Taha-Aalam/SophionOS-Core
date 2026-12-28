@@ -69,6 +69,8 @@ function errorResponse(err: AppError): NextResponse {
     error: {
       code: err.code ?? "ERROR",
       message: err.publicMessage,
+      ...(err.code === "CONSULT_RATE_LIMITED" && "nextAvailableAt" in err
+        ? { next_available_at: err.nextAvailableAt } : {}),
     },
   };
   const headers: Record<string, string> = {};

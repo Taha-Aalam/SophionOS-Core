@@ -47,6 +47,7 @@ export function AiAccessCard() {
     id: string;
     name: string;
     mode: string;
+    scopes: string[];
   } | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<{
     id: string;
@@ -227,6 +228,7 @@ export function AiAccessCard() {
                         setPermKey({
                           id: k.id,
                           name: k.name,
+                          scopes: k.scopes,
                           mode: (k.access_mode as string) ?? "read_only",
                         })
                       }
@@ -280,8 +282,12 @@ export function AiAccessCard() {
         keyId={permKey?.id ?? null}
         keyName={permKey?.name ?? ""}
         currentMode={permKey?.mode ?? "read_only"}
-        onSave={async (id, accessMode) => {
-          await updateKey(id, { access_mode: accessMode });
+        interviewEnabled={permKey?.scopes.includes("interview:write") ?? false}
+        onSave={async (id, accessMode, interviews) => {
+          if (!permKey) return;
+          const scopes = permKey.scopes.filter(scope => scope !== "interview:write");
+          if (interviews) scopes.push("interview:write");
+          await updateKey(id, { access_mode: accessMode, scopes });
           await refresh();
         }}
       />
