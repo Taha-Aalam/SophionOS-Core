@@ -21,10 +21,7 @@ export function useTopics() {
 
   return useQuery({
     queryKey: [TOPICS_QUERY_KEY, "list", user?.id ?? null],
-    queryFn: async () => {
-      const topics = await topicService.list(user!.id);
-      return topicService.enrichWithCounts(topics);
-    },
+    queryFn: () => topicService.list(user!.id),
     enabled: !!user,
   });
 }
@@ -34,11 +31,7 @@ export function useTopic(id: string) {
 
   return useQuery({
     queryKey: [TOPICS_QUERY_KEY, "detail", user?.id ?? null, id],
-    queryFn: async () => {
-      const topic = await topicService.getByIdentifier(user!.id, id);
-      const counts = await topicService.enrichWithCounts([topic]);
-      return counts[0];
-    },
+    queryFn: () => topicService.getByIdentifier(user!.id, id),
     enabled: !!user && !!id,
   });
 }
@@ -48,10 +41,7 @@ export function useActiveTopics() {
 
   return useQuery({
     queryKey: [TOPICS_QUERY_KEY, "active", user?.id ?? null],
-    queryFn: async () => {
-      const topics = await topicService.getActive(user!.id);
-      return topicService.enrichWithCounts(topics);
-    },
+    queryFn: () => topicService.getActive(user!.id),
     enabled: !!user,
   });
 }
@@ -61,10 +51,7 @@ export function useInactiveTopics() {
 
   return useQuery({
     queryKey: [TOPICS_QUERY_KEY, "inactive", user?.id ?? null],
-    queryFn: async () => {
-      const topics = await topicService.getInactive(user!.id);
-      return topicService.enrichWithCounts(topics);
-    },
+    queryFn: () => topicService.getInactive(user!.id),
     enabled: !!user,
   });
 }
@@ -74,10 +61,7 @@ export function useFavoriteTopics() {
 
   return useQuery({
     queryKey: [TOPICS_QUERY_KEY, "favorite", user?.id ?? null],
-    queryFn: async () => {
-      const topics = await topicService.getFavorite(user!.id);
-      return topicService.enrichWithCounts(topics);
-    },
+    queryFn: () => topicService.getFavorite(user!.id),
     enabled: !!user,
   });
 }
@@ -89,8 +73,7 @@ export function useTopicsByArea() {
     queryKey: [TOPICS_QUERY_KEY, "byArea", user?.id ?? null],
     queryFn: async () => {
       const topics = await topicService.list(user!.id);
-      const enriched = await topicService.enrichWithCounts(topics);
-      return topicService.groupByArea(enriched);
+      return topicService.groupByArea(topics);
     },
     enabled: !!user,
   });

@@ -235,6 +235,7 @@ export function buildNetworkGraph(input: NetworkGraphInput): {
   const notebookNames = new Set<string>();
   if (includeNotebooks) {
     for (const note of input.notes) {
+      if (!nodeIds.has(`note:${note.id}`)) continue;
       for (const name of notebooksOf(note)) notebookNames.add(name);
     }
     for (const name of notebookNames) {
@@ -302,7 +303,7 @@ export function buildNetworkGraph(input: NetworkGraphInput): {
   // Area > Topics > Notes / Resources.
   if (includeTopics) {
     for (const topic of input.topics) {
-      if (topic.area_id) addEdge(`area:${topic.area_id}`, `topic:${topic.id}`, "area-topic");
+      for (const areaId of areaIdsOf(topic)) addEdge(`area:${areaId}`, `topic:${topic.id}`, "area-topic");
     }
     for (const note of input.notes) {
       if (note.topic_id) addEdge(`topic:${note.topic_id}`, `note:${note.id}`, "topic-note");

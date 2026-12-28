@@ -208,15 +208,16 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const nodesById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
 
   const flowNodes: FlowNode[] = useMemo(() => {
-    const perColumn = new Map<NetworkNodeType, number>();
+    const perColumn = new Map<number, number>();
     return graph.nodes.map((node) => {
-      const row = perColumn.get(node.type) ?? 0;
-      perColumn.set(node.type, row + 1);
+      const x = COLUMN_X[node.type];
+      const row = perColumn.get(x) ?? 0;
+      perColumn.set(x, row + 1);
       const dimmed = query.length > 0 && !node.label.toLowerCase().includes(query);
       return {
         id: node.id,
         type: "graph",
-        position: { x: COLUMN_X[node.type], y: row * 76 },
+        position: { x, y: row * 76 },
         data: { label: node.label, type: node.type, archived: node.archived },
         style: { opacity: dimmed ? 0.3 : 1 },
       };

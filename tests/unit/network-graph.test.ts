@@ -43,6 +43,29 @@ const empty = {
 };
 
 describe("buildNetworkGraph tracer", () => {
+  it("keeps all area links for topics and hides archived-only notebooks", () => {
+    const graph = buildNetworkGraph({
+      ...empty,
+      areas: [area({ id: "a1" }), area({ id: "a2" })],
+      topics: [
+        { id: "multi", area_id: "a1", linkedAreaIds: ["a1", "a2"] } as Topic,
+        { id: "legacy", area_id: "a1" } as Topic,
+      ],
+      notes: [
+        { id: "old", is_archived: true, notebooks: ["Old", "Shared"] } as Note,
+        { id: "new", notebooks: ["Shared"] } as Note,
+      ],
+      filters: { includeArchived: false },
+    });
+    expect(graph.nodes.filter(node => node.type === "notebook").map(node => node.label))
+      .toEqual(["Shared"]);
+    expect(graph.edges.filter(edge => edge.kind === "area-topic")).toEqual([
+      { source: "area:a1", target: "topic:multi", kind: "area-topic" },
+      { source: "area:a2", target: "topic:multi", kind: "area-topic" },
+      { source: "area:a1", target: "topic:legacy", kind: "area-topic" },
+    ]);
+  });
+
   it("links Areas > Goals > Projects > Tasks", () => {
     const graph = buildNetworkGraph({
       ...empty,
