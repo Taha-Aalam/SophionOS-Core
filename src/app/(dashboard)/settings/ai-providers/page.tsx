@@ -1,3 +1,5 @@
+"use client";
+
 import { useI18n } from "@/components/providers/i18n-provider";
 import { AiProvidersContent } from "@/components/settings/ai-providers-content";
 import { SettingsDetailHeader } from "@/components/settings/settings-detail-header";

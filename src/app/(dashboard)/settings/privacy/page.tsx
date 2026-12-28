@@ -1,3 +1,5 @@
+"use client";
+
 import { useI18n } from "@/components/providers/i18n-provider";
 import { PrivacyCenter } from "@/components/settings/privacy-center";
 import { SettingsDetailHeader } from "@/components/settings/settings-detail-header";
