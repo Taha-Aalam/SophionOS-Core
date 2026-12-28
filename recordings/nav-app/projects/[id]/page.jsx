@@ -1,0 +1,1 @@
+export default async function Detail({params}){const {id}=await params; await new Promise(r=>setTimeout(r,600));return <h1>Project {id}</h1>}

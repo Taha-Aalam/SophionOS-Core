@@ -1,0 +1,1 @@
+export default function Layout({children}) {return <html><body style={{fontFamily:"Arial",padding:50}}>{children}</body></html>}
