@@ -52,7 +52,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { ResourceDialog } from "@/components/entities/resource-dialog";
 import { ResourceRow } from "@/components/entities/resource-row";
 import { ResourceRowSkeleton } from "@/components/views/list-page-skeleton";
@@ -110,7 +111,6 @@ import { ResourcesByGroupView, type ResourceGroup } from "@/components/views/res
 import { GalleryGrid } from "@/components/views/gallery-grid";
 import { ErrorState } from "@/components/views/error-state";
 import { contentColumnGrid, sectionGap } from "@/components/ui/layout";
-import { NOTES_TABS_LIST_CLASS_NAME } from "@/lib/utils/note-page-display";
 import { cn } from "@/lib/utils";
 import {
   NOTE_VIEW,
@@ -887,7 +887,7 @@ export default function KnowledgeHubPage() {
             />
             <div className="mt-4">
               <Tabs value={topicsTab} onValueChange={setTopicsTab}>
-                <TabsList className="w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <ViewTabsList value={topicsTab} onViewChange={setTopicsTab}>
                   <TabsTrigger value="active">
                     <CircleDot className="mr-1.5 size-3.5" />{t("goals.tabs.active")}
                   </TabsTrigger>
@@ -906,7 +906,7 @@ export default function KnowledgeHubPage() {
                   <TabsTrigger value="archived">
                     <Archive className="mr-1.5 size-3.5" />{t("areas.tabs.archived")}
                   </TabsTrigger>
-                </TabsList>
+                </ViewTabsList>
 
                 {topicsLoading ? (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1049,7 +1049,7 @@ export default function KnowledgeHubPage() {
                 value={notesTab}
                 onValueChange={(v) => { setNotesTab(v as NoteView); }}
               >
-                <TabsList className={NOTES_TABS_LIST_CLASS_NAME}>
+                <ViewTabsList value={notesTab} onViewChange={(v) => { setNotesTab(v as NoteView); }}>
                   <TabsTrigger value={NOTE_VIEW.ALL}><LayoutGrid className="mr-1.5 size-3.5" />{t("notes.tabs.all")}</TabsTrigger>
                   <TabsTrigger value={NOTE_VIEW.INBOX}><InboxIcon className="mr-1.5 size-3.5" />{t("nav.inbox")}</TabsTrigger>
                   <TabsTrigger value={NOTE_VIEW.TO_REVIEW}><Clock className="mr-1.5 size-3.5" />{t("notes.tabs.toReview")}</TabsTrigger>
@@ -1063,7 +1063,7 @@ export default function KnowledgeHubPage() {
                   <TabsTrigger value={NOTE_VIEW.BY_NOTEBOOK}><BookOpen className="mr-1.5 size-3.5" />{t("notes.tabs.byNotebook")}</TabsTrigger>
                   <TabsTrigger value={NOTE_VIEW.COMPLETED}><Bookmark className="mr-1.5 size-3.5" />{t("tasks.tabs.completed")}</TabsTrigger>
                   <TabsTrigger value={NOTE_VIEW.ARCHIVED}><Archive className="mr-1.5 size-3.5" />{t("areas.tabs.archived")}</TabsTrigger>
-                </TabsList>
+                </ViewTabsList>
 
                 {([
                   NOTE_VIEW.ALL,
@@ -1148,7 +1148,7 @@ export default function KnowledgeHubPage() {
             />
             <div className="mt-4">
               <Tabs value={resourcesTab} onValueChange={setResourcesTab}>
-                <TabsList className="w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <ViewTabsList value={resourcesTab} onViewChange={setResourcesTab}>
                   <TabsTrigger value={RESOURCE_VIEW.ALL}><LayoutGrid className="mr-1.5 size-3.5" />{t("notes.tabs.all")}
                   </TabsTrigger>
                   <TabsTrigger value={RESOURCE_VIEW.INBOX}><InboxIcon className="mr-1.5 size-3.5" />{t("nav.inbox")}
@@ -1167,7 +1167,7 @@ export default function KnowledgeHubPage() {
                   </TabsTrigger>
                   <TabsTrigger value={RESOURCE_VIEW.ARCHIVED}><Archive className="mr-1.5 size-3.5" />{t("areas.tabs.archived")}
                   </TabsTrigger>
-                </TabsList>
+                </ViewTabsList>
 
                 {([RESOURCE_VIEW.ALL, RESOURCE_VIEW.INBOX, RESOURCE_VIEW.TO_REVIEW, RESOURCE_VIEW.ACTIVE, RESOURCE_VIEW.FAVORITE, RESOURCE_VIEW.COMPLETED, RESOURCE_VIEW.ARCHIVED] as ResourceView[]).map((v) => (
                   <TabsContent key={v} value={v} className="mt-4">

@@ -26,7 +26,8 @@ import { useI18n } from "@/components/providers/i18n-provider";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { NoteRow } from "@/components/entities/note-row";
 import { NotesFilterBar } from "@/components/filters/notes-filter-bar";
 import { NotesByGroupView, type NoteGroup } from "@/components/views/notes-by-group-view";
@@ -61,7 +62,6 @@ import {
 } from "@/lib/utils/notes";
 import {
   NOTES_PAGE_SHELL_CLASS_NAME,
-  NOTES_TABS_LIST_CLASS_NAME,
 } from "@/lib/utils/note-page-display";
 import type { Note } from "@/lib/types/domain.types";
 import type { TranslationKey } from "@/lib/i18n/dictionary";
@@ -322,6 +322,11 @@ export function NotesContent() {
     () => allProjects.filter((p) => !p.is_archived),
     [allProjects],
   );
+  function changeView(value: string) {
+    setActiveTab(value as NoteView);
+    setSelectedIds(new Set());
+  }
+
   const compactTabTriggerClassName = "snap-start";
 
   function changeSelection(action: "archive" | "restore" | "delete") {
@@ -430,13 +435,10 @@ export function NotesContent() {
 
       <Tabs
         value={activeTab}
-        onValueChange={(value) => {
-          setActiveTab(value as NoteView);
-          setSelectedIds(new Set());
-        }}
+        onValueChange={changeView}
         className="flex flex-1 flex-col"
       >
-        <TabsList className={NOTES_TABS_LIST_CLASS_NAME}>
+        <ViewTabsList value={activeTab} onViewChange={changeView}>
           <TabsTrigger value={NOTE_VIEW.ALL} className={compactTabTriggerClassName}>
               <LayoutGrid className="mr-1.5 size-3.5" />
               {t("notes.tabs.all")}
@@ -489,7 +491,7 @@ export function NotesContent() {
               <Archive className="mr-1.5 size-3.5" />
               {t("notes.tabs.archive")}
             </TabsTrigger>
-          </TabsList>
+          </ViewTabsList>
 
         <NotesFilterBar
           search={search}

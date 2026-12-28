@@ -10,7 +10,8 @@ import { ErrorState } from "@/components/views/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { TopicCard } from "@/components/entities/topic-card";
 import { TopicDialog } from "@/components/entities/topic-dialog";
 import { GalleryGrid } from "@/components/views/gallery-grid";
@@ -75,7 +76,7 @@ function CollapsibleTopicGroup({
   onCreateNew: (areaId: string) => void;
   defaultOpen?: boolean;
 }) {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
@@ -331,7 +332,7 @@ export function TopicsContent() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={tab} onViewChange={setTab}>
           <TabsTrigger value="active">
             <CircleDot className="mr-1 size-3" />
             {t("goals.tabs.active")}
@@ -356,7 +357,7 @@ export function TopicsContent() {
             <Archive className="mr-1 size-3" />
             {t("areas.tabs.archived")}
           </TabsTrigger>
-        </TabsList>
+        </ViewTabsList>
 
         {/* Active */}
         <TabsContent value="active" className="mt-4">

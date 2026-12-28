@@ -38,7 +38,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { TopicCard } from "@/components/entities/topic-card";
 import { GalleryGrid } from "@/components/views/gallery-grid";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,7 @@ function CollapsibleTopicGroup({
   onCreateNew: (areaId: string) => void;
   defaultOpen?: boolean;
 }) {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
@@ -298,7 +299,7 @@ export function KnowledgeTopicsSection({
       />
       <div className="mt-4">
           <Tabs value={topicsTab} onValueChange={setTopicsTab}>
-            <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ViewTabsList value={topicsTab} onViewChange={setTopicsTab}>
               <TabsTrigger value="active">
                 <CircleDot className="mr-1 size-3" />{t("goals.tabs.active")}
               </TabsTrigger>
@@ -317,7 +318,7 @@ export function KnowledgeTopicsSection({
               <TabsTrigger value="archived">
                 <Archive className="mr-1 size-3" />{t("areas.tabs.archived")}
               </TabsTrigger>
-            </TabsList>
+            </ViewTabsList>
 
             {topicsLoading ? (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

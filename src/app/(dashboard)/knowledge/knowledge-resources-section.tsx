@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/views/empty-state";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { ResourceDialog } from "@/components/entities/resource-dialog";
 import { ResourceRow } from "@/components/entities/resource-row";
 import { ResourceRowSkeleton } from "@/components/views/list-page-skeleton";
@@ -271,7 +272,7 @@ export function KnowledgeResourcesSection({
         />
         <div className="mt-4">
           <Tabs value={resourcesTab} onValueChange={setResourcesTab}>
-            <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <ViewTabsList value={resourcesTab} onViewChange={setResourcesTab}>
               <TabsTrigger value={RESOURCE_VIEW.ALL} className="">{t("notes.tabs.all")}
               </TabsTrigger>
               <TabsTrigger value={RESOURCE_VIEW.INBOX} className=""><InboxIcon className="mr-1.5 size-3.5" />{t("nav.inbox")}
@@ -290,7 +291,7 @@ export function KnowledgeResourcesSection({
               </TabsTrigger>
               <TabsTrigger value={RESOURCE_VIEW.ARCHIVED} className=""><Archive className="mr-1.5 size-3.5" />{t("areas.tabs.archived")}
               </TabsTrigger>
-            </TabsList>
+            </ViewTabsList>
 
             {([RESOURCE_VIEW.ALL, RESOURCE_VIEW.INBOX, RESOURCE_VIEW.TO_REVIEW, RESOURCE_VIEW.ACTIVE, RESOURCE_VIEW.FAVORITE, RESOURCE_VIEW.COMPLETED, RESOURCE_VIEW.ARCHIVED] as ResourceView[]).map((v) => (
               <TabsContent key={v} value={v} className="mt-4">

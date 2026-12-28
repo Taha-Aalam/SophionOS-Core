@@ -41,6 +41,7 @@ const en = {
   // ── Shell: chrome (seed + additions) ────────────────────────────────────
   "chrome.collapseSidebar": "Collapse sidebar",
   "chrome.expandSidebar": "Expand sidebar",
+  "views.view": "View",
   "chrome.moreOptions": "More options",
   "chrome.search": "Search",
   "chrome.core": "Core",

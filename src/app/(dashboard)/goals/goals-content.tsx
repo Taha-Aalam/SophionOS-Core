@@ -15,7 +15,8 @@ import { EmptyState } from "@/components/views/empty-state";
 import { ErrorState } from "@/components/views/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { useAreas } from "@/lib/hooks/use-areas";
 import { useGoals, useRestoreGoal, useArchiveGoal } from "@/lib/hooks/use-goals";
 import { useFilterStore } from "@/lib/stores/filters.store";
@@ -134,7 +135,7 @@ export function GoalsContent() {
       </div>
 
       <Tabs value={currentView} onValueChange={handleViewChange} className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={currentView} onViewChange={handleViewChange}>
           <TabsTrigger value="active">
             <Target className="mr-1.5 size-3.5" />
             {t("goals.tabs.active")}
@@ -163,7 +164,7 @@ export function GoalsContent() {
             <Archive className="mr-1.5 size-3.5" />
             {t("goals.tabs.archive")}
           </TabsTrigger>
-        </TabsList>
+        </ViewTabsList>
       </Tabs>
 
       {currentView === "inactive" && (

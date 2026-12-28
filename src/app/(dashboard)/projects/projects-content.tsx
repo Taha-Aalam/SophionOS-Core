@@ -35,7 +35,8 @@ const KanbanBoard = dynamic(
     ),
   },
 );
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { useAreas } from "@/lib/hooks/use-areas";
 import { useProjects } from "@/lib/hooks/use-projects";
 import { type Project } from "@/lib/types/domain.types";
@@ -298,7 +299,7 @@ export function ProjectsContent() {
         onValueChange={(value) => setActiveView(value as typeof activeView)}
         className="w-full"
       >
-        <TabsList className="w-full justify-start overflow-x-auto overflow-y-hidden bg-muted/50 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={activeView} onViewChange={(value) => setActiveView(value as typeof activeView)}>
           <TabsTrigger value={PROJECT_VIEW.ALL}>
             <LayoutGrid className="mr-1.5 size-3.5" />
             {t("projects.tabs.all")}
@@ -339,7 +340,7 @@ export function ProjectsContent() {
             <Archive className="mr-1.5 size-3.5" />
             {t("projects.tabs.archive")}
           </TabsTrigger>
-        </TabsList>
+        </ViewTabsList>
 
         <TabsContent value={PROJECT_VIEW.ALL} className="mt-6">
           {renderProjectGrid(
