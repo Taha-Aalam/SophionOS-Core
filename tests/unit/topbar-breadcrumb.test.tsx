@@ -125,6 +125,9 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseUIStorePageTitle.mockReturnValue("Restore Projects");
 
     const html = renderToStaticMarkup(<Topbar />);
+    expect(html).toContain('href="/projects"');
+    expect(html).toContain('aria-current="page"');
+    expect(html).toContain('aria-label="Search"');
     expect(html).toContain("Restore Projects");
   });
 
