@@ -14,6 +14,7 @@ import Knowledge from '@/app/(dashboard)/knowledge/page'
 import {knowledgeService} from '@/lib/services/knowledge.service'
 import {OnboardingContent} from '@/app/onboarding/onboarding-content'
 import {userSettingsService} from '@/lib/services/user-settings.service'
+import {NotesContent} from '@/app/(dashboard)/notes/notes-content'
 import {NoteDetailContent} from '@/app/(dashboard)/notes/[id]/note-detail-content'
 import {useProjects,useUpdateProject,useUpdateProjectStatus} from '@/lib/hooks/use-projects'
 import {useGoals,useUpdateGoal} from '@/lib/hooks/use-goals'
@@ -43,10 +44,10 @@ resourceService.listArchived=async()=>[]
 topicService.listArchived=async()=>[]
 goalService.update=(_,id,input)=>req('editGoal',input)
 projectService.update=(_,id,input)=>req('editProject',{id,...input})
-userSettingsService.setOnboardingState=(_,input)=>req('persist',input)
+userSettingsService.setOnboardingState=async(_,input)=>{await req('persist',input);sessionStorage.setItem('wizard',JSON.stringify(input))}
 taskService.listArchived=async()=>[]
 taskService.update=(_,id,input)=>req('editTask',{id,...input})
-taskService.create=(_,input)=>req('create',input)
+taskService.create=(_,input,options)=>req('create',{...input,rowId:options?.starterTaskId})
 for(const k of ['notes','topics','resources'])knowledgeService[k]=(_,q)=>req('find'+k,{q})
 knowledgeService.search=async (id,q)=>{
  const [notes,resources,topics]=await Promise.all(['notes','resources','topics'].map(k=>knowledgeService[k](id,q)))
@@ -83,11 +84,11 @@ function Edit(){
  const row=mode==='goal'?goals[0]:data[0]
  return <><h2>{row.name}</h2><button onClick={()=>{set('Saving');(mode==='goal'?goal:project).mutateAsync({id:row.id,input:{name:'April launch'}}).then(()=>set('Finished'),()=>set('Retry'))}}>Save {mode}</button><p role="status">{msg}</p></>
 }
-const initialState={current_step:'tasks',draft:{goal_id:'goal-0',project_id:'project-0'}}
+const initialState=JSON.parse(sessionStorage.getItem('wizard')||'null')||{current_step:'tasks',draft:{goal_id:'goal-0',project_id:'project-0'}}
 function Wizard(){useTasks();return <OnboardingContent initialState={initialState}/>}
 function Lab(){
  const [show,open]=React.useState(false)
- return <QueryClientProvider client={client}><Toaster/>{show?<main style={{padding:24}}>{mode==='inline'?<TaskEdit/>:mode==='bulk'?<Selection/>:mode==='network'?<NetworkContent/>:mode==='day'?<MyDayContent/>:mode==='dashboard'?<DashboardContent/>:mode==='knowledge'?<Knowledge/>:mode==='tasks'?<Wizard/>:mode==='note'?<><button onClick={()=>open(false)}>Close editor</button><NoteDetailContent/></>:<Edit/>}</main>:<button onClick={()=>open(true)}>Open {mode}</button>}</QueryClientProvider>
+ return <QueryClientProvider client={client}><Toaster/>{show?<main style={{padding:24}}>{mode==='selection'?<NotesContent/>:mode==='inline'?<TaskEdit/>:mode==='bulk'?<Selection/>:mode==='network'?<NetworkContent/>:mode==='day'?<MyDayContent/>:mode==='dashboard'?<DashboardContent/>:mode==='knowledge'?<Knowledge/>:mode==='tasks'?<Wizard/>:mode==='note'?<><button onClick={()=>open(false)}>Close editor</button><NoteDetailContent/></>:<Edit/>}</main>:<button onClick={()=>open(true)}>Open {mode}</button>}</QueryClientProvider>
 }
 createRoot(document.querySelector('#root')).render(<Lab/>)
 `
@@ -107,10 +108,10 @@ b.onLoad({filter:/.*/,namespace:'mock'},a=>({resolveDir:root,loader:'tsx',conten
 const browser=await chromium.launch()
 try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['tasks','project','goal','board','dashboard','knowledge','note','bulk','day','network','inline'])){
  for(let i=0;i<3;i++){
- let state={}, failed=false, writes=[]
+ let state={}, failed=false, writes=[], rowIds=[]
  let fail=i===2, rows=5000, favorite=false,requests=[],errors=[]
  const context=await browser.newContext({viewport:{width:1120,height:620},...(!i||fail?{recordVideo:{dir,size:{width:1120,height:620}}}:{})})
- const p=await context.newPage();p.setDefaultTimeout(45000)
+ const p=await context.newPage();p.setDefaultTimeout(mode==='selection'?8000:45000)
  p.on('pageerror',e=>{errors.push(e.message);console.log('error',e.message.slice(0,180))})
  p.on('console',msg=>{if(['error','warning'].includes(msg.type()))console.log(msg.text().slice(0,180))})
  await p.route('**/*',async route=>{
@@ -119,10 +120,11 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['task
  if(key==='app.js'||key==='style.css')return route.fulfill({path:(key==='app.js'?dir:lab)+'/'+key})
  if(!u.pathname.startsWith('/fixture/'))return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel=stylesheet href=/flow.css><link rel=stylesheet href=/style.css><style>body{font-family:Arial,sans-serif}#route{margin:20px} main>button,#root>button{border:1px solid;padding:10px;margin:10px} main>h2{font-size:24px}</style><div id=root></div><div id=route></div><script src=/app.js></script>'})
  const payload=route.request().postDataJSON();requests.push(key)
+ if(key==='create')rowIds.push(payload.rowId)
  if(payload)writes.push([key,payload.name||payload.status||payload.q||payload.content?.slice(-65)])
  await new Promise(r=>setTimeout(r,['resource','findtopics'].includes(key)&&['dashboard','knowledge','network'].includes(mode)?1650:mode==='board'&&payload?.id==='project-0'&&payload.status==='active'?1050:450))
  if(fail&&!failed&&(key==='restore'?payload.ids[0]==='note-1':mode==='board'?payload?.id==='project-1':key==='create'?payload.name==='Second':key===({network:'resource',day:'editTask',inline:'editTask',dashboard:'resource',knowledge:'findtopics',goal:'editGoal',project:'editProject',note:'editNote'})[mode])){failed=true;return route.fulfill({status:503,json:{}})}
- const row=(k,n)=>({...(mode==='network'&&k==='task'&&n<40?{project_id:'project-'+n}:{}),id:k+'-'+n,type:'article',user_id:'fixture',name:n?'Sample '+k+' '+n:'North Star '+k,created_at:'2026-11-01T00:00:00Z',updated_at:'2026-11-01T00:00:00Z',status:k==='project'?'planning':k==='task'?'todo':'inbox',is_archived:mode==='bulk'||mode==='knowledge'&&k==='note'&&n>1,slug:'draft-'+n,...state[k+'-'+n]})
+ const row=(k,n)=>({...(mode==='network'&&k==='task'&&n<40?{project_id:'project-'+n}:{}),id:k+'-'+n,type:'article',user_id:'fixture',name:n?'Sample '+k+' '+n:'North Star '+k,created_at:'2026-11-01T00:00:00Z',updated_at:'2026-11-01T00:00:00Z',status:k==='project'?'planning':k==='task'?'todo':'inbox',is_archived:mode==='selection'||mode==='bulk'||mode==='knowledge'&&k==='note'&&n>1,slug:'draft-'+n,...state[k+'-'+n]})
  let json
  if(key==='restore'||key==='batch'){
  const ids=payload.ids.filter(id=>!fail||failed||id!=='note-1');if(fail&&key==='batch')failed=true
@@ -134,7 +136,7 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['task
  }else if(key==='detail')json=row('note',0)
  else if(key.startsWith('find'))json=payload.q==='North'?[row(key.slice(4,-1),0)]:[]
  else if(key==='create'||key==='persist')json={...payload,id:'new-'+payload.name}
- else json=Array.from({length:mode==='network'&&key==='task'?1000:(mode==='dashboard'||mode==='day'||mode==='inline'?key==='task':mode==='tasks'?key==='task':mode==='knowledge'||mode==='note'||mode==='bulk'?key==='note':['project','goal'].includes(key))?rows:['types','notebooks'].includes(key)?0:2},(_,j)=>row(key,j))
+ else json=Array.from({length:mode==='selection'?(key==='note'?3:key==='task'?rows:2):mode==='network'&&key==='task'?1000:(mode==='dashboard'||mode==='day'||mode==='inline'?key==='task':mode==='tasks'?key==='task':mode==='knowledge'||mode==='note'||mode==='bulk'?key==='note':['project','goal'].includes(key))?rows:['types','notebooks'].includes(key)?0:2},(_,j)=>row(key,j))
  await route.fulfill({json})
  })
  await p.goto('http://localhost/'+mode+'?areaId=area-1')
@@ -148,7 +150,21 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['task
  try{
  const now=()=>p.evaluate(()=>performance.now())
  const seen=async (start,check)=>{await p.waitForFunction(check);return Math.round(await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>r(performance.now()))))-start)}
- if(mode==='inline'){
+ if(mode==='selection'){
+ await open.click()
+ await p.getByRole('tab',{name:/Archive/i}).first().click()
+ await p.getByRole('button',{name:/Select notes/i}).click()
+ for(const name of ['North Star note','Sample note 1','Sample note 2'])await p.getByRole('checkbox',{name:'Select '+name,exact:true}).click()
+ const restore=p.getByRole('button',{name:'Restore',exact:true}).first()
+ const start=await now();await restore.click()
+ if(fail){
+ await p.getByText('1 selected',{exact:true}).waitFor()
+ await p.getByRole('checkbox',{name:'Select Sample note 1',exact:true}).waitFor()
+ await restore.click()
+ }
+ result.clear=await seen(start,()=>!document.body.innerText.includes('selected')&&!!document.querySelector('[data-type=success]'))
+ if(Object.keys(state).length!==3)throw Error('missing selected rows')
+ }else if(mode==='inline'){
  await open.click();const save=p.getByText('Save task');await save.waitFor()
  const start=await now();await save.click()
  result.patch=await seen(start,()=>document.body.innerText.includes('Revised title'))
@@ -197,7 +213,13 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['task
  await p.waitForTimeout(600)
  const next=p.getByText('Continue',{exact:true})
  result.advance=await clickTime(next,fail?()=>!!document.querySelector('[data-type=error]'):()=>document.body.innerText.includes('your daily focus'))
- if(fail){await next.click();await p.waitForFunction(()=>document.body.innerText.includes('your daily focus'))}
+ if(fail){
+ if(!tag.startsWith('before')){
+ await p.waitForFunction(()=>!!sessionStorage.getItem('wizard'));await p.reload();await open.click()
+ if(await p.locator('input[placeholder^=Task]').first().inputValue()!=='Second')throw Error('lost failed row')
+ }
+ await next.click();await p.waitForFunction(()=>document.body.innerText.includes('your daily focus'))
+ if(!tag.startsWith('before')){result.reusedId=!!rowIds[1]&&rowIds[1]===rowIds[3]&&rowIds.length===4;if(!result.reusedId)throw Error('row mismatch')}}
  }else if(mode==='knowledge'){
  await open.click()
  const input=p.locator('input').first();await input.waitFor();await p.waitForTimeout(2200);await p.getByText('Sample note 1',{exact:true}).first().waitFor()

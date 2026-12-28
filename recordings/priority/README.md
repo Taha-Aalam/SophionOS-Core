@@ -5,15 +5,15 @@ The figures below are local observations on synthetic data. Each linked time ran
 | Interaction | Before (ms) | After (ms) | Failure recordings |
 |---|---:|---:|---|
 | Input to first note match | [2064–2074](knowledge-before.webm) | [98–110](knowledge-after.webm) | [Before](knowledge-before-failure.webm) · [After](knowledge-after-failure.webm) |
-| Continue to My Day explainer | [3057–3061](tasks-before.webm) | [553–596](tasks-after.webm) | [Before](tasks-before-failure.webm) · [After](tasks-after-failure.webm) |
+| Continue to My Day explainer | [3057–3061](tasks-before.webm) | [546–594](tasks-after.webm) | [Before](tasks-before-failure.webm) · [After](tasks-after-failure.webm) |
 | Plan My Day to first available row | [1409–2078](day-before.webm) | [174–252](day-after.webm) | [Before](day-before-failure.webm) · [After](day-after-failure.webm) |
 | Save title and due date to settled mutation | [1243–1289](inline-before.webm) | [533–571](inline-after.webm) | [Before](inline-before-failure.webm) · [After](inline-after-failure.webm) |
 | Project save to settled mutation | [1055–1058](project-before.webm) | [520–522](project-after.webm) | [Before](project-before-failure.webm) · [After](project-after-failure.webm) |
 | Goal save to settled mutation | [1032–1127](goal-before.webm) | [541–567](goal-after.webm) | [Before](goal-before-failure.webm) · [After](goal-after-failure.webm) |
 | Three move commands to optimistic status pair | [154–217](board-before.webm) | [149–182](board-after.webm) | [Before](board-before-failure.webm) · [After](board-after-failure.webm) |
 | Open dashboard to Execution Load | [2016–3084](dashboard-before.webm) | [791–1144](dashboard-after.webm) | [Before](dashboard-before-failure.webm) · [After](dashboard-after-failure.webm) |
-| Open graph to first node | [23326–32060](network-before.webm) | [2584–2942](network-after.webm) | [Before](network-before-failure.webm) · [After](network-after-failure.webm) |
-| Last edit to Saved | [2048–2559](note-before.webm) | [939–949](note-after.webm) | [Before](note-before-failure.webm) · [After](note-after-failure.webm) |
+| Open graph to first node | [23326–32060](network-before.webm) | [3049–3217](network-after.webm) | [Before](network-before-failure.webm) · [After](network-after-failure.webm) |
+| Last edit to Saved | [2048–2559](note-before.webm) | [929–936](note-after.webm) | [Before](note-before-failure.webm) · [After](note-after-failure.webm) |
 | Restore three selected notes to cleared selection | [2989–3067](bulk-before.webm) | [522–528](bulk-after.webm) | [Before](bulk-before-failure.webm) · [After](bulk-after-failure.webm) |
 
 Dashboard greeting took 1,999–3,076 ms before and 221–474 ms after. The board timings overlap. The improvement there is ordering, with the server preserving the final move after a reversal.
@@ -30,7 +30,7 @@ A 503 on topics leaves note and resource matches available. Retry requests topic
 
 Branch [perf/onboarding-tasks](https://github.com/Taha-Aalam/SophionOS-Core/tree/perf/onboarding-tasks). Create up to three starter tasks after the parent IDs are known. Wait for all outcomes, refresh linked data once and save the successful IDs. Keep only rejected rows editable. Final onboarding completion still requires a successful settings write.
 
-The second create returned 503. Before, retry sent First twice. After, the sequence was First, Second, Third, Second. This protects acknowledged successes. A lost response after a server commit still needs server-side idempotency.
+The second create returned 503. Before, retry sent First twice. After, the sequence was First, Second, Third, Second. After a page reload, the rejected task retained its name and original UUID. The database primary key prevents a second insert for that UUID. A unit test simulates a duplicate-key response and verifies recovery via the owner-scoped update path.
 
 ### Render My Day candidates in batches and isolate rejected task edits
 
@@ -58,12 +58,12 @@ Exiting 120 ms after typing lost the last paragraph before and saved it after. A
 
 ## Scope and method
 
-- Baseline is ce1647b. The after runs used the corresponding branches or a local combination. The dashboard and network timings start at client mount after clicking Open. They do not measure Next.js streaming, authentication, hosted database time or a real customer account. The most recent dashboard changes limit node hints to large graphs and add a hydration test. Later cleanup also removed unused translation bindings and refined the note rollback lookup.
+- Baseline is ce1647b. The after runs used the corresponding branches or a local combination. The dashboard and network timings start at client mount after clicking Open. They do not measure Next.js streaming, authentication, hosted database time or a real customer account. Dashboard timings precede the final memo cleanup. Map timings include the final viewport adjustment. The selection test includes the final active-tab guard.
 - The browser loads production React bundles of the product components and TanStack Query hooks. The route, authentication, lazy loader and service layer are local doubles. Playwright delays intercepted requests by 450 ms each. Dashboard and graph resources and Knowledge topic search take 1,650 ms. The first move of card A takes 1,050 ms. Failures inject a 503, except the new bulk path returns two of three confirmed IDs. Query retries are off to make the failure visible immediately.
 - The search and note fixtures contain 5,000 notes. Only two notes are active for the Knowledge browse view. The dashboard, task editor, onboarding and My Day fixtures load 5,000 tasks. Onboarding includes an active task-list observer to exercise refresh costs. The project and goal fixtures load 5,000 of each and the board renders two cards. The graph includes 5,000 goals, 5,000 projects, 1,000 tasks and 10 other entities. Its 40 connections make this a sparse graph.
 - Task, project, goal, board and bulk tests drive the real hooks with small controls in place of the surrounding forms. The board test is a sequence of three button presses, not physical dragging. The bulk baseline follows the original serial handler. The fixture keeps its selection on an exception and does not simulate the page's visibility filter. The inline test checks title and due date in one update. Remaining rows and dates are synthetic.
 - Measurements use page performance.now before driver interaction through a matching DOM condition and the following animation frame. Autosave starts immediately after filling the editor. Network ends at the first mounted node, not a complete layout. Results include automation overhead. Machine load varied during testing, including overlapping local checks. The ranges are descriptive, not production percentiles or confidence intervals. An initial map trial without React Flow CSS was excluded. Both reported map runs include that CSS. The master editor logs its existing duplicate link extension warning.
-- Dirty note bodies stay in memory and can be recovered during in-app navigation. A hard reload or browser termination can lose unsaved changes. The onboarding retry test covers explicit failed requests, not ambiguous failures after a server-side commit.
+- Dirty note bodies stay in memory and can be recovered during in-app navigation. A hard reload or browser termination can lose unsaved changes. The onboarding fixture uses session storage to simulate the settings service across reloads. A hard exit before failed rows are persisted can still lose draft state.
 
 ## Reproduce
 
@@ -76,3 +76,7 @@ node /path/to/recordings/priority/priority.cjs afterTest knowledge tasks day inl
 
 Run just the modes covered by the branch being tested or combine the six branches locally for the full after command. The baseline bundle may warn about the optional useNoteSelection export, which is absent there. The legacy code path uses useRestoreNote. Any generated app.js, CSS cache and screenshots stay local.
 
+
+## Notes page selection
+
+The baseline had bulk handlers but no row selection control. The comparable bulk timings above therefore use a hook fixture. In the updated [actual Notes page](selection-after.webm), three archived notes with 5,000 reference tasks took 571–648 ms to clear after Restore. In the [partial failure run](selection-after-failure.webm), only the unconfirmed row stayed selected. Retry restored that row. Run the driver with the selection mode on the updated branch.

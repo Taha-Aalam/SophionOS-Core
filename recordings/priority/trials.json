@@ -432,7 +432,7 @@
       {
         "mode": "tasks",
         "i": 0,
-        "advance": 553,
+        "advance": 594,
         "requests": [
           "task",
           "create",
@@ -464,7 +464,7 @@
       {
         "mode": "tasks",
         "i": 1,
-        "advance": 596,
+        "advance": 546,
         "requests": [
           "task",
           "create",
@@ -496,7 +496,8 @@
       {
         "mode": "tasks",
         "i": 2,
-        "advance": 1923,
+        "advance": 617,
+        "reusedId": true,
         "requests": [
           "task",
           "create",
@@ -504,6 +505,7 @@
           "create",
           "task",
           "persist",
+          "task",
           "create",
           "task",
           "persist"
@@ -1424,7 +1426,7 @@
       {
         "mode": "network",
         "i": 0,
-        "graph": 2942,
+        "graph": 3049,
         "nodes": 28,
         "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
         "requests": [
@@ -1445,7 +1447,7 @@
       {
         "mode": "network",
         "i": 1,
-        "graph": 2584,
+        "graph": 3217,
         "nodes": 28,
         "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
         "requests": [
@@ -1466,7 +1468,7 @@
       {
         "mode": "network",
         "i": 2,
-        "graph": 2536,
+        "graph": 3585,
         "nodes": 28,
         "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
         "requests": [
@@ -1626,7 +1628,7 @@
       {
         "mode": "note",
         "i": 0,
-        "saved": 949,
+        "saved": 936,
         "latest": true,
         "flushed": true,
         "requests": [
@@ -1666,7 +1668,7 @@
       {
         "mode": "note",
         "i": 1,
-        "saved": 939,
+        "saved": 929,
         "latest": true,
         "flushed": true,
         "requests": [
@@ -1706,7 +1708,7 @@
       {
         "mode": "note",
         "i": 2,
-        "saved": 958,
+        "saved": 1145,
         "latest": true,
         "flushed": true,
         "requests": [
@@ -1905,6 +1907,98 @@
           "note",
           "batch",
           "note"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ],
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "selection": {
+    "after": [
+      {
+        "mode": "selection",
+        "i": 0,
+        "clear": 648,
+        "requests": [
+          "note",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "topic",
+          "batch",
+          "note",
+          "area",
+          "project",
+          "topic",
+          "goal"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "selection",
+        "i": 1,
+        "clear": 571,
+        "requests": [
+          "note",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "topic",
+          "batch",
+          "note",
+          "area",
+          "project",
+          "topic",
+          "goal"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "selection",
+        "i": 2,
+        "clear": 1618,
+        "requests": [
+          "note",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "topic",
+          "batch",
+          "note",
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "batch",
+          "note",
+          "area",
+          "project",
+          "topic",
+          "goal"
         ],
         "writes": [
           [
