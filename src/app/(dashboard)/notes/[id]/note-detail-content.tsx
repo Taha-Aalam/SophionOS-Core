@@ -118,7 +118,9 @@ export function NoteDetailContent() {
 
   const { data: note, isLoading, isError: noteError, refetch: refetchNote } = useNoteByIdentifier(noteId);
   const { draft, change, flush, discard } = useNoteDraft(note?.user_id, note?.id);
-  const displayState = draft?.state === "dirty" ? "saving" : draft?.state ?? saveState;
+  const displayState = draft?.state === "failed" ? "failed"
+    : draft?.state === "dirty" || draft?.state === "saving" || saveState === "saving" ? "saving"
+    : draft?.state ?? saveState;
   const { data: areas = [] } = useAreas();
   const { data: goals = [] } = useGoals({ status: "all" });
   const { data: projects = [] } = useProjects({ status: "all" });

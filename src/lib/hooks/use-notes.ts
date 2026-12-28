@@ -415,6 +415,23 @@ export function useUpdateNote() {
           return Array.isArray(value) ? value.some((note) => note?.id === id) : value?.id === id;
         },
       });
+      // A preceding metadata save may have started a graph refresh whose
+      // response predates this content. Cancel only populated parents that
+      // contain the note and restore their refresh after the latest write.
+      for (const parent of [AREA_DETAIL_QUERY_KEY, GOAL_DETAIL_QUERY_KEY]) {
+        const filter = {
+          queryKey: [parent],
+          fetchStatus: "fetching" as const,
+          predicate: ({ state }: { state: { data: unknown } }) => {
+            const data = state.data as { notes?: Note[]; allNotes?: Note[]; archivedNotes?: Note[] } | undefined;
+            return [data?.notes, data?.allNotes, data?.archivedNotes].some((rows) => rows?.some((n) => n.id === id));
+          },
+        };
+        if (queryClient.isFetching(filter)) {
+          pendingGraphRefresh.add(id);
+          await queryClient.cancelQueries(filter);
+        }
+      }
       const previous = snapshotNoteCaches(queryClient);
       // Status/pin/favorite/name/relations all live on the note object, so the
       // same patch path keeps list, detail and parent-page copies in step.
