@@ -1,7 +1,7 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { Controller, FormProvider, useForm, useWatch } from "react-hook-form";
 import { X } from "lucide-react";
 import { toast } from "sonner";
@@ -46,7 +46,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -303,6 +302,9 @@ export function TaskDialog({
   onPermanentDelete,
 }: TaskDialogProps) {
   const { t } = useI18n();
+  const fieldId = useId();
+  const options = useRef<HTMLDetailsElement>(null);
+  const showDetails = Boolean(task || goalScoped || projectScoped || defaultAreaId || defaultGoalId || defaultProjectId || goalId);
   const isGoalScoped = Boolean(goalScoped) && !task;
   const isProjectScoped = Boolean(projectScoped) && !task && !isGoalScoped;
   const { data: allAreas = [], isLoading: isLoadingAreas } = useAreas();
@@ -430,6 +432,14 @@ export function TaskDialog({
   // Live re-derive status from current area/goal/project + due_date context
   // (only meaningful in create mode — edit mode keeps the existing entity's
   // stored status untouched).
+  const status = useWatch({ control: form.control, name: "status" });
+  const statusLabels = {
+    inbox: t("nav.inbox"),
+    todo: t("taskDialog.toDo"),
+    in_progress: t("projects.tabs.inProgress"),
+    completed: t("tasks.tabs.completed"),
+    archived: t("tasks.tabs.archive"),
+  };
   const selectedDueDate = useWatch({ control: form.control, name: "due_date" }) ?? "";
 
   // Recurrence preview — the next due date is derived-only, never stored.
@@ -645,6 +655,14 @@ export function TaskDialog({
     });
   };
 
+  // A collapsed section must never hide a validation error.
+  const { errors, submitCount } = form.formState;
+  useEffect(() => {
+    if (options.current && Object.keys(errors).some((key) => key !== "name" && key !== "due_date")) {
+      options.current.open = true;
+    }
+  }, [errors, submitCount]);
+
   const submitValues = async (values: TaskFormValues) => {
     form.clearErrors();
 
@@ -728,96 +746,40 @@ export function TaskDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{task ? t("taskDialog.editTask") : t("taskDialog.createTask")}</DialogTitle>
-          <DialogDescription>
-            {t("taskDialog.captureTheTaskDetailsConnectItToYourParaCh")}
-          </DialogDescription>
         </DialogHeader>
 
         <FormProvider {...form}>
           <form className="space-y-5" onSubmit={handleSubmit}>
             <FormItem>
-              <FormLabel>{t("taskDialog.taskName")}</FormLabel>
+              <label className="font-medium" htmlFor={fieldId}>{t("taskDialog.taskName")}</label>
               <FormControl>
-                <Input autoFocus placeholder={t("taskDialog.whatNeedsToBeDone")} maxLength={255} {...form.register("name")} />
+                <Input
+                  id={fieldId}
+                  autoFocus
+                  aria-invalid={!!errors.name}
+                  aria-describedby={errors.name ? `${fieldId}-error` : undefined}
+                  placeholder={t("taskDialog.whatNeedsToBeDone")}
+                  maxLength={255}
+                  className="h-11 text-base"
+                  {...form.register("name")}
+                />
               </FormControl>
-              <FormMessage>{form.formState.errors.name?.message}</FormMessage>
+              <FormMessage id={`${fieldId}-error`} role="alert">{errors.name?.message}</FormMessage>
             </FormItem>
 
             <FormItem>
-              <FormLabel>{t("taskDialog.description")}</FormLabel>
-              <FormControl>
-                <Textarea
-                  placeholder={t("taskDialog.addContextNotesOrTheNextAction")}
-                  rows={3}
-                  maxLength={1000}
-                  {...form.register("description")}
-                />
-              </FormControl>
-              <FormMessage>{form.formState.errors.description?.message}</FormMessage>
-            </FormItem>
-
-            {/* Row 1: Status (derived) | Priority */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <FormItem>
-                <FormLabel>{t("taskDialog.status")}</FormLabel>
-                <Controller
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className="w-full h-12">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={TASK_STATUS.INBOX}>{t("nav.inbox")}</SelectItem>
-                        <SelectItem value={TASK_STATUS.TODO}>{t("taskDialog.toDo")}</SelectItem>
-                        <SelectItem value={TASK_STATUS.IN_PROGRESS}>{t("projects.tabs.inProgress")}</SelectItem>
-                        <SelectItem value={TASK_STATUS.COMPLETED}>{t("tasks.tabs.completed")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <FormMessage>{form.formState.errors.status?.message}</FormMessage>
-              </FormItem>
-
-              <FormItem>
-                <FormLabel>{t("taskDialog.priority")}</FormLabel>
-                <Controller
-                  control={form.control}
-                  name="priority"
-                  render={({ field }) => (
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className="w-full h-12">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={PRIORITY.LOW}>{t("taskDialog.low")}</SelectItem>
-                        <SelectItem value={PRIORITY.MEDIUM}>{t("taskDialog.medium")}</SelectItem>
-                        <SelectItem value={PRIORITY.HIGH}>{t("taskDialog.high")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <FormMessage>{form.formState.errors.priority?.message}</FormMessage>
-              </FormItem>
-            </div>
-
-            {/* Row 2: Due Date (full width) */}
-            <FormItem>
-              <FormLabel>{t("taskDialog.dueDate")}</FormLabel>
+              <label className="font-medium" htmlFor={`${fieldId}-due`}>{t("taskDialog.dueDate")}</label>
               <Controller
                 control={form.control}
                 name="due_date"
                 render={({ field }) => (
                   <FormControl>
                     <DatePicker
+                      id={`${fieldId}-due`}
+                      className="h-10"
                       value={field.value || null}
                       onChange={(value) => field.onChange(value ?? "")}
                       min={!task ? new Date().toISOString().split("T")[0] : undefined}
@@ -829,94 +791,248 @@ export function TaskDialog({
               <FormMessage>{form.formState.errors.due_date?.message}</FormMessage>
             </FormItem>
 
-            {/* Row 3: Area | Goals (compact dropdown) */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {/* Area — all three scoped variants preserved, positional move only */}
-              {isGoalScoped ? (
+            <details ref={options} open={showDetails} className="open:space-y-5 border-t pt-2">
+              <summary className="cursor-pointer rounded-sm py-3 font-medium focus-visible:ring-2 focus-visible:ring-ring">
+                {t("chrome.moreOptions")}{" "}
+                <span className="ms-2 text-xs font-normal text-muted-foreground">
+                  {t("taskDialog.status")} · {statusLabels[status]}
+                </span>
+              </summary>
+              <FormItem>
+                <label className="font-medium" htmlFor={`${fieldId}-description`}>{t("taskDialog.description")}</label>
+                <FormControl>
+                  <Textarea
+                    id={`${fieldId}-description`}
+                    placeholder={t("taskDialog.addContextNotesOrTheNextAction")}
+                    rows={3}
+                    maxLength={1000}
+                    {...form.register("description")}
+                  />
+                </FormControl>
+                <FormMessage>{form.formState.errors.description?.message}</FormMessage>
+              </FormItem>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <FormItem>
-                  <div className="flex items-center justify-between gap-3">
-                    <FormLabel>{t("taskDialog.area")}</FormLabel>
-                    {scopedAreas.length > 1 && selectedAreaIds.length > 0 && (
-                      <Badge variant="secondary">{selectedAreaIds.length} {t("taskDialog.selected")}</Badge>
+                  <FormLabel>{t("taskDialog.status")}</FormLabel>
+                  <Controller
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger aria-label={t("taskDialog.status")} className="w-full h-12">
+                            <SelectValue>{statusLabels[field.value]}</SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value={TASK_STATUS.INBOX}>{t("nav.inbox")}</SelectItem>
+                          <SelectItem value={TASK_STATUS.TODO}>{t("taskDialog.toDo")}</SelectItem>
+                          <SelectItem value={TASK_STATUS.IN_PROGRESS}>{t("projects.tabs.inProgress")}</SelectItem>
+                          <SelectItem value={TASK_STATUS.COMPLETED}>{t("tasks.tabs.completed")}</SelectItem>
+                        </SelectContent>
+                      </Select>
                     )}
-                  </div>
-                  {(() => {
-                    if (scopedCandidateIds.length === 0 || scopedAreas.length === 0) {
-                      return (
-                        <div
-                          className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-                          aria-readonly="true"
-                          data-testid="task-dialog-area-locked"
-                        >
-                          {isScopedAreasLoading ? t("taskDialog.loadingArea") : t("taskDialog.inheritedFromGoal")}
-                        </div>
-                      );
-                    }
+                  />
+                  <FormMessage>{form.formState.errors.status?.message}</FormMessage>
+                </FormItem>
 
-                    if (scopedAreas.length === 1) {
-                      return (
-                        <div
-                          className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-                          aria-readonly="true"
-                          data-testid="task-dialog-area-locked"
-                        >
-                          {`${scopedAreas[0].icon ? `${scopedAreas[0].icon} ` : ""}${scopedAreas[0].name} (from goal)`}
-                        </div>
-                      );
-                    }
+                <FormItem>
+                  <FormLabel>{t("taskDialog.priority")}</FormLabel>
+                  <Controller
+                    control={form.control}
+                    name="priority"
+                    render={({ field }) => (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger aria-label={t("taskDialog.priority")} className="w-full h-12">
+                            <SelectValue>{t(`taskDialog.${field.value}`)}</SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value={PRIORITY.LOW}>{t("taskDialog.low")}</SelectItem>
+                          <SelectItem value={PRIORITY.MEDIUM}>{t("taskDialog.medium")}</SelectItem>
+                          <SelectItem value={PRIORITY.HIGH}>{t("taskDialog.high")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FormMessage>{form.formState.errors.priority?.message}</FormMessage>
+                </FormItem>
+              </div>
 
-                    return (
-                      <Controller
-                        control={form.control}
-                        name="area_ids"
-                        render={({ field }) => (
-                          <ScrollArea
-                            className="h-28 rounded-md border"
-                            data-testid="task-dialog-area-scoped-multi"
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {/* Area — all three scoped variants preserved, positional move only */}
+                {isGoalScoped ? (
+                  <FormItem>
+                    <div className="flex items-center justify-between gap-3">
+                      <FormLabel>{t("taskDialog.area")}</FormLabel>
+                      {scopedAreas.length > 1 && selectedAreaIds.length > 0 && (
+                        <Badge variant="secondary">{selectedAreaIds.length} {t("taskDialog.selected")}</Badge>
+                      )}
+                    </div>
+                    {(() => {
+                      if (scopedCandidateIds.length === 0 || scopedAreas.length === 0) {
+                        return (
+                          <div
+                            className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+                            aria-readonly="true"
+                            data-testid="task-dialog-area-locked"
                           >
-                            <div className="space-y-2 p-3">
+                            {isScopedAreasLoading ? t("taskDialog.loadingArea") : t("taskDialog.inheritedFromGoal")}
+                          </div>
+                        );
+                      }
+
+                      if (scopedAreas.length === 1) {
+                        return (
+                          <div
+                            className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+                            aria-readonly="true"
+                            data-testid="task-dialog-area-locked"
+                          >
+                            {`${scopedAreas[0].icon ? `${scopedAreas[0].icon} ` : ""}${scopedAreas[0].name} (from goal)`}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <Controller
+                          control={form.control}
+                          name="area_ids"
+                          render={({ field }) => (
+                            <ScrollArea
+                              className="h-28 rounded-md border"
+                              data-testid="task-dialog-area-scoped-multi"
+                            >
+                              <div className="space-y-2 p-3">
+                                {scopedAreas.map((area) => {
+                                  const checked = (field.value ?? []).includes(area.id);
+                                  return (
+                                    <label
+                                      key={area.id}
+                                      className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1 transition-colors hover:bg-muted/40"
+                                      data-testid={`task-dialog-scoped-area-option-${area.id}`}
+                                    >
+                                      <Checkbox
+                                        checked={checked}
+                                        onCheckedChange={(next) => {
+                                          const nextAreaIds =
+                                            next === true
+                                              ? Array.from(new Set([...(field.value ?? []), area.id]))
+                                              : (field.value ?? []).filter((id) => id !== area.id);
+                                          field.onChange(nextAreaIds);
+                                        }}
+                                      />
+                                      <span className="text-sm">
+                                        {area.icon ? `${area.icon} ` : ""}{area.name}
+                                      </span>
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </ScrollArea>
+                          )}
+                        />
+                      );
+                    })()}
+                  </FormItem>
+                ) : isProjectScoped ? (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>{t("nav.areas")}</FormLabel>
+                      {scopedAreas.length > 0 && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            className={buttonVariants({ variant: "outline", size: "sm" })}
+                          >
+                            {selectedAreaIds.length === 0
+                              ? t("taskDialog.selectAreas")
+                              : `${selectedAreaIds.length} selected`}
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="start" className="w-56 max-h-80">
+                            <DropdownMenuItem
+                              onSelect={(e) => e.preventDefault()}
+                              onClick={() => {
+                                form.setValue("area_ids", [], { shouldDirty: true });
+                              }}
+                            >
+                              {t("taskDialog.clearSelection")}
+                            </DropdownMenuItem>
+                            <div className="max-h-64 overflow-y-auto">
                               {scopedAreas.map((area) => {
-                                const checked = (field.value ?? []).includes(area.id);
+                                const isSelected = selectedAreaIds.includes(area.id);
                                 return (
-                                  <label
+                                  <DropdownMenuItem
                                     key={area.id}
-                                    className="flex cursor-pointer items-center gap-3 rounded-md px-1 py-1 transition-colors hover:bg-muted/40"
+                                    onSelect={(e) => e.preventDefault()}
+                                    onClick={() => {
+                                      const nextAreaIds = isSelected
+                                        ? selectedAreaIds.filter((id) => id !== area.id)
+                                        : [...selectedAreaIds, area.id];
+                                      form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
+                                    }}
+                                    className="flex items-center gap-2"
                                     data-testid={`task-dialog-scoped-area-option-${area.id}`}
                                   >
-                                    <Checkbox
-                                      checked={checked}
-                                      onCheckedChange={(next) => {
-                                        const nextAreaIds =
-                                          next === true
-                                            ? Array.from(new Set([...(field.value ?? []), area.id]))
-                                            : (field.value ?? []).filter((id) => id !== area.id);
-                                        field.onChange(nextAreaIds);
-                                      }}
-                                    />
-                                    <span className="text-sm">
-                                      {area.icon ? `${area.icon} ` : ""}{area.name}
-                                    </span>
-                                  </label>
+                                    <Checkbox checked={isSelected} />
+                                    {area.icon ? `${area.icon} ` : ""}
+                                    {area.name}
+                                  </DropdownMenuItem>
                                 );
                               })}
                             </div>
-                          </ScrollArea>
-                        )}
-                      />
-                    );
-                  })()}
-                </FormItem>
-              ) : isProjectScoped ? (
-                <FormItem>
-                  <div className="flex items-center justify-between">
-                    <FormLabel>{t("nav.areas")}</FormLabel>
-                    {scopedAreas.length > 0 && (
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
+                    {scopedCandidateIds.length === 0 || scopedAreas.length === 0 ? (
+                      <div
+                        className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+                        aria-readonly="true"
+                        data-testid="task-dialog-area-locked"
+                      >
+                        {isScopedAreasLoading ? t("taskDialog.loadingArea2") : t("taskDialog.inheritedFromProject")}
+                      </div>
+                    ) : selectedAreaIds.length > 0 ? (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {selectedAreaIds
+                          .map((id) => scopedAreas.find((area) => area.id === id))
+                          .filter(Boolean)
+                          .map((area) => (
+                            <Badge
+                              key={area!.id}
+                              variant="secondary"
+                              className="flex items-center gap-1"
+                            >
+                              {area!.icon ? `${area!.icon} ` : ""}
+                              {area!.name}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextAreaIds = selectedAreaIds.filter((id) => id !== area!.id);
+                                  form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
+                                }}
+                                className="ml-1 rounded-full p-0.5 hover:bg-muted"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                      </div>
+                    ) : null}
+                    <FormMessage>{form.formState.errors.area_ids?.message}</FormMessage>
+                  </FormItem>
+                ) : (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>{t("nav.areas")}</FormLabel>
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           className={buttonVariants({ variant: "outline", size: "sm" })}
                         >
                           {selectedAreaIds.length === 0
-                            ? t("taskDialog.selectAreas")
+                            ? t("taskDialog.selectAreas2")
                             : `${selectedAreaIds.length} selected`}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-56 max-h-80">
@@ -926,25 +1042,24 @@ export function TaskDialog({
                               form.setValue("area_ids", [], { shouldDirty: true });
                             }}
                           >
-                            {t("taskDialog.clearSelection")}
+                            {t("taskDialog.clearSelection2")}
                           </DropdownMenuItem>
                           <div className="max-h-64 overflow-y-auto">
-                            {scopedAreas.map((area) => {
-                              const isSelected = selectedAreaIds.includes(area.id);
+                            {visibleAreas.map((area) => {
+                              const checked = selectedAreaIds.includes(area.id);
                               return (
                                 <DropdownMenuItem
                                   key={area.id}
                                   onSelect={(e) => e.preventDefault()}
                                   onClick={() => {
-                                    const nextAreaIds = isSelected
+                                    const nextAreaIds = checked
                                       ? selectedAreaIds.filter((id) => id !== area.id)
                                       : [...selectedAreaIds, area.id];
                                     form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
                                   }}
                                   className="flex items-center gap-2"
-                                  data-testid={`task-dialog-scoped-area-option-${area.id}`}
                                 >
-                                  <Checkbox checked={isSelected} />
+                                  <Checkbox checked={checked} />
                                   {area.icon ? `${area.icon} ` : ""}
                                   {area.name}
                                 </DropdownMenuItem>
@@ -953,84 +1068,167 @@ export function TaskDialog({
                           </div>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    )}
-                  </div>
-                  {scopedCandidateIds.length === 0 || scopedAreas.length === 0 ? (
-                    <div
-                      className="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-                      aria-readonly="true"
-                      data-testid="task-dialog-area-locked"
-                    >
-                      {isScopedAreasLoading ? t("taskDialog.loadingArea2") : t("taskDialog.inheritedFromProject")}
                     </div>
-                  ) : selectedAreaIds.length > 0 ? (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {selectedAreaIds
-                        .map((id) => scopedAreas.find((area) => area.id === id))
-                        .filter(Boolean)
-                        .map((area) => (
-                          <Badge
-                            key={area!.id}
-                            variant="secondary"
-                            className="flex items-center gap-1"
-                          >
-                            {area!.icon ? `${area!.icon} ` : ""}
-                            {area!.name}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const nextAreaIds = selectedAreaIds.filter((id) => id !== area!.id);
-                                form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
-                              }}
-                              className="ml-1 rounded-full p-0.5 hover:bg-muted"
+                    {selectedAreaIds.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {selectedAreaIds
+                          .map((id) => areas.find((area) => area.id === id))
+                          .filter(Boolean)
+                          .map((area) => (
+                            <Badge
+                              key={area!.id}
+                              variant="secondary"
+                              className="flex items-center gap-1"
                             >
-                              <X className="size-3" />
-                            </button>
-                          </Badge>
-                        ))}
+                              {area!.icon ? `${area!.icon} ` : ""}
+                              {area!.name}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextAreaIds = selectedAreaIds.filter((id) => id !== area!.id);
+                                  form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
+                                }}
+                                className="ml-1 rounded-full p-0.5 hover:bg-muted"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                      </div>
+                    )}
+                    <FormMessage>{form.formState.errors.area_ids?.message}</FormMessage>
+                  </FormItem>
+                )}
+
+                {/* Goals — compact dropdown (replaces ScrollArea) */}
+                {isGoalScoped ? (
+                  <FormItem>
+                    <FormLabel>{t("taskDialog.linkedGoal")}</FormLabel>
+                    <div
+                      className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+                      data-testid="task-dialog-goal-locked"
+                    >
+                      {t("taskDialog.lockedToCurrentGoal")}
+                      <Badge variant="secondary">{t("taskDialog.n1Linked")}</Badge>
                     </div>
-                  ) : null}
-                  <FormMessage>{form.formState.errors.area_ids?.message}</FormMessage>
+                  </FormItem>
+                ) : (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>{t("nav.goals")}</FormLabel>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
+                          {selectedGoalIds.length === 0 ? t("taskDialog.selectGoals") : `${selectedGoalIds.length} selected`}
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-56 max-h-80">
+                          <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={() => form.setValue("goal_ids", [], { shouldDirty: true })}>
+                            {t("taskDialog.clearSelection3")}
+                          </DropdownMenuItem>
+                          <div className="max-h-64 overflow-y-auto">
+                            {visibleGoals.length === 0 ? (
+                              <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                                {isProjectScoped
+                                  ? t("taskDialog.noGoalsLinkedToThisProject")
+                                  : t("taskDialog.noActiveGoalsAvailable")}
+                              </div>
+                            ) : (
+                              visibleGoals.map((goal) => (
+                                <DropdownMenuItem
+                                  key={goal.id}
+                                  onSelect={(e) => e.preventDefault()}
+                                  onClick={() => handleGoalToggle(goal.id, !selectedGoalIds.includes(goal.id))}
+                                  className="flex items-center gap-2"
+                                >
+                                  <Checkbox checked={selectedGoalIds.includes(goal.id)} />
+                                  {goal.name}
+                                </DropdownMenuItem>
+                              ))
+                            )}
+                          </div>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                    {selectedGoalIds.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        {selectedGoalIds
+                          .map((id) => goals.find((g) => g.id === id))
+                          .filter((g): g is NonNullable<typeof g> => Boolean(g))
+                          .map((goal) => (
+                            <Badge key={goal.id} variant="secondary" className="flex items-center gap-1">
+                              {goal.name}
+                              <button
+                                type="button"
+                                onClick={() => handleGoalToggle(goal.id, false)}
+                                className="ml-1 rounded-full p-0.5 hover:bg-muted"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </Badge>
+                          ))}
+                      </div>
+                    )}
+                    <FormMessage>{form.formState.errors.goal_ids?.message}</FormMessage>
+                  </FormItem>
+                )}
+              </div>
+
+              {/* Row 4: Projects (multi-select, full width) */}
+              {isProjectScoped ? (
+                <FormItem>
+                  <div className="flex items-center justify-between">
+                    <FormLabel>{t("taskDialog.project")}</FormLabel>
+                    <div
+                      className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-60 cursor-default")}
+                      aria-readonly="true"
+                      data-testid="task-dialog-project-locked"
+                    >
+                      {projectScoped?.projectName ?? t("taskDialog.inheritedFromProject2")}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Badge variant="secondary" className="flex items-center gap-1">
+                      {projectScoped?.projectName ?? t("taskDialog.inheritedFromProject3")}
+                    </Badge>
+                  </div>
                 </FormItem>
               ) : (
                 <FormItem>
                   <div className="flex items-center justify-between">
-                    <FormLabel>{t("nav.areas")}</FormLabel>
+                    <FormLabel>{t("nav.projects")}</FormLabel>
                     <DropdownMenu>
-                      <DropdownMenuTrigger
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
-                      >
-                        {selectedAreaIds.length === 0
-                          ? t("taskDialog.selectAreas2")
-                          : `${selectedAreaIds.length} selected`}
+                      <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        {selectedProjectIds.length === 0
+                          ? t("taskDialog.selectProjects")
+                          : `${selectedProjectIds.length} selected`}
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="start" className="w-56 max-h-80">
                         <DropdownMenuItem
                           onSelect={(e) => e.preventDefault()}
                           onClick={() => {
-                            form.setValue("area_ids", [], { shouldDirty: true });
+                            form.setValue("project_ids", [], { shouldDirty: true, shouldTouch: true, shouldValidate: true });
                           }}
                         >
-                          {t("taskDialog.clearSelection2")}
+                          {t("taskDialog.clearSelection4")}
                         </DropdownMenuItem>
                         <div className="max-h-64 overflow-y-auto">
-                          {visibleAreas.map((area) => {
-                            const checked = selectedAreaIds.includes(area.id);
+                          {filteredProjects.length === 0 ? (
+                            <div className="px-2 py-1.5 text-sm text-muted-foreground">{t("taskDialog.noProjectsAvailable")}</div>
+                          ) : filteredProjects.map((project) => {
+                            const isSelected = selectedProjectIds.includes(project.id);
                             return (
                               <DropdownMenuItem
-                                key={area.id}
+                                key={project.id}
                                 onSelect={(e) => e.preventDefault()}
                                 onClick={() => {
-                                  const nextAreaIds = checked
-                                    ? selectedAreaIds.filter((id) => id !== area.id)
-                                    : [...selectedAreaIds, area.id];
-                                  form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
+                                  const nextIds = isSelected
+                                    ? selectedProjectIds.filter((id) => id !== project.id)
+                                    : [...selectedProjectIds, project.id];
+                                  form.setValue("project_ids", nextIds, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
                                 }}
                                 className="flex items-center gap-2"
                               >
-                                <Checkbox checked={checked} />
-                                {area.icon ? `${area.icon} ` : ""}
-                                {area.name}
+                                <Checkbox checked={isSelected} />
+                                {project.name}
                               </DropdownMenuItem>
                             );
                           })}
@@ -1038,341 +1236,176 @@ export function TaskDialog({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  {selectedAreaIds.length > 0 && (
+                  {selectedProjectIds.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-2">
-                      {selectedAreaIds
-                        .map((id) => areas.find((area) => area.id === id))
-                        .filter(Boolean)
-                        .map((area) => (
-                          <Badge
-                            key={area!.id}
-                            variant="secondary"
-                            className="flex items-center gap-1"
-                          >
-                            {area!.icon ? `${area!.icon} ` : ""}
-                            {area!.name}
+                      {selectedProjectIds
+                        .map((id) => projectById.get(id))
+                        .filter((p): p is NonNullable<typeof p> => Boolean(p))
+                        .map((project) => (
+                          <Badge key={project.id} variant="secondary" className="flex items-center gap-1">
+                            {project.name}
                             <button
                               type="button"
                               onClick={() => {
-                                const nextAreaIds = selectedAreaIds.filter((id) => id !== area!.id);
-                                form.setValue("area_ids", nextAreaIds, { shouldDirty: true });
-                              }}
-                              className="ml-1 rounded-full p-0.5 hover:bg-muted"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </Badge>
-                        ))}
-                    </div>
-                  )}
-                  <FormMessage>{form.formState.errors.area_ids?.message}</FormMessage>
-                </FormItem>
-              )}
-
-              {/* Goals — compact dropdown (replaces ScrollArea) */}
-              {isGoalScoped ? (
-                <FormItem>
-                  <FormLabel>{t("taskDialog.linkedGoal")}</FormLabel>
-                  <div
-                    className="flex items-center gap-2 rounded-md border border-input bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
-                    data-testid="task-dialog-goal-locked"
-                  >
-                    {t("taskDialog.lockedToCurrentGoal")}
-                    <Badge variant="secondary">{t("taskDialog.n1Linked")}</Badge>
-                  </div>
-                </FormItem>
-              ) : (
-                <FormItem>
-                  <div className="flex items-center justify-between">
-                    <FormLabel>{t("nav.goals")}</FormLabel>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
-                        {selectedGoalIds.length === 0 ? t("taskDialog.selectGoals") : `${selectedGoalIds.length} selected`}
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-56 max-h-80">
-                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={() => form.setValue("goal_ids", [], { shouldDirty: true })}>
-                          {t("taskDialog.clearSelection3")}
-                        </DropdownMenuItem>
-                        <div className="max-h-64 overflow-y-auto">
-                          {visibleGoals.length === 0 ? (
-                            <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                              {isProjectScoped
-                                ? t("taskDialog.noGoalsLinkedToThisProject")
-                                : t("taskDialog.noActiveGoalsAvailable")}
-                            </div>
-                          ) : (
-                            visibleGoals.map((goal) => (
-                              <DropdownMenuItem
-                                key={goal.id}
-                                onSelect={(e) => e.preventDefault()}
-                                onClick={() => handleGoalToggle(goal.id, !selectedGoalIds.includes(goal.id))}
-                                className="flex items-center gap-2"
-                              >
-                                <Checkbox checked={selectedGoalIds.includes(goal.id)} />
-                                {goal.name}
-                              </DropdownMenuItem>
-                            ))
-                          )}
-                        </div>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                  {selectedGoalIds.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {selectedGoalIds
-                        .map((id) => goals.find((g) => g.id === id))
-                        .filter((g): g is NonNullable<typeof g> => Boolean(g))
-                        .map((goal) => (
-                          <Badge key={goal.id} variant="secondary" className="flex items-center gap-1">
-                            {goal.name}
-                            <button
-                              type="button"
-                              onClick={() => handleGoalToggle(goal.id, false)}
-                              className="ml-1 rounded-full p-0.5 hover:bg-muted"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </Badge>
-                        ))}
-                    </div>
-                  )}
-                  <FormMessage>{form.formState.errors.goal_ids?.message}</FormMessage>
-                </FormItem>
-              )}
-            </div>
-
-            {/* Row 4: Projects (multi-select, full width) */}
-            {isProjectScoped ? (
-              <FormItem>
-                <div className="flex items-center justify-between">
-                  <FormLabel>{t("taskDialog.project")}</FormLabel>
-                  <div
-                    className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-60 cursor-default")}
-                    aria-readonly="true"
-                    data-testid="task-dialog-project-locked"
-                  >
-                    {projectScoped?.projectName ?? t("taskDialog.inheritedFromProject2")}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Badge variant="secondary" className="flex items-center gap-1">
-                    {projectScoped?.projectName ?? t("taskDialog.inheritedFromProject3")}
-                  </Badge>
-                </div>
-              </FormItem>
-            ) : (
-              <FormItem>
-                <div className="flex items-center justify-between">
-                  <FormLabel>{t("nav.projects")}</FormLabel>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
-                      {selectedProjectIds.length === 0
-                        ? t("taskDialog.selectProjects")
-                        : `${selectedProjectIds.length} selected`}
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56 max-h-80">
-                      <DropdownMenuItem
-                        onSelect={(e) => e.preventDefault()}
-                        onClick={() => {
-                          form.setValue("project_ids", [], { shouldDirty: true, shouldTouch: true, shouldValidate: true });
-                        }}
-                      >
-                        {t("taskDialog.clearSelection4")}
-                      </DropdownMenuItem>
-                      <div className="max-h-64 overflow-y-auto">
-                        {filteredProjects.length === 0 ? (
-                          <div className="px-2 py-1.5 text-sm text-muted-foreground">{t("taskDialog.noProjectsAvailable")}</div>
-                        ) : filteredProjects.map((project) => {
-                          const isSelected = selectedProjectIds.includes(project.id);
-                          return (
-                            <DropdownMenuItem
-                              key={project.id}
-                              onSelect={(e) => e.preventDefault()}
-                              onClick={() => {
-                                const nextIds = isSelected
-                                  ? selectedProjectIds.filter((id) => id !== project.id)
-                                  : [...selectedProjectIds, project.id];
+                                const nextIds = selectedProjectIds.filter((id) => id !== project.id);
                                 form.setValue("project_ids", nextIds, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
                               }}
-                              className="flex items-center gap-2"
+                              className="ml-1 rounded-full p-0.5 hover:bg-muted"
                             >
-                              <Checkbox checked={isSelected} />
-                              {project.name}
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </div>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                {selectedProjectIds.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {selectedProjectIds
-                      .map((id) => projectById.get(id))
-                      .filter((p): p is NonNullable<typeof p> => Boolean(p))
-                      .map((project) => (
-                        <Badge key={project.id} variant="secondary" className="flex items-center gap-1">
-                          {project.name}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const nextIds = selectedProjectIds.filter((id) => id !== project.id);
-                              form.setValue("project_ids", nextIds, { shouldDirty: true, shouldTouch: true, shouldValidate: true });
-                            }}
-                            className="ml-1 rounded-full p-0.5 hover:bg-muted"
-                          >
-                            <X className="size-3" />
-                          </button>
-                          </Badge>
-                      ))}
-                  </div>
-                )}
-                <FormMessage>{form.formState.errors.project_ids?.message}</FormMessage>
-              </FormItem>
-            )}
-
-            <div className="flex flex-wrap items-center gap-6 pt-1">
-              <Controller
-                control={form.control}
-                name="is_focused"
-                render={({ field }) => (
-                  <label
-                    htmlFor="task-dialog-is-focused"
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <Checkbox
-                      id="task-dialog-is-focused"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                    <span className="text-sm font-normal">{t("tasks.tabs.focus")}</span>
-                  </label>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="is_important"
-                render={({ field }) => (
-                  <label
-                    htmlFor="task-dialog-is-important"
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <Checkbox
-                      id="task-dialog-is-important"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                    <span className="text-sm font-normal">{t("taskDialog.important")}</span>
-                  </label>
-                )}
-              />
-
-              <Controller
-                control={form.control}
-                name="is_urgent"
-                render={({ field }) => (
-                  <label
-                    htmlFor="task-dialog-is-urgent"
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <Checkbox
-                      id="task-dialog-is-urgent"
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                    />
-                    <span className="text-sm font-normal">{t("taskDialog.urgent")}</span>
-                  </label>
-                )}
-              />
-            </div>
-
-            <Controller
-              control={form.control}
-              name="is_recurring"
-              render={({ field }) => (
-                <label
-                  htmlFor="task-dialog-is-recurring"
-                  className="flex cursor-pointer items-center gap-2 pt-1"
-                >
-                  <Checkbox
-                    id="task-dialog-is-recurring"
-                    checked={field.value}
-                    onCheckedChange={(checked) => field.onChange(checked === true)}
-                  />
-                  <span className="text-sm font-normal">{t("taskDialog.makeThisTaskRecurring")}</span>
-                </label>
-              )}
-            />
-
-            {isRecurring && (
-              <div
-                className="grid gap-4 rounded-xl border border-border bg-muted/30 p-4"
-                data-testid="task-dialog-recurrence-panel"
-              >
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <FormItem>
-                    <FormLabel>{t("taskDialog.repeatEvery")}</FormLabel>
-                    <Input
-                      type="number"
-                      min={1}
-                      data-testid="task-dialog-repeat-every-input"
-                      value={repeatEvery ?? ""}
-                      onChange={(event) => {
-                        const raw = event.target.value;
-                        form.setValue(
-                          "repeat_every",
-                          raw === "" ? null : Number(raw),
-                          { shouldDirty: true, shouldTouch: true, shouldValidate: true },
-                        );
-                      }}
-                    />
-                    <FormMessage>{form.formState.errors.repeat_every?.message}</FormMessage>
-                  </FormItem>
-
-                  <FormItem>
-                    <FormLabel>{t("taskDialog.repeatCycle")}</FormLabel>
-                    <Controller
-                      control={form.control}
-                      name="repeat_cycle"
-                      render={({ field }) => (
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value ?? ""}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full h-12">
-                              <SelectValue placeholder={t("taskDialog.selectRepeatCycle")} />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {TASK_REPEAT_CYCLE_OPTIONS.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    />
-                    <FormMessage>{form.formState.errors.repeat_cycle?.message}</FormMessage>
-                  </FormItem>
-                </div>
-
-                <FormItem>
-                  <FormLabel>{t("taskDialog.nextDueDate")}</FormLabel>
-                  <div
-                    className="flex h-12 w-full items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground"
-                    data-testid="task-dialog-next-due-date-preview"
-                  >
-                    {nextDueDatePreview ||
-                      t("taskDialog.setDueDateRepeatEveryAndRepeatCycleToPrevi")}
-                  </div>
+                              <X className="size-3" />
+                            </button>
+                            </Badge>
+                        ))}
+                    </div>
+                  )}
+                  <FormMessage>{form.formState.errors.project_ids?.message}</FormMessage>
                 </FormItem>
-              </div>
-            )}
+              )}
 
-            <div className="flex items-center justify-between gap-3 pt-4">
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <Controller
+                  control={form.control}
+                  name="is_focused"
+                  render={({ field }) => (
+                    <label
+                      htmlFor="task-dialog-is-focused"
+                      className="flex cursor-pointer items-center gap-2"
+                    >
+                      <Checkbox
+                        id="task-dialog-is-focused"
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                      />
+                      <span className="text-sm font-normal">{t("tasks.tabs.focus")}</span>
+                    </label>
+                  )}
+                />
+
+                <Controller
+                  control={form.control}
+                  name="is_important"
+                  render={({ field }) => (
+                    <label
+                      htmlFor="task-dialog-is-important"
+                      className="flex cursor-pointer items-center gap-2"
+                    >
+                      <Checkbox
+                        id="task-dialog-is-important"
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                      />
+                      <span className="text-sm font-normal">{t("taskDialog.important")}</span>
+                    </label>
+                  )}
+                />
+
+                <Controller
+                  control={form.control}
+                  name="is_urgent"
+                  render={({ field }) => (
+                    <label
+                      htmlFor="task-dialog-is-urgent"
+                      className="flex cursor-pointer items-center gap-2"
+                    >
+                      <Checkbox
+                        id="task-dialog-is-urgent"
+                        checked={field.value}
+                        onCheckedChange={(checked) => field.onChange(checked === true)}
+                      />
+                      <span className="text-sm font-normal">{t("taskDialog.urgent")}</span>
+                    </label>
+                  )}
+                />
+              </div>
+
+              <Controller
+                control={form.control}
+                name="is_recurring"
+                render={({ field }) => (
+                  <label
+                    htmlFor="task-dialog-is-recurring"
+                    className="flex cursor-pointer items-center gap-2 pt-1"
+                  >
+                    <Checkbox
+                      id="task-dialog-is-recurring"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
+                    <span className="text-sm font-normal">{t("taskDialog.makeThisTaskRecurring")}</span>
+                  </label>
+                )}
+              />
+
+              {isRecurring && (
+                <div
+                  className="grid gap-4 rounded-xl border border-border bg-muted/30 p-4"
+                  data-testid="task-dialog-recurrence-panel"
+                >
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <FormItem>
+                      <FormLabel>{t("taskDialog.repeatEvery")}</FormLabel>
+                      <Input
+                        type="number"
+                        min={1}
+                        data-testid="task-dialog-repeat-every-input"
+                        aria-label={t("taskDialog.repeatEvery")}
+                        value={repeatEvery ?? ""}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          form.setValue(
+                            "repeat_every",
+                            raw === "" ? null : Number(raw),
+                            { shouldDirty: true, shouldTouch: true, shouldValidate: true },
+                          );
+                        }}
+                      />
+                      <FormMessage>{form.formState.errors.repeat_every?.message}</FormMessage>
+                    </FormItem>
+
+                    <FormItem>
+                      <FormLabel>{t("taskDialog.repeatCycle")}</FormLabel>
+                      <Controller
+                        control={form.control}
+                        name="repeat_cycle"
+                        render={({ field }) => (
+                          <Select
+                            onValueChange={field.onChange}
+                            value={field.value ?? ""}
+                          >
+                            <FormControl>
+                              <SelectTrigger aria-label={t("taskDialog.repeatCycle")} className="w-full h-12">
+                                <SelectValue placeholder={t("taskDialog.selectRepeatCycle")} />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {TASK_REPEAT_CYCLE_OPTIONS.map((option) => (
+                                <SelectItem key={option.value} value={option.value}>
+                                  {option.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                      />
+                      <FormMessage>{form.formState.errors.repeat_cycle?.message}</FormMessage>
+                    </FormItem>
+                  </div>
+
+                  <FormItem>
+                    <FormLabel>{t("taskDialog.nextDueDate")}</FormLabel>
+                    <div
+                      className="flex h-12 w-full items-center rounded-md border border-input bg-muted/40 px-3 text-sm text-muted-foreground"
+                      data-testid="task-dialog-next-due-date-preview"
+                    >
+                      {nextDueDatePreview ||
+                        t("taskDialog.setDueDateRepeatEveryAndRepeatCycleToPrevi")}
+                    </div>
+                  </FormItem>
+                </div>
+              )}
+            </details>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
               {task && (onArchiveToggle || onDelete) && (
                 <span>
                   <TaskArchiveToggle
@@ -1403,7 +1436,7 @@ export function TaskDialog({
                   }}
                 />
               )}
-              <div className="ml-auto flex gap-3">
+              <div className="ms-auto flex flex-wrap gap-3 [&_button]:min-h-10">
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
                   {t("action.cancel")}
                 </Button>

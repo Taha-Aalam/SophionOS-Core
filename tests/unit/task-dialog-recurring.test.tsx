@@ -22,11 +22,12 @@ vi.mock("@/lib/hooks/use-projects", () => ({
   useProjects: () => ({ data: [], isLoading: false }),
 }));
 
+const create = vi.hoisted(() => vi.fn());
 const update = vi.hoisted(() => vi.fn());
 const relations = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/hooks/use-tasks", () => ({
-  useCreateTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateTask: () => ({ mutateAsync: create, isPending: false }),
   useUpdateTask: () => ({ mutateAsync: update, isPending: false }),
   useTaskWithRelations: () => ({ data: relations() }),
 }));
@@ -71,6 +72,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  create.mockReset();
   update.mockReset();
   relations.mockReset();
 });
@@ -148,6 +150,32 @@ describe("TaskDialog recurring-task UI", () => {
     expect(update).not.toHaveBeenCalled();
   });
 
+  it("saves a name-only capture to Inbox without opening more options", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    expect(screen.getByText("More options").closest("details")?.open).toBe(false);
+    await user.type(screen.getByRole("textbox", { name: "Task Name" }), "Book physio");
+    await user.click(screen.getByRole("button", { name: "Create Task" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Book physio", status: "inbox", priority: "medium",
+    }));
+  });
+
+  it("reveals hidden recurrence errors on submission", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.type(screen.getByRole("textbox", { name: "Task Name" }), "Run");
+    const summary = screen.getByText("More options");
+    await user.click(summary);
+    await user.click(screen.getByRole("checkbox", { name: "Make this task recurring" }));
+    await user.click(summary);
+    await user.click(screen.getByRole("button", { name: "Create Task" }));
+    await waitFor(() => expect(summary.closest("details")?.open).toBe(true));
+    expect(screen.getByRole("spinbutton", { name: /repeat every/i })).toBeDefined();
+    expect(screen.getByRole("combobox", { name: "Repeat cycle" })).toBeDefined();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("renders the recurring checkbox under the Focus / Important / Urgent row", () => {
     renderDialog();
 
@@ -170,6 +198,7 @@ describe("TaskDialog recurring-task UI", () => {
 
     // The Checkbox component renders as role="checkbox"; the 4th one is the
     // recurring checkbox (Focus, Important, Urgent, Recurring).
+    await user.click(screen.getByText("More options"));
     const checkboxes = screen.getAllByRole("checkbox");
     const recurringCheckbox = checkboxes[3];
     expect(recurringCheckbox).toBeDefined();
@@ -182,6 +211,7 @@ describe("TaskDialog recurring-task UI", () => {
     const user = userEvent.setup();
     renderDialog();
 
+    await user.click(screen.getByText("More options"));
     const checkboxes = screen.getAllByRole("checkbox");
     const recurringCheckbox = checkboxes[3];
     expect(recurringCheckbox).toBeDefined();
@@ -197,6 +227,7 @@ describe("TaskDialog recurring-task UI", () => {
     const user = userEvent.setup();
     renderDialog();
 
+    await user.click(screen.getByText("More options"));
     const checkboxes = screen.getAllByRole("checkbox");
     const recurringCheckbox = checkboxes[3];
     expect(recurringCheckbox).toBeDefined();
