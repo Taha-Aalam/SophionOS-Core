@@ -194,6 +194,7 @@ describe("note status is dynamic across every rendered copy", () => {
     write.reject(new Error("offline"));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(listCache()[0]).toMatchObject({ pin: true, status: "inbox" });
+    expect(Reflect.get(listCache()[0], "content")).toBeUndefined();
   });
 
   it("preserves a slow first read and refreshes metadata when autosave finishes last", async () => {
