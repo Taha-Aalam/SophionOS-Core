@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React, { memo } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Archive, Pencil, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,6 @@ import { AREA_TYPE_COLORS, AREA_TYPE_FALLBACK } from "@/lib/constants/entity-col
 import { ENTITY_ICONS } from "@/lib/constants/entity-icons";
 
 import { DeleteEntityPopover } from "./delete-entity-popover";
-import { useClickableProps } from "@/components/ui/clickable";
 
 interface AreaCardProps {
   area: Area;
@@ -56,7 +55,6 @@ const AreaCardComponent = ({
   returnToChain,
 }: AreaCardProps) => {
   const { t } = useI18n();
-  const router = useRouter();
   const isArchived = area.archive;
 
   const areaHref = (() => {
@@ -69,21 +67,15 @@ const AreaCardComponent = ({
   })();
   const isInactive = area.inactive;
   const areaType = normalizeAreaType(area.type);
-  const navigateToArea = () => {
-    if (!isArchived) router.push(areaHref);
-  };
-  const clickableProps = useClickableProps(navigateToArea, () => router.prefetch(areaHref));
 
   return (
     <Card
       className={cn(
-        "group cursor-pointer hover-lift",
+        "group",
         isArchived && "opacity-60 grayscale"
       )}
-      onClick={navigateToArea}
-      {...(!isArchived ? clickableProps : {})}
     >
-      <CardHeader className="pb-2">
+      <CardHeader className="grid-cols-1 pb-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             {area.icon ? (
@@ -103,14 +95,16 @@ const AreaCardComponent = ({
             )}
             <div className="min-w-0">
               <h3 className="font-heading text-base font-semibold truncate">
-                {area.name}
+                {isArchived ? area.name : (
+                  <Link href={areaHref} className="inline-block min-h-6 max-w-full truncate align-middle underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">{area.name}</Link>
+                )}
                 {duplicateIndex != null && duplicateIndex > 1 && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     {t("areaCard.copy")} {duplicateIndex}
                   </span>
                 )}
               </h3>
-              <div className="flex items-center gap-1 mt-1">
+              <div className="flex flex-wrap items-center gap-1 mt-1">
                 <Badge
                   variant="secondary"
                   className={cn("text-xs", AREA_TYPE_COLORS[areaType.toLowerCase()] ?? AREA_TYPE_FALLBACK)}
@@ -211,23 +205,23 @@ const AreaCardComponent = ({
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-1" title={t("nav.goals")}>
             <ENTITY_ICONS.goal size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{goalsCount}</span>
+            <span className="sr-only">{t("nav.goals")} </span><span>{goalsCount}</span>
           </div>
           <div className="flex items-center gap-1" title={t("nav.projects")}>
             <ENTITY_ICONS.project size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{projectsCount}</span>
+            <span className="sr-only">{t("nav.projects")} </span><span>{projectsCount}</span>
           </div>
           <div className="flex items-center gap-1" title={t("nav.tasks")}>
             <ENTITY_ICONS.task size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{tasksCount}</span>
+            <span className="sr-only">{t("nav.tasks")} </span><span>{tasksCount}</span>
           </div>
           <div className="flex items-center gap-1" title={t("nav.notes")}>
             <ENTITY_ICONS.note size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{notesCount}</span>
+            <span className="sr-only">{t("nav.notes")} </span><span>{notesCount}</span>
           </div>
           <div className="flex items-center gap-1" title={t("nav.resources")}>
             <ENTITY_ICONS.resource size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{resourcesCount}</span>
+            <span className="sr-only">{t("nav.resources")} </span><span>{resourcesCount}</span>
           </div>
         </div>
       </CardContent>

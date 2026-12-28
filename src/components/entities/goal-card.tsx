@@ -15,8 +15,9 @@ import { ENTITY_ICONS } from '@/lib/constants/entity-icons';
 import { formatDate } from '@/lib/format';
 import ProgressRing from '@/components/charts/progress-ring';
 
-import { DeleteEntityPopover } from './delete-entity-popover';
 import { useClickableProps } from '@/components/ui/clickable';
+
+import { DeleteEntityPopover } from './delete-entity-popover';
 
 export interface GoalCardRollups {
   projectCount: number;
@@ -100,7 +101,6 @@ export function GoalCard({ goal, areaName, areaNames, areaIcons, onIntent, onEdi
     const fallback = areaName?.trim();
     return fallback ? [fallback] : ['Unassigned'];
   })();
-  const isInteractive = typeof onEdit === 'function';
   const handleActivate = () => onEdit?.(goal);
   const clickableProps = useClickableProps(handleActivate, onIntent);
 
@@ -110,18 +110,19 @@ export function GoalCard({ goal, areaName, areaNames, areaIcons, onIntent, onEdi
     <Card
       className={cn(
         "group relative overflow-hidden",
-        isInteractive && "cursor-pointer hover-lift",
         goal.is_archived && "opacity-60 grayscale"
       )}
-      onClick={handleActivate}
-      {...(isInteractive ? clickableProps : {})}
     >
       <CardContent className="p-[var(--card-padding-sm)] sm:p-[var(--card-padding)]">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <RocketIcon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <h3 className="font-heading text-base font-semibold truncate">{goal.name}</h3>
+              <h3 className="font-heading text-base font-semibold truncate">
+                {onEdit ? (
+                  <button type="button" {...clickableProps} className="inline-block min-h-6 max-w-full truncate align-middle underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" onClick={handleActivate}>{goal.name}</button>
+                ) : goal.name}
+              </h3>
               {showDuplicateBadge && (
                 <Badge variant="outline" className="text-2xs px-1.5 py-0 bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">
                   {t("goalCard.copy")} {duplicateIndex}
@@ -187,19 +188,19 @@ export function GoalCard({ goal, areaName, areaNames, areaIcons, onIntent, onEdi
           <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
             <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.projects")}>
               <ENTITY_ICONS.project size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span>{rollups.projectCount}</span>
+              <span className="sr-only">{t("nav.projects")} </span><span>{rollups.projectCount}</span>
             </span>
             <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.tasks")}>
               <ENTITY_ICONS.task size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span>{rollups.taskCount}</span>
+              <span className="sr-only">{t("nav.tasks")} </span><span>{rollups.taskCount}</span>
             </span>
             <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.notes")}>
               <ENTITY_ICONS.note size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span>{rollups.noteCount}</span>
+              <span className="sr-only">{t("nav.notes")} </span><span>{rollups.noteCount}</span>
             </span>
             <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.resources")}>
               <ENTITY_ICONS.resource size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span>{rollups.resourceCount}</span>
+              <span className="sr-only">{t("nav.resources")} </span><span>{rollups.resourceCount}</span>
             </span>
           </div>
         )}

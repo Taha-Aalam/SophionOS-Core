@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Archive, ArchiveRestore, Mail, Pencil, Phone, Star, User2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,6 @@ import { encodeReturnTo } from "@/lib/utils/return-to";
 import { CONTACT_GROUP_COLORS } from "@/lib/constants/entity-colors";
 
 import { DeleteEntityPopover } from "./delete-entity-popover";
-import { useClickableProps } from "@/components/ui/clickable";
 
 interface ContactCardProps {
   contact: Contact;
@@ -41,28 +40,24 @@ export function ContactCard({
   returnToChain,
 }: ContactCardProps) {
   const { t } = useI18n();
-  const router = useRouter();
+  const base = `/contacts/${contact.slug ?? contact.id}`;
+  const contactHref = returnTo
+    ? `${base}?returnTo=${encodeReturnTo(returnTo)}${returnToChain ? `&chain=${returnToChain}` : ""}`
+    : base;
   const groupColor = contact.group ? CONTACT_GROUP_COLORS[contact.group] ?? "" : "";
   const roleOrgLine = [contact.role, contact.organization].filter(Boolean).join(" · ");
   const stackRoleOrgOnMobile =
     Boolean(contact.role && contact.organization) &&
     contact.role!.length > MOBILE_ROLE_STACK_THRESHOLD;
 
-  const base = `/contacts/${contact.slug ?? contact.id}`;
-  const href = returnTo
-    ? `${base}?returnTo=${encodeReturnTo(returnTo)}${returnToChain ? `&chain=${returnToChain}` : ""}`
-    : base;
-
   return (
     <Card
-      className="group flex h-full cursor-pointer flex-col overflow-hidden hover-lift"
-      onClick={() => router.push(href)}
-      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
+      className="group flex h-full flex-col overflow-hidden"
     >
-      <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
+      <CardHeader className="grid-cols-1 pb-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           {/* flex-1 + min-w-0 lets this column shrink so action buttons keep their slot */}
-          <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+          <div className="flex min-w-0 flex-1 basis-36 items-center gap-3 overflow-hidden">
             {/* Avatar circle */}
             <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 overflow-hidden bg-muted relative">
               {contact.image_display_url ? (
@@ -73,7 +68,9 @@ export function ContactCard({
             </div>
             <div className="min-w-0 flex-1 overflow-hidden">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate font-heading text-base font-semibold">{contact.name}</span>
+                <span className="min-w-0 truncate font-heading text-base font-semibold">
+                  <Link href={contactHref} className="inline-block min-h-6 max-w-full truncate align-middle underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">{contact.name}</Link>
+                </span>
                 {contact.favorite && (
                   <Star className="size-3 shrink-0 fill-yellow-400 text-yellow-400" />
                 )}

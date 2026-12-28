@@ -3,7 +3,8 @@
 import { Archive, ArchiveRestore, Map as LucideMap, Pin, Star } from "lucide-react";
 
 import { BookTextIcon, CircleCheckIcon, FolderOpenIcon, RocketIcon } from "@/components/icons";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +14,6 @@ import { encodeReturnTo } from "@/lib/utils/return-to";
 import { STATUS_COLORS } from "@/lib/constants/entity-colors";
 
 import { DeleteEntityPopover } from "./delete-entity-popover";
-import { useClickableProps } from "@/components/ui/clickable";
 
 export interface NoteRowAreaInfo {
   name: string;
@@ -53,8 +53,7 @@ export function NoteRow({
   onRestore,
   onDelete,
 }: NoteRowProps) {
-  const router = useRouter();
-
+  const { t } = useI18n();
   const href = returnTo
     ? `/notes/${note.slug ?? note.id}?returnTo=${encodeReturnTo(returnTo)}${
         returnToChain ? `&chain=${returnToChain}` : ""
@@ -64,33 +63,30 @@ export function NoteRow({
   return (
     <div
       className={cn(
-        "group flex cursor-pointer items-center gap-3 border-b border-border/40 px-4 py-3 sm:py-3.5 transition-colors hover:bg-muted/30",
+        "group flex items-center gap-2 border-b border-border/40 px-2 sm:gap-3 sm:px-4 py-3 sm:py-3.5 transition-colors hover:bg-muted/30",
         isSelected && "bg-muted/50",
       )}
-      onClick={() => router.push(href)}
-      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
     >
       {/* Save checkbox */}
       {onSaveStatusChange && (
-        <span onClick={(e) => e.stopPropagation()}>
-          <Checkbox
-            checked={note.status === "completed"}
-            onCheckedChange={(checked) => onSaveStatusChange(note.id, checked === true)}
-            className="shrink-0"
-          />
-        </span>
+        <Checkbox
+          aria-label={`${t("notes.tabs.completed")} · ${note.name}`}
+          checked={note.status === "completed"}
+          onCheckedChange={(checked) => onSaveStatusChange(note.id, checked === true)}
+          className="size-6 shrink-0 after:-inset-2"
+        />
       )}
 
       {/* Pin */}
-      <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+      <div className="shrink-0">
         <button
           type="button"
           onClick={() => onPinToggle(note.id, !note.pin)}
           className={cn(
-            "rounded p-1 transition-colors",
+            "rounded p-1.5 transition-colors",
             note.pin
               ? "text-primary"
-              : "text-muted-foreground/40 hover:text-primary",
+              : "text-muted-foreground hover:text-primary",
           )}
           aria-label={note.pin ? "Unpin" : "Pin"}
         >
@@ -113,8 +109,8 @@ export function NoteRow({
 
       {/* Name + metadata */}
       <div className="min-w-0 flex-1 flex flex-col gap-0.5">
-        <span className="block text-base font-medium max-md:leading-tight max-md:break-words md:truncate">
-          {note.name}
+        <span className="block text-base font-medium max-md:leading-tight wrap-anywhere md:truncate">
+          <Link href={href} className="inline-block min-h-6 max-w-full truncate max-md:whitespace-normal underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-ring">{note.name}</Link>
         </span>
 
         {/* Metadata cluster — max 2 per category, +N overflow per category, smaller */}
@@ -184,15 +180,14 @@ export function NoteRow({
       {/* Favorite */}
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={() => {
           onFavoriteToggle(note.id, !note.favorite);
         }}
         className={cn(
           "shrink-0 rounded-md p-1.5 transition-colors",
           note.favorite
             ? "text-amber-500"
-            : "text-muted-foreground/40 hover:text-amber-400",
+            : "text-muted-foreground hover:text-amber-400",
         )}
         aria-label={note.favorite ? "Unfavorite" : "Favorite"}
       >
@@ -203,13 +198,11 @@ export function NoteRow({
       {(onArchive || onRestore || onDelete) && (
         <div
           className="flex shrink-0 items-center gap-0.5"
-          onClick={(e) => e.stopPropagation()}
         >
           {(onArchive || onRestore) && (
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 if (note.is_archived) onRestore?.(note.id);
                 else onArchive?.(note.id);
               }}

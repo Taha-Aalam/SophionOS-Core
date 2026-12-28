@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React, { memo } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Heart, HeartOff, Pencil, Archive, RotateCcw, Tag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { TopicWithCounts } from "@/lib/services/topic.service";
 import { cn } from "@/lib/utils";
 import { encodeReturnTo } from "@/lib/utils/return-to";
-import { useClickableProps } from "@/components/ui/clickable";
 
 interface TopicCardProps {
   topic: TopicWithCounts;
@@ -38,22 +37,16 @@ const TopicCardComponent = ({
   compact = false,
 }: TopicCardProps) => {
   const { t } = useI18n();
-  const router = useRouter();
-  const linkedAreas = topic.linkedAreaIds ?? [];
-
   const base = `/topics/${topic.slug ?? topic.id}`;
-  const href = returnTo
-    ? `${base}?returnTo=${encodeReturnTo(returnTo)}`
-    : base;
+  const topicHref = returnTo ? `${base}?returnTo=${encodeReturnTo(returnTo)}` : base;
+  const linkedAreas = topic.linkedAreaIds ?? [];
 
   return (
     <Card
       className={cn(
-        "group cursor-pointer hover-lift",
+        "group",
         topic.inactive && "opacity-60"
       )}
-      onClick={() => router.push(href)}
-      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
     >
       <CardContent className={cn("p-[var(--card-padding-sm)] sm:p-[var(--card-padding)]", compact && "p-4")}>
         <div className="flex items-start justify-between gap-2">
@@ -61,7 +54,7 @@ const TopicCardComponent = ({
             <Tag className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <h3 className="font-heading text-base font-semibold truncate">
-                {topic.name}
+                <Link href={topicHref} className="inline-block min-h-6 max-w-full truncate align-middle underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">{topic.name}</Link>
                 {duplicateIndex != null && duplicateIndex > 1 && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
                     {t("goalCard.copy")} {duplicateIndex}

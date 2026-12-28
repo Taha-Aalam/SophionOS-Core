@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Archive, Calendar, RotateCcw } from "lucide-react";
 
 import { FolderOpenIcon } from "@/components/icons";
@@ -22,7 +22,6 @@ import { PRIORITY_COLORS, STATUS_COLORS } from "@/lib/constants/entity-colors";
 import { ENTITY_ICONS } from "@/lib/constants/entity-icons";
 
 import { DeleteEntityPopover } from "./delete-entity-popover";
-import { useClickableProps } from "@/components/ui/clickable";
 
 export interface ProjectCardRollups {
   goalCount: number;
@@ -76,7 +75,6 @@ export function ProjectCard({
   rollups,
 }: ProjectCardProps) {
   const { t } = useI18n();
-  const router = useRouter();
   const dueState = getProjectDueState(project.due_date);
   const resolvedAreaNames = (() => {
     if (areaNames && areaNames.length > 0) {
@@ -106,20 +104,18 @@ export function ProjectCard({
   return (
     <Card
       className={cn(
-        "group relative cursor-pointer overflow-hidden hover-lift",
+        "group relative overflow-hidden",
         project.is_archived && "opacity-60 grayscale",
       )}
-      onClick={() => {
-        router.push(projectHref);
-      }}
-      {...useClickableProps(() => router.push(projectHref), () => router.prefetch(projectHref))}
     >
       <CardContent className="p-[var(--card-padding-sm)] sm:p-[var(--card-padding)]">
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
               <FolderOpenIcon size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <h3 className="font-heading text-base font-semibold truncate">{project.name}</h3>
+              <h3 className="font-heading text-base font-semibold truncate">
+                <Link href={projectHref} className="inline-block min-h-6 max-w-full truncate align-middle underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">{project.name}</Link>
+              </h3>
               {duplicateIndex != null && duplicateIndex > 1 && (
                 <Badge
                   variant="outline"
@@ -172,19 +168,19 @@ export function ProjectCard({
         <div className="mt-3 flex items-center gap-4 text-sm text-muted-foreground">
           <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.goals")}>
             <ENTITY_ICONS.goal size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{resolvedRollups.goalCount}</span>
+            <span className="sr-only">{t("nav.goals")} </span><span>{resolvedRollups.goalCount}</span>
           </span>
           <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.tasks")}>
             <ENTITY_ICONS.task size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{resolvedRollups.taskCount}</span>
+            <span className="sr-only">{t("nav.tasks")} </span><span>{resolvedRollups.taskCount}</span>
           </span>
           <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.notes")}>
             <ENTITY_ICONS.note size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{resolvedRollups.noteCount}</span>
+            <span className="sr-only">{t("nav.notes")} </span><span>{resolvedRollups.noteCount}</span>
           </span>
           <span className="flex items-center gap-1 whitespace-nowrap" title={t("nav.resources")}>
             <ENTITY_ICONS.resource size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{resolvedRollups.resourceCount}</span>
+            <span className="sr-only">{t("nav.resources")} </span><span>{resolvedRollups.resourceCount}</span>
           </span>
         </div>
 
