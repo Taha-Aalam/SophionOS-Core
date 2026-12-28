@@ -21,7 +21,7 @@ interface ContactListItemProps {
   onEdit?: (contact: Contact) => void;
   onDelete?: (id: string) => void;
   onLogInteraction?: (id: string) => void;
-  onToggleFavorite?: (id: string) => void;
+  onToggleFavorite?: (id: string, favorite: boolean) => void;
 }
 
 export function ContactListItem({
@@ -109,7 +109,7 @@ export function ContactListItem({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => onToggleFavorite?.(contact.id)}
+          onClick={() => onToggleFavorite?.(contact.id, !contact.favorite)}
           aria-label={contact.favorite ? t("contactListItem.removeFromFavorites") : t("contactListItem.addToFavorites")}
         >
           <Star className={cn("size-3.5", contact.favorite && "fill-yellow-400 text-yellow-400")} />

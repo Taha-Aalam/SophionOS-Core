@@ -22,7 +22,7 @@ interface ContactCardProps {
   contact: Contact;
   onEdit?: (contact: Contact) => void;
   onDelete?: (id: string) => void;
-  onToggleFavorite?: (id: string) => void;
+  onToggleFavorite?: (id: string, favorite: boolean) => void;
   onArchive?: (id: string, archive: boolean) => void;
   returnTo?: string;
   returnToChain?: string;
@@ -126,7 +126,7 @@ export function ContactCard({
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => onToggleFavorite?.(contact.id)}
+              onClick={() => onToggleFavorite?.(contact.id, !contact.favorite)}
               aria-label={contact.favorite ? t("contactCard.removeFromFavorites") : t("contactCard.addToFavorites")}
             >
               <Star className={cn("size-3.5", contact.favorite && "fill-yellow-400 text-yellow-400")} />

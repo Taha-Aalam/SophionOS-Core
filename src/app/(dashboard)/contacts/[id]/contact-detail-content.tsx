@@ -259,7 +259,7 @@ export function ContactDetailContent() {
   };
 
   const handleToggleFavorite = () => {
-    toggleFavorite.mutate(contact.id);
+    toggleFavorite.mutate({ id: contact.id, favorite: !contact.favorite });
   };
 
   const handleArchive = () => {

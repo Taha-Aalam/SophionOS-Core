@@ -118,8 +118,8 @@ export function ContactsContent() {
     deleteContact.mutate(id);
   };
 
-  const handleToggleFavorite = (id: string) => {
-    toggleFavorite.mutate(id);
+  const handleToggleFavorite = (id: string, favorite: boolean) => {
+    toggleFavorite.mutate({ id, favorite });
   };
 
   const handleArchive = (id: string, archive: boolean) => {

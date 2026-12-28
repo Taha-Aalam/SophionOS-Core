@@ -472,12 +472,11 @@ export const contactService = {
     if (error) throw new DatabaseError(error.message);
   },
 
-  async toggleFavorite(userId: string, id: string, options?: ServiceOptions): Promise<Contact> {
+  async setFavorite(userId: string, id: string, favorite: boolean, options?: ServiceOptions): Promise<Contact> {
     const sb = options?.supabase ?? createClient();
-    const contact = await this.getById(userId, id, options);
     const { data, error } = await sb
       .from("contacts")
-      .update({ favorite: !contact.favorite })
+      .update({ favorite })
       .eq("user_id", userId)
       .eq("id", id)
       .select(CONTACT_SELECT)

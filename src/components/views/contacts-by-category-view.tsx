@@ -17,7 +17,7 @@ interface ContactsByCategoryViewProps {
   onCreateInSection: (section: ContactCategorySection) => void;
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, favorite: boolean) => void;
   onArchive: (id: string, archive: boolean) => void;
 }
 
@@ -33,7 +33,7 @@ function CollapsibleContactSection({
   onCreateInSection: (section: ContactCategorySection) => void;
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, favorite: boolean) => void;
   onArchive: (id: string, archive: boolean) => void;
 }) {
   const [isOpen, setIsOpen] = useState(true);
