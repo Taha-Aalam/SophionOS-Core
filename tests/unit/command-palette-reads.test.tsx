@@ -30,7 +30,8 @@ vi.mock("@/lib/services/topic.service", () => ({
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  useUIStore.setState({ commandPaletteOpen: false });
+  useUIStore.setState({ commandPaletteOpen: false, commandPaletteIntent: false });
+  list.mockReset();
 });
 
 it("starts list reads on first open and retains the same queries on reopen", async () => {
@@ -49,7 +50,7 @@ it("starts list reads on first open and retains the same queries on reopen", asy
   list.mockImplementation(() => pending.promise);
   fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
   expect(screen.getByPlaceholderText(/Search or create/i)).toBeInTheDocument();
-  expect(list).toHaveBeenCalled();
+  expect(list).toHaveBeenCalledTimes(8);
 
   // Search before even the first list has arrived.
   fireEvent.change(screen.getByPlaceholderText(/Search or create/i), { target: { value: "missing-xyz" } });
@@ -62,4 +63,20 @@ it("starts list reads on first open and retains the same queries on reopen", asy
   await act(async () => { useUIStore.getState().openCommandPalette(); });
   expect(screen.getByPlaceholderText(/Search or create/i)).toBeInTheDocument();
   expect(list).toHaveBeenCalledTimes(firstOpenReads);
+});
+
+it("warms search without opening a dialog and retries just the failed source", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 300_000, retry: false } } });
+  list.mockRejectedValueOnce(new Error("Offline"));
+  render(<QueryClientProvider client={client}><CommandPalette /></QueryClientProvider>);
+  act(() => useUIStore.getState().setCommandPaletteIntent(true));
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(8));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  act(() => useUIStore.getState().openCommandPalette());
+  fireEvent.change(screen.getByPlaceholderText(/Search or create/i), { target: { value: "missing-xyz" } });
+  fireEvent.click(await screen.findByText(/Try again/));
+  await waitFor(() => expect(screen.getByText(/No results/i)).toBeInTheDocument());
+  expect(list).toHaveBeenCalledTimes(9);
 });

@@ -107,7 +107,23 @@ function NavLink({
 export function Sidebar() {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
-  const { isDesktopSidebarOpen, toggleDesktopSidebar, openCommandPalette } = useUIStore();
+  const { isDesktopSidebarOpen, toggleDesktopSidebar, openCommandPalette, setCommandPaletteIntent } = useUIStore();
+  const intentTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(intentTimer.current);
+    setCommandPaletteIntent(false);
+  }, [setCommandPaletteIntent]);
+
+  const prepareSearch = () => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData || !navigator.onLine) return;
+    window.clearTimeout(intentTimer.current);
+    intentTimer.current = window.setTimeout(() => setCommandPaletteIntent(true), 100);
+  };
+  const cancelSearch = () => {
+    window.clearTimeout(intentTimer.current);
+    setCommandPaletteIntent(false);
+  };
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
 
@@ -499,6 +515,10 @@ export function Sidebar() {
           {isDesktopSidebarOpen ? (
             <button
               type="button"
+              onFocus={prepareSearch}
+              onBlur={cancelSearch}
+              onPointerEnter={prepareSearch}
+              onPointerLeave={cancelSearch}
               onClick={openCommandPalette}
               aria-label={t("chrome.search")}
               aria-keyshortcuts="meta+k ctrl+k"
