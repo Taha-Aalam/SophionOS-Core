@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyAreaStatus,
   getAreaRollups,
+  getAreaRollupsById,
   groupAreasByType,
   normalizeAreaType,
 } from "@/lib/utils/areas";
@@ -230,4 +231,23 @@ describe("getAreaRollups", () => {
       resourcesCount: 1,
     });
   });
+});
+
+it("matches per-area rollups including duplicates, unknown areas and primary link precedence", () => {
+  const areas = ["area-1", "area-2", "empty"].map((id) => createArea({ id }));
+  const links = { area_id: "area-1", linkedAreaIds: ["area-2", "outside", "area-2"] };
+  const entities = {
+    goals: [makeGoal(links), makeGoal({ is_completed: true })],
+    projects: [makeProject(links), makeProject({ is_archived: true })],
+    tasks: [makeTask(links), makeTask({ linkedAreaIds: [] }), makeTask({ is_completed: true })],
+    notes: [makeNote(links), makeNote({ status: "archive" })],
+    resources: [makeResource(links), makeResource({ status: "completed" })],
+  };
+
+  for (const requested of [[], areas.slice(0, 1), areas, [...areas, areas[0]]]) {
+    const expected = new Map(requested.map(({ id }) => [
+      id, getAreaRollups({ areaId: id, ...entities }),
+    ]));
+    expect(getAreaRollupsById(requested, entities)).toEqual(expected);
+  }
 });

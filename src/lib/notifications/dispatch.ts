@@ -4,11 +4,13 @@ import { dashboardService } from "@/lib/services/dashboard.service";
 import { composeBriefEmail, type ComposedEmail } from "./compose-brief";
 import {
   hasTerminalDelivery as hasTerminalDeliveryDb,
+  listTerminalDeliveries,
   recordDelivery as recordDeliveryDb,
+  type TerminalDeliveries,
 } from "./delivery-log";
 import { sendBriefEmail } from "./email";
 import { narrateBrief, type NarrationOutcome } from "./narrate";
-import { kindsDueForUser, type NotificationPrefs } from "./schedule";
+import { kindsDueForUser, type NotificationPrefs, type ZonedClock } from "./schedule";
 import { resolveUserEmail } from "./resolve-email";
 import type { BriefKind, DeliveryStatus } from "./types";
 
@@ -31,6 +33,7 @@ export interface BriefDispatchDeps {
     kind: BriefKind;
     localDate: string;
   }) => Promise<boolean>;
+  listTerminalDeliveries?: (userIds: string[], localDate: string) => Promise<TerminalDeliveries>;
   loadToday: (userId: string) => Promise<TodayData>;
   resolveEmail: (userId: string) => Promise<string | null>;
   sendEmail: (args: {
@@ -67,10 +70,50 @@ export interface BriefDispatchResult {
   failures: string[];
 }
 
+// Bound the PostgREST URL (~3.5 KB for 100 Clerk IDs) and keep at most
+// three terminal rows per user per local date in each read.
+const DELIVERY_BATCH_SIZE = 100;
+
+function createDeliveryCheck(deps: BriefDispatchDeps, candidates: { userId: string }[]) {
+  const byDate = new Map<string, TerminalDeliveries>();
+  let batchEnd = 0;
+  let seenTerminal = false;
+
+  return async (index: number, input: Parameters<BriefDispatchDeps["hasTerminalDelivery"]>[0]) => {
+    // A fresh send run doesn't need any speculative queries. Start reading
+    // ahead only once the first already-delivered brief has been observed.
+    if (seenTerminal && deps.listTerminalDeliveries) {
+      if (index >= batchEnd) {
+        batchEnd = index + DELIVERY_BATCH_SIZE;
+        byDate.clear();
+      }
+      const { userId, kind, localDate } = input;
+      if (!byDate.has(localDate)) {
+        const ids = candidates.slice(index, batchEnd).map(c => c.userId);
+        try {
+          byDate.set(localDate, await deps.listTerminalDeliveries(ids, localDate));
+        } catch {
+          // A failed batch falls back to the normal per-candidate checks.
+          byDate.set(localDate, new Map());
+        }
+      }
+      if (byDate.get(localDate)?.get(userId)?.has(kind)) return true;
+    }
+
+    // Only trust positive matches. Check every miss live before sending,
+    // including truncated results and writes made since the batch read.
+    const terminal = await deps.hasTerminalDelivery(input);
+    if (terminal) seenTerminal = true;
+    return terminal;
+  };
+}
+
 export async function runBriefDispatch(
   deps: BriefDispatchDeps,
 ): Promise<BriefDispatchResult> {
   const now = deps.now ?? new Date();
+  // Every candidate in this tick shares the same instant. Never reuse across ticks.
+  const clocks = new Map<string, ZonedClock>();
   const maxSends = deps.maxSendsPerRun ?? MAX_SENDS_PER_RUN;
   const result: BriefDispatchResult = {
     candidates: 0,
@@ -82,11 +125,12 @@ export async function runBriefDispatch(
   };
 
   const candidates = await deps.listNotificationCandidates();
+  const isDelivered = createDeliveryCheck(deps, candidates);
   result.candidates = candidates.length;
 
   let sendAttempts = 0;
 
-  for (const candidate of candidates) {
+  for (const [index, candidate] of candidates.entries()) {
     if (sendAttempts >= maxSends) break;
 
     // Per-candidate isolation: one stale candidate (bad prefs shape, DB
@@ -94,11 +138,10 @@ export async function runBriefDispatch(
     // 500 the endpoint for every other user. The catch records the failure
     // and moves on; the response reports per-candidate outcomes.
     try {
-      const dueList = kindsDueForUser({
-        prefs: candidate.prefs,
-        timezone: candidate.timezone,
-        now,
-      });
+      const dueList = kindsDueForUser(
+        { prefs: candidate.prefs, timezone: candidate.timezone, now },
+        clocks,
+      );
 
       for (const due of dueList) {
         if (sendAttempts >= maxSends) break;
@@ -106,7 +149,7 @@ export async function runBriefDispatch(
 
         let already: boolean;
         try {
-          already = await deps.hasTerminalDelivery({
+          already = await isDelivered(index, {
             userId: candidate.userId,
             kind: due.kind,
             localDate: due.localDate,
@@ -317,6 +360,7 @@ export function createDefaultBriefDispatchDeps(
   return {
     listNotificationCandidates: () => listNotificationCandidates(admin),
     hasTerminalDelivery: (args) => hasTerminalDeliveryDb(admin, args),
+    listTerminalDeliveries: (ids, date) => listTerminalDeliveries(admin, ids, date),
     loadToday: (userId) =>
       dashboardService.getToday(userId, { supabase: admin }),
     resolveEmail: resolveUserEmail,

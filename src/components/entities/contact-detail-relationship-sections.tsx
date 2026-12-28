@@ -33,7 +33,7 @@ import {
   getTaskLinkedGoalIds,
   getTaskLinkedProjectIds,
 } from "@/lib/utils/tasks";
-import { getAreaRollups, groupAreasByType } from "@/lib/utils/areas";
+import { getAreaRollupsById, groupAreasByType } from "@/lib/utils/areas";
 import { encodeReturnTo } from "@/lib/utils/return-to";
 
 // Re-export helpers for test access
@@ -118,27 +118,16 @@ export function ContactDetailRelationshipSections({
   const router = useRouter();
   const areaLookup = React.useMemo(() => buildAreaLookup(allAreas), [allAreas]);
 
-  const areaCountsMap = React.useMemo(() => {
-    const map = new Map<string, { goals: number; projects: number; tasks: number; notes: number; resources: number }>();
-    for (const area of linkedAreas) {
-      const rollups = getAreaRollups({
-        areaId: area.id,
-        goals: allGoals,
-        projects: allProjects,
-        tasks: allTasks,
-        notes: linkedNotes,
-        resources: allResources,
-      });
-      map.set(area.id, {
-        goals: rollups.goalsCount,
-        projects: rollups.projectsCount,
-        tasks: rollups.tasksCount,
-        notes: rollups.notesCount,
-        resources: rollups.resourcesCount,
-      });
-    }
-    return map;
-  }, [linkedAreas, allGoals, allProjects, allTasks, linkedNotes, allResources]);
+  const areaCountsMap = React.useMemo(
+    () => getAreaRollupsById(linkedAreas, {
+      goals: allGoals,
+      projects: allProjects,
+      tasks: allTasks,
+      notes: linkedNotes,
+      resources: allResources,
+    }),
+    [linkedAreas, allGoals, allProjects, allTasks, linkedNotes, allResources],
+  );
 
   const goalAreaIconsMap = React.useMemo(() => {
     const map = new Map<string, (string | null)[]>();
@@ -329,20 +318,7 @@ export function ContactDetailRelationshipSections({
           filteredAreas.length > 0 ? (
             <AreasByTypeView
               groupedAreas={groupAreasByType(filteredAreas)}
-              rollupsByAreaId={
-                new Map(
-                  Array.from(areaCountsMap.entries()).map(([id, counts]) => [
-                    id,
-                    {
-                      goalsCount: counts.goals,
-                      projectsCount: counts.projects,
-                      tasksCount: counts.tasks,
-                      notesCount: counts.notes,
-                      resourcesCount: counts.resources,
-                    },
-                  ]),
-                )
-              }
+              rollupsByAreaId={areaCountsMap}
               onCreateArea={() => {}}
             />
           ) : null
@@ -352,11 +328,11 @@ export function ContactDetailRelationshipSections({
               <AreaCard
                 key={area.id}
                 area={area}
-                goalsCount={areaCountsMap.get(area.id)?.goals ?? 0}
-                projectsCount={areaCountsMap.get(area.id)?.projects ?? 0}
-                tasksCount={areaCountsMap.get(area.id)?.tasks ?? 0}
-                notesCount={areaCountsMap.get(area.id)?.notes ?? 0}
-                resourcesCount={areaCountsMap.get(area.id)?.resources ?? 0}
+                goalsCount={areaCountsMap.get(area.id)?.goalsCount ?? 0}
+                projectsCount={areaCountsMap.get(area.id)?.projectsCount ?? 0}
+                tasksCount={areaCountsMap.get(area.id)?.tasksCount ?? 0}
+                notesCount={areaCountsMap.get(area.id)?.notesCount ?? 0}
+                resourcesCount={areaCountsMap.get(area.id)?.resourcesCount ?? 0}
                 returnTo={returnTo}
                 returnToChain={returnToChain}
               />

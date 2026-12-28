@@ -208,16 +208,33 @@ export function taskMatchesProjectId(task: Task, projectId: string): boolean {
 }
 
 export function getTaskCounts(tasks: Task[]): TaskCounts {
-  return {
-    all: tasks.filter((task) => !task.is_archived).length,
-    calendar: getVisibleTasks(tasks, TASK_VIEW.CALENDAR).length,
-    completed: getVisibleTasks(tasks, TASK_VIEW.COMPLETED).length,
-    focus: getVisibleTasks(tasks, TASK_VIEW.FOCUS).length,
-    inbox: getVisibleTasks(tasks, TASK_VIEW.INBOX).length,
-    overdue: getVisibleTasks(tasks, TASK_VIEW.OVERDUE).length,
-    smartPriority: getVisibleTasks(tasks, TASK_VIEW.SMART_PRIORITY).length,
-    upcoming: getVisibleTasks(tasks, TASK_VIEW.UPCOMING).length,
+  const today = startOfToday().getTime();
+  const counts: TaskCounts = {
+    all: 0, calendar: 0, completed: 0, focus: 0,
+    inbox: 0, overdue: 0, smartPriority: 0, upcoming: 0,
   };
+
+  // Count memberships directly. Only the visible Smart Priority list needs sorting.
+  for (const task of tasks) {
+    if (task.is_archived) continue;
+    counts.all++;
+    if (task.is_completed) {
+      counts.completed++;
+      continue;
+    }
+
+    counts.smartPriority++;
+    if (task.is_focused) counts.focus++;
+    if (task.status === TASK_STATUS.INBOX) counts.inbox++;
+    if (task.due_date) {
+      counts.calendar++;
+      const due = parseDateOnly(task.due_date).getTime();
+      // An invalid date belongs to neither timing filter.
+      if (due < today) counts.overdue++;
+      if (due >= today) counts.upcoming++;
+    }
+  }
+  return counts;
 }
 
 export function getTaskLinkedAreaNames(

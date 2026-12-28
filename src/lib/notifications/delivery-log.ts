@@ -1,6 +1,31 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BriefKind, DeliveryChannel, DeliveryStatus } from "./types";
 
+export type TerminalDeliveries = Map<string, Set<BriefKind>>;
+
+export async function listTerminalDeliveries(
+  supabase: SupabaseClient,
+  userIds: string[],
+  localDate: string,
+): Promise<TerminalDeliveries> {
+  const { data, error } = await supabase
+    .from("notification_deliveries")
+    .select("user_id, kind")
+    .in("user_id", userIds)
+    .eq("local_date", localDate)
+    .eq("channel", "email")
+    .in("status", ["sent", "skipped"]);
+  if (error) throw error;
+
+  const found: TerminalDeliveries = new Map();
+  for (const row of data ?? []) {
+    const kinds = found.get(row.user_id) ?? new Set<BriefKind>();
+    kinds.add(row.kind);
+    found.set(row.user_id, kinds);
+  }
+  return found;
+}
+
 export async function hasTerminalDelivery(
   supabase: SupabaseClient,
   input: {
