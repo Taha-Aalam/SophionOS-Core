@@ -36,6 +36,7 @@ function makeDefaultClient(): any {
       }
       return Promise.resolve({ data: [], error: null });
     }),
+    range: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     ilike: vi.fn().mockReturnThis(),
     single: vi.fn().mockResolvedValue({ data: null, error: null }),

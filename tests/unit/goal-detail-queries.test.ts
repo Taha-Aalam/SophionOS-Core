@@ -17,6 +17,7 @@ function makeSupabase(tables: Record<string, unknown[]>) {
       eq: () => b,
       in: () => b,
       order: () => b,
+      range: () => b,
       maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
       single: async () => ({ data: rows[0] ?? null, error: null }),
       then: (resolve: (value: { data: unknown[]; error: null }) => unknown) =>
@@ -120,6 +121,33 @@ const baseTables = () => ({
 });
 
 describe("serverFetchGoalDetail hydration parity", () => {
+  it("counts direct goal tasks even when their only project is archived", async () => {
+    const tables = baseTables();
+    const supabase = makeSupabase({
+      ...tables,
+      goals: [{ ...tables.goals[0], progress: 37 }],
+      goal_projects: [{ project: { id: "p", is_archived: true } }],
+      task_projects: [{ project_id: "p", task: tables.goal_tasks[0].task }],
+      goal_notes: [], goal_resources: [],
+    });
+    const result = await serverFetchGoalDetail(supabase, "user-1", "goal-one");
+    expect(result.goal.progress).toBe(0);
+  });
+
+  it("counts shared resources only through the linked project", async () => {
+    const tables = baseTables();
+    const resource = { ...tables.goal_resources[0].resource, status: "completed" };
+    const supabase = makeSupabase({
+      ...tables, goal_notes: [],
+      goal_projects: [{ project: { id: "p", is_archived: false } }],
+      goal_resources: [{ resource }],
+      resource_projects: [{ project_id: "p", resource_id: resource.id, resource }],
+    });
+    const result = await serverFetchGoalDetail(supabase, "user-1", "goal-one");
+    expect(result.goal.progress).toBe(50);
+    expect(result.projects[0].progress).toBe(100);
+  });
+
   it("hydrates notes with notebooks, goal, task and area links", async () => {
     const supabase = makeSupabase(baseTables());
     const result = await serverFetchGoalDetail(supabase, "user-1", "goal-one");

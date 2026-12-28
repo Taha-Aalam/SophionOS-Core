@@ -1,5 +1,5 @@
+import { loadProjectItems, goalProgress } from "./project-progress";
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { calculateGoalProgress } from "@/lib/utils/goals"
 import { hydrateProjectRollupCounts } from "@/lib/queries/projects.queries"
 
 const GOAL_SELECT =
@@ -187,157 +187,8 @@ export async function serverFetchGoalDetail(
   // numbers as goal cards on every other surface.
   const goalProjectIds = new Set<string>(rawProjects.map((p) => p.id as string))
 
-  // Live project progress: compute from ALL items belonging to each linked
-  // project (mirrors hydrateGoalProgress in goal.service.ts which queries the
-  // base tables by project_id).
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const projectsWithLiveProgress: any[] = rawProjects.map((p) => p)
-  if (rawProjects.length > 0) {
-    const projectIdsArr = rawProjects.map((p) => p.id as string)
-    const [
-      { data: projTaskRows },
-      { data: projNoteRows },
-      { data: projNoteJunctionRows },
-      { data: projResourceRows },
-    ] = await Promise.all([
-      supabase
-        .from("tasks")
-        .select("project_id, is_completed, is_archived")
-        .in("project_id", projectIdsArr),
-      supabase
-        .from("notes")
-        .select("id, project_id, status, is_archived")
-        .in("project_id", projectIdsArr),
-      supabase
-        .from("note_projects")
-        .select("project_id, note:notes(id, status, is_archived)")
-        .in("project_id", projectIdsArr),
-      supabase
-        .from("resource_projects")
-        .select("project_id, resource:resources(status, is_archived)")
-        .in("project_id", projectIdsArr),
-    ])
-    const projTasks = new Map<string, Array<{ is_completed: boolean; is_archived: boolean }>>()
-    const projNotes = new Map<string, Array<{ id: string; status: string; is_archived: boolean }>>()
-    const projResources = new Map<string, Array<{ status: string; is_archived: boolean }>>()
-    for (const t of (projTaskRows ?? []) as Array<{
-      project_id: string | null
-      is_completed: boolean
-      is_archived: boolean
-    }>) {
-      if (!t.project_id) continue
-      const arr = projTasks.get(t.project_id) ?? []
-      arr.push({ is_completed: t.is_completed, is_archived: t.is_archived })
-      projTasks.set(t.project_id, arr)
-    }
-    const seenNotes = new Map<string, Set<string>>()
-    for (const n of (projNoteRows ?? []) as Array<{
-      id: string
-      project_id: string | null
-      status: string
-      is_archived: boolean
-    }>) {
-      if (!n.project_id) continue
-      const arr = projNotes.get(n.project_id) ?? []
-      const seen = seenNotes.get(n.project_id) ?? new Set<string>()
-      if (!seen.has(n.id)) {
-        arr.push({ id: n.id, status: n.status, is_archived: n.is_archived })
-        seen.add(n.id)
-      }
-      projNotes.set(n.project_id, arr)
-      seenNotes.set(n.project_id, seen)
-    }
-    for (const link of (projNoteJunctionRows ?? []) as Array<{
-      project_id: string
-      note: { id: string; status: string; is_archived: boolean } | { id: string; status: string; is_archived: boolean }[]
-    }>) {
-      const note = Array.isArray(link.note) ? link.note[0] : link.note
-      if (!note) continue
-      const arr = projNotes.get(link.project_id) ?? []
-      const seen = seenNotes.get(link.project_id) ?? new Set<string>()
-      if (!seen.has(note.id)) {
-        arr.push({ id: note.id, status: note.status, is_archived: note.is_archived })
-        seen.add(note.id)
-      }
-      projNotes.set(link.project_id, arr)
-      seenNotes.set(link.project_id, seen)
-    }
-    for (const link of (projResourceRows ?? []) as Array<{
-      project_id: string
-      resource: { status: string; is_archived: boolean } | { status: string; is_archived: boolean }[] | null
-    }>) {
-      const r = Array.isArray(link.resource) ? link.resource[0] : link.resource
-      if (!r) continue
-      const arr = projResources.get(link.project_id) ?? []
-      arr.push({ status: r.status, is_archived: r.is_archived })
-      projResources.set(link.project_id, arr)
-    }
-    for (let i = 0; i < projectsWithLiveProgress.length; i++) {
-      const p = projectsWithLiveProgress[i]
-      const pTasks = (projTasks.get(p.id) ?? []).filter((t) => !t.is_archived)
-      const pNotes = (projNotes.get(p.id) ?? []).filter((n) => !n.is_archived && n.status !== "archive")
-      const pResources = (projResources.get(p.id) ?? []).filter((r) => !r.is_archived)
-      const pTotal = pTasks.length + pNotes.length + pResources.length
-      if (pTotal === 0) continue
-      const pCompleted =
-        pTasks.filter((t) => t.is_completed).length +
-        pNotes.filter((n) => n.status === "completed").length +
-        pResources.filter((r) => r.status === "completed").length
-      projectsWithLiveProgress[i] = { ...p, progress: Math.round((pCompleted / pTotal) * 100) }
-    }
-  }
-
-  // For unlinked items we need each note's set of linked projects to know
-  // whether it is covered by a goal-linked project (matches hydrateGoalProgress).
-  const goalNoteIds = rawNotes.map((n) => n.id as string)
-  const noteProjectIdsByNoteId = new Map<string, Set<string>>()
-  if (goalNoteIds.length > 0) {
-    const { data: noteProjectRows } = await supabase
-      .from("note_projects")
-      .select("note_id, project_id")
-      .in("note_id", goalNoteIds)
-    for (const row of (noteProjectRows ?? []) as Array<{ note_id: string; project_id: string }>) {
-      const set = noteProjectIdsByNoteId.get(row.note_id) ?? new Set<string>()
-      set.add(row.project_id)
-      noteProjectIdsByNoteId.set(row.note_id, set)
-    }
-  }
-
-  const unlinkedTasksForProgress: typeof rawTasks = goalProjectIds.size === 0
-    ? rawTasks
-    : rawTasks.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (t: any) => !t.project_id || !goalProjectIds.has(t.project_id),
-      )
-  const unlinkedNotesForProgress: typeof rawNotes = goalProjectIds.size === 0
-    ? rawNotes
-    : rawNotes.filter(
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (n: any) => {
-          if (n.project_id && goalProjectIds.has(n.project_id)) return false
-          const junctionIds = noteProjectIdsByNoteId.get(n.id)
-          if (junctionIds) {
-            for (const pid of junctionIds) {
-              if (goalProjectIds.has(pid)) return false
-            }
-          }
-          return true
-        },
-      )
-  const unlinkedResourcesForProgress: typeof rawResources = goalProjectIds.size === 0
-    ? rawResources
-    : rawResources.filter((r) => {
-        const rProjectIds = r.linkedProjectIds ?? [];
-        return !rProjectIds.some((pId: string) => goalProjectIds.has(pId));
-      })
-
-  const liveProgress = calculateGoalProgress(
-    goal,
-    projectsWithLiveProgress,
-    unlinkedTasksForProgress,
-    unlinkedNotesForProgress,
-    unlinkedResourcesForProgress,
-  )
+  const items = await loadProjectItems(supabase, [...goalProjectIds])
+  const liveProgress = goalProgress(goal, items, rawProjects, rawTasks, rawNotes, rawResources)
 
   // Active rollup counts (mirrors hydrateGoalRollupCounts in goal.service.ts).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -385,7 +236,7 @@ export async function serverFetchGoalDetail(
     linkedGoalIds: goalsByProjectId.get(p.id) ?? [goalId],
   }))
   const projectsWithAreas = await hydrateProjectAreaIds(supabase, projectsWithLinkedGoals)
-  const projects = await hydrateProjectRollupCounts(supabase, projectsWithAreas)
+  const projects = await hydrateProjectRollupCounts(supabase, projectsWithAreas, items)
 
   // Hydrate notes + resources to the same shape as the client services so the
   // SSR first paint matches the forced client refetch (no bubbles popping in).

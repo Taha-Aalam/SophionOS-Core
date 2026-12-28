@@ -1,8 +1,8 @@
+import { loadProjectItems, goalProgress } from "../queries/project-progress";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "../supabase/client";
 import type { CreateGoalInput, Goal, Note, Project, Resource, Task, UpdateGoalInput } from "../types/domain.types";
 import {
-  calculateGoalProgress,
   goalMatchesAreaId,
   getGoalLinkedAreaIds,
   type GoalStatusFilter,
@@ -139,7 +139,7 @@ async function hydrateGoalAreaLinks(goals: Goal[], sb: SupabaseClient): Promise<
   }));
 }
 
-async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<Goal[]> {
+export async function hydrateGoalProgress<T extends Pick<Goal, "id" | "is_completed" | "progress">>(goals: T[], sb: SupabaseClient): Promise<T[]> {
   if (goals.length === 0) {
     return goals;
   }
@@ -158,7 +158,7 @@ async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<G
       .in("goal_id", goalIds),
     sb
       .from("goal_tasks")
-      .select("goal_id, task:tasks(is_completed, is_archived, project_id)")
+      .select("goal_id, task:tasks(id, is_completed, is_archived, project_id)")
       .in("goal_id", goalIds),
     sb
       .from("goal_notes")
@@ -176,11 +176,10 @@ async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<G
   if (resourceError) throw new DatabaseError(resourceError.message);
 
   type ProjectEntry = Pick<Project, "is_archived" | "status" | "progress"> & { id: string };
-  type TaskEntry = Pick<Task, "is_archived" | "is_completed" | "project_id">;
+  type TaskEntry = Pick<Task, "id" | "is_archived" | "is_completed" | "project_id">;
   type NoteEntry = Pick<Note, "is_archived" | "status"> & { id: string; project_id: string | null };
   type ResourceEntry = Pick<Resource, "is_archived" | "status"> & {
     id: string;
-    linkedProjectIds: string[];
   };
 
   const projectsByGoalId = new Map<string, ProjectEntry[]>();
@@ -203,6 +202,7 @@ async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<G
     if (!t) continue;
     const current = tasksByGoalId.get(link.goal_id) ?? [];
     current.push({
+      id: t.id,
       is_archived: t.is_archived,
       is_completed: t.is_completed,
       project_id: t.project_id,
@@ -233,54 +233,8 @@ async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<G
       id: r.id,
       is_archived: r.is_archived,
       status: r.status as Resource["status"],
-      linkedProjectIds: [],
     });
     resourcesByGoalId.set(link.goal_id, current);
-  }
-
-  // For goal-linked resources: fetch their resource_projects junction entries
-  // to detect which goal projects they belong to (for unlinked-item filtering).
-  const allResourceIds = [...resourcesByGoalId.values()].flat().map((r) => r.id);
-  const resourceProjectIdsByResourceId = new Map<string, Set<string>>();
-  if (allResourceIds.length > 0) {
-    const { data: resourceProjectData, error: resourceProjectError } = await sb
-      .from("resource_projects")
-      .select("resource_id, project_id")
-      .in("resource_id", allResourceIds);
-    if (resourceProjectError && resourceProjectError.code !== "42P01") {
-      throw new DatabaseError(resourceProjectError.message);
-    }
-    for (const row of resourceProjectData ?? []) {
-      const set = resourceProjectIdsByResourceId.get(row.resource_id) ?? new Set<string>();
-      set.add(row.project_id);
-      resourceProjectIdsByResourceId.set(row.resource_id, set);
-    }
-    for (const entries of resourcesByGoalId.values()) {
-      for (const entry of entries) {
-        entry.linkedProjectIds = Array.from(
-          resourceProjectIdsByResourceId.get(entry.id) ?? [],
-        );
-      }
-    }
-  }
-
-  // For goal-linked notes: fetch their note_projects junction entries to detect
-  // which goal projects they belong to (for unlinked-item filtering below).
-  const allNoteIds = [...notesByGoalId.values()].flat().map((n) => n.id);
-  const noteProjectIdsByNoteId = new Map<string, Set<string>>();
-  if (allNoteIds.length > 0) {
-    const { data: noteProjectData, error: noteProjectError } = await sb
-      .from("note_projects")
-      .select("note_id, project_id")
-      .in("note_id", allNoteIds);
-    if (noteProjectError && noteProjectError.code !== "42P01") {
-      throw new DatabaseError(noteProjectError.message);
-    }
-    for (const row of noteProjectData ?? []) {
-      const set = noteProjectIdsByNoteId.get(row.note_id) ?? new Set<string>();
-      set.add(row.project_id);
-      noteProjectIdsByNoteId.set(row.note_id, set);
-    }
   }
 
   // Collect all project IDs across every goal being processed, then fetch ALL
@@ -291,159 +245,17 @@ async function hydrateGoalProgress(goals: Goal[], sb: SupabaseClient): Promise<G
     ...new Set([...projectsByGoalId.values()].flat().map((p) => p.id)),
   ];
 
-  type ProjectItemTask = { is_completed: boolean; is_archived: boolean };
-  type ProjectItemNote = { id: string; status: string; is_archived: boolean };
-  type ProjectItemResource = { status: string; is_archived: boolean };
+  const items = await loadProjectItems(sb, allGoalProjectIds);
 
-  const projectTasksByProjectId = new Map<string, ProjectItemTask[]>();
-  const projectNotesByProjectId = new Map<string, ProjectItemNote[]>();
-  const projectResourcesByProjectId = new Map<string, ProjectItemResource[]>();
-
-  if (allGoalProjectIds.length > 0) {
-    const [
-      { data: allProjTasks, error: projTaskError },
-      { data: allProjDirectNotes, error: projNoteError },
-      { data: allProjNoteJunctions, error: projNoteJunctionError },
-      { data: allProjResources, error: projResourceError },
-    ] = await Promise.all([
-      sb
-        .from("tasks")
-        .select("project_id, is_completed, is_archived")
-        .in("project_id", allGoalProjectIds),
-      sb
-        .from("notes")
-        .select("id, project_id, status, is_archived")
-        .in("project_id", allGoalProjectIds),
-      sb
-        .from("note_projects")
-        .select("project_id, note:notes(id, status, is_archived)")
-        .in("project_id", allGoalProjectIds),
-      sb
-        .from("resource_projects")
-        .select("project_id, resource:resources(status, is_archived)")
-        .in("project_id", allGoalProjectIds),
-    ]);
-
-    if (projTaskError) throw new DatabaseError(projTaskError.message);
-    if (projNoteError) throw new DatabaseError(projNoteError.message);
-    if (projResourceError) throw new DatabaseError(projResourceError.message);
-    if (projNoteJunctionError && projNoteJunctionError.code !== "42P01") {
-      throw new DatabaseError(projNoteJunctionError.message);
-    }
-
-    for (const t of allProjTasks ?? []) {
-      if (!t.project_id) continue;
-      const arr = projectTasksByProjectId.get(t.project_id) ?? [];
-      arr.push({ is_completed: t.is_completed, is_archived: t.is_archived });
-      projectTasksByProjectId.set(t.project_id, arr);
-    }
-
-    // Build projectNotesByProjectId: first from direct FK, then from junction entries.
-    // Track seen note IDs per project to avoid double-counting.
-    const seenNotesByProject = new Map<string, Set<string>>();
-    for (const n of allProjDirectNotes ?? []) {
-      if (!n.project_id) continue;
-      const arr = projectNotesByProjectId.get(n.project_id) ?? [];
-      const seen = seenNotesByProject.get(n.project_id) ?? new Set<string>();
-      if (!seen.has(n.id)) {
-        arr.push({ id: n.id, status: n.status as string, is_archived: n.is_archived });
-        seen.add(n.id);
-      }
-      projectNotesByProjectId.set(n.project_id, arr);
-      seenNotesByProject.set(n.project_id, seen);
-    }
-    for (const jlink of allProjNoteJunctions ?? []) {
-      const note = Array.isArray(jlink.note) ? jlink.note[0] : jlink.note;
-      if (!note || !jlink.project_id) continue;
-      const arr = projectNotesByProjectId.get(jlink.project_id) ?? [];
-      const seen = seenNotesByProject.get(jlink.project_id) ?? new Set<string>();
-      if (!seen.has(note.id)) {
-        arr.push({ id: note.id, status: note.status as string, is_archived: note.is_archived });
-        seen.add(note.id);
-      }
-      projectNotesByProjectId.set(jlink.project_id, arr);
-      seenNotesByProject.set(jlink.project_id, seen);
-    }
-
-    for (const link of allProjResources ?? []) {
-      const resource = Array.isArray(link.resource) ? link.resource[0] : link.resource;
-      if (!resource || !link.project_id) continue;
-      const arr = projectResourcesByProjectId.get(link.project_id) ?? [];
-      arr.push({ status: resource.status as string, is_archived: resource.is_archived });
-      projectResourcesByProjectId.set(link.project_id, arr);
-    }
-  }
-
-  return goals.map((goal) => {
-    const goalProjects = projectsByGoalId.get(goal.id) ?? [];
-    const goalProjectIds = new Set(goalProjects.map((p) => p.id));
-
-    const allTasks = tasksByGoalId.get(goal.id) ?? [];
-    const allNotes = notesByGoalId.get(goal.id) ?? [];
-    const allResources = resourcesByGoalId.get(goal.id) ?? [];
-
-    // Compute live progress for each project from ALL its items (not just goal-linked
-    // ones). This mirrors buildProjectCompletionStats used by project cards in the UI.
-    const goalProjectsWithLiveProgress = goalProjects.map((p) => {
-      const pTasks = (projectTasksByProjectId.get(p.id) ?? []).filter((t) => !t.is_archived);
-      const pNotes = (projectNotesByProjectId.get(p.id) ?? []).filter(
-        (n) => !n.is_archived && n.status !== "archive",
-      );
-      const pResources = (projectResourcesByProjectId.get(p.id) ?? []).filter(
-        (r) => !r.is_archived,
-      );
-      const pTotal = pTasks.length + pNotes.length + pResources.length;
-      if (pTotal === 0) {
-        return p;
-      }
-      const pCompleted =
-        pTasks.filter((t) => t.is_completed).length +
-        pNotes.filter((n) => n.status === "completed").length +
-        pResources.filter((r) => r.status === "completed").length;
-      return { ...p, progress: Math.round((pCompleted / pTotal) * 100) };
-    });
-
-    // "Unlinked" items: goal-linked items NOT covered by any goal-linked project.
-    // These count directly in the goal's own progress (not through a project).
-    const unlinkedTasks =
-      goalProjectIds.size === 0
-        ? allTasks
-        : allTasks.filter((t) => !t.project_id || !goalProjectIds.has(t.project_id));
-
-    const unlinkedNotes =
-      goalProjectIds.size === 0
-        ? allNotes
-        : allNotes.filter((n) => {
-            if (n.project_id && goalProjectIds.has(n.project_id)) return false;
-            const junctionIds = noteProjectIdsByNoteId.get(n.id);
-            if (junctionIds) {
-              for (const pid of junctionIds) {
-                if (goalProjectIds.has(pid)) return false;
-              }
-            }
-            return true;
-          });
-
-    const unlinkedResources =
-      goalProjectIds.size === 0
-        ? allResources
-        : allResources.filter(
-            (r) =>
-              r.linkedProjectIds.length === 0 ||
-              !r.linkedProjectIds.some((pid) => goalProjectIds.has(pid)),
-          );
-
-    return {
-      ...goal,
-      progress: calculateGoalProgress(
-        goal,
-        goalProjectsWithLiveProgress,
-        unlinkedTasks,
-        unlinkedNotes,
-        unlinkedResources,
-      ),
-    };
-  });
+  return goals.map(goal => ({
+    ...goal,
+    progress: goalProgress(
+      goal, items, projectsByGoalId.get(goal.id) ?? [],
+      tasksByGoalId.get(goal.id) ?? [],
+      notesByGoalId.get(goal.id) ?? [],
+      resourcesByGoalId.get(goal.id) ?? [],
+    ),
+  }));
 }
 
 export interface GoalProgressSummaryRow {
