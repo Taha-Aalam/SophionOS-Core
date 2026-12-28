@@ -31,6 +31,7 @@ import { decodeReturnTo, popReturnToHref } from "@/lib/utils/return-to";
 import { useEscapeBack } from "@/lib/hooks/use-escape-back";
 
 const Metadata = memo(NoteMetadataPanel);
+const EMPTY_OPTIONS: never[] = [];
 
 function parseMultiValue(param: string | null): string[] {
   if (!param) return [];
@@ -62,9 +63,17 @@ export default function NewNotePage() {
   const noteTypes = useNoteTypes();
   const topics = useTopics();
   const notebookOptions = useNotebooks();
-  const lookups = [areas, goals, projects, tasks, noteTypes, topics, notebookOptions];
-  const loading = lookups.some((query) => query.isLoading);
-  const failed = lookups.filter((query) => query.isError);
+  const lookups = [
+    { label: t("nav.areas"), query: areas },
+    { label: t("nav.goals"), query: goals },
+    { label: t("nav.projects"), query: projects },
+    { label: t("nav.tasks"), query: tasks },
+    { label: t("noteMetadataPanel.type"), query: noteTypes },
+    { label: t("nav.topics"), query: topics },
+    { label: t("noteMetadataPanel.notebooks"), query: notebookOptions },
+  ];
+  const loading = lookups.filter(({ query }) => query.isLoading);
+  const failed = lookups.filter(({ query }) => query.isError);
   const saving = createNote.isPending || navigating;
 
   const [name, setName] = useState("");
@@ -197,46 +206,53 @@ export default function NewNotePage() {
         <aside className="rounded-lg border p-4">
           {failed.length > 0 && (
             <div role="alert" className="mb-3 text-sm text-destructive">
-              {t("error.title")}{" "}
-              <Button size="sm" variant="outline" onClick={() => failed.forEach((query) => void query.refetch())}>
+              {t("error.title")} · {failed.map(({ label }) => label).join(", ")}{" "}
+              <Button size="sm" variant="outline" onClick={() => failed.forEach(({ query }) => void query.refetch())}>
                 {t("action.retry")}
               </Button>
             </div>
           )}
-          {loading ? (
-            <Skeleton className="h-96" role="status" aria-label={t("action.loading")} />
-          ) : (
-            <Metadata
-              areas={areas.data ?? []}
-              goals={goals.data ?? []}
-              projects={projects.data ?? []}
-              tasks={tasks.data ?? []}
-              noteTypes={noteTypes.data ?? []}
-              topics={topics.data ?? []}
-              topicId={topicId}
-              onTopicIdChange={changeTopic}
-              status={status}
-              type={type}
-              notebooks={notebooks}
-              notebookOptions={notebookOptions.data ?? []}
-              areaIds={areaIds}
-              goalIds={goalIds}
-              projectIds={projectIds}
-              taskIds={taskIds}
-              favorite={favorite}
-              pin={pin}
-              onStatusChange={setStatus}
-              onTypeChange={setType}
-              onNotebooksChange={setNotebooks}
-              onAreaIdsChange={setAreaIds}
-              onGoalIdsChange={setGoalIds}
-              onProjectIdsChange={setProjectIds}
-              onTaskIdsChange={setTaskIds}
-              onFavoriteChange={setFavorite}
-              onPinChange={setPin}
-              disabled={saving}
-            />
+          {loading.length > 0 && (
+            <p role="status" className="mb-3 text-sm text-muted-foreground">
+              {t("action.loading")} {loading.map(({ label }) => label).join(", ")}
+            </p>
           )}
+          <Metadata
+            pendingAreas={!areas.data}
+            pendingGoals={!goals.data}
+            pendingProjects={!projects.data}
+            pendingTasks={!tasks.data}
+            pendingTypes={!noteTypes.data}
+            pendingNotebooks={!notebookOptions.data}
+            areas={areas.data ?? EMPTY_OPTIONS}
+            goals={goals.data ?? EMPTY_OPTIONS}
+            projects={projects.data ?? EMPTY_OPTIONS}
+            tasks={tasks.data ?? EMPTY_OPTIONS}
+            noteTypes={noteTypes.data ?? EMPTY_OPTIONS}
+            topics={topics.data ?? EMPTY_OPTIONS}
+            topicId={topicId}
+            onTopicIdChange={changeTopic}
+            status={status}
+            type={type}
+            notebooks={notebooks}
+            notebookOptions={notebookOptions.data ?? EMPTY_OPTIONS}
+            areaIds={areaIds}
+            goalIds={goalIds}
+            projectIds={projectIds}
+            taskIds={taskIds}
+            favorite={favorite}
+            pin={pin}
+            onStatusChange={setStatus}
+            onTypeChange={setType}
+            onNotebooksChange={setNotebooks}
+            onAreaIdsChange={setAreaIds}
+            onGoalIdsChange={setGoalIds}
+            onProjectIdsChange={setProjectIds}
+            onTaskIdsChange={setTaskIds}
+            onFavoriteChange={setFavorite}
+            onPinChange={setPin}
+            disabled={saving}
+          />
         </aside>
       </div>
     </div>

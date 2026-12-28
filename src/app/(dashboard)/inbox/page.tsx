@@ -361,7 +361,7 @@ interface InboxProjectRowProps {
     linkedAreaIds?: string[];
   }[];
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -402,7 +402,7 @@ function InboxProjectRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -432,7 +432,7 @@ interface InboxTaskRowProps {
   }[];
   projectOptions: { id: string; name: string }[];
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -474,7 +474,7 @@ function InboxTaskRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -510,7 +510,7 @@ interface InboxNoteRowProps {
   projectGoalIdsMap: Map<string, string[]>;
   taskGoalIdsMap: Map<string, string[]>;
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -560,7 +560,7 @@ function InboxNoteRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -600,7 +600,7 @@ interface InboxResourceRowProps {
   projectGoalIdsMap: Map<string, string[]>;
   taskGoalIdsMap: Map<string, string[]>;
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -650,7 +650,7 @@ function InboxResourceRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -694,12 +694,26 @@ export default function InboxPage() {
   const { data: inboxTasks, isLoading: tasksLoading, isError: tasksError, refetch: refetchTasks } = useInboxTasks();
   const { data: inboxNotes = [], isLoading: notesLoading, isError: notesError, refetch: refetchNotes } = useInboxNotes();
   const { data: inboxResources = [], isLoading: resourcesLoading, isError: resourcesError, refetch: refetchResources } = useInboxResources();
-  const { data: allAreas } = useAreas();
-  const { data: allProjects } = useProjects({ status: "all" });
-  const { data: allTopics } = useTopics();
-  const { data: allGoals = [] } = useGoals({ status: "all" });
-  const { data: allTasks = [] } = useTasks();
-  const { data: allNotebooks = [] } = useNotebooks();
+  const areas = useAreas();
+  const goals = useGoals({ status: "all" });
+  const projects = useProjects({ status: "all" });
+  const topics = useTopics();
+  const tasks = useTasks();
+  const notebooks = useNotebooks();
+  const { data: allAreas } = areas;
+  const { data: allGoals = [] } = goals;
+  const { data: allProjects } = projects;
+  const { data: allTopics } = topics;
+  const { data: allTasks = [] } = tasks;
+  const { data: allNotebooks = [] } = notebooks;
+
+  // Process forms validate selected IDs against their options. Missing
+  // options would silently drop existing relationships on save.
+  const projectReady = !!(areas.data && goals.data);
+  const taskReady = projectReady && !!projects.data;
+  const linksReady = taskReady && !!tasks.data;
+  const noteReady = linksReady && !!notebooks.data;
+  const resourceReady = linksReady && !!topics.data;
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -793,6 +807,13 @@ export default function InboxPage() {
   // again (debounced) after every successful mutation. No page-level
   // backfill trigger is needed here.
 
+  const failedOptions = [
+    { label: t("nav.areas"), query: areas },
+    { label: t("nav.goals"), query: goals },
+    { label: t("nav.projects"), query: projects },
+    { label: t("nav.topics"), query: topics },
+    { label: t("noteMetadataPanel.notebooks"), query: notebooks },
+  ].filter(({ query }) => query.isError && !query.data);
   const failed = [
     { label: t("nav.projects"), error: projectsError, retry: refetchProjects },
     { label: t("nav.tasks"), error: tasksError, retry: refetchTasks },
@@ -823,9 +844,17 @@ export default function InboxPage() {
       <div className="flex flex-col gap-6 py-6">
         {failed.length > 0 && (
           <ErrorState
-            message={failed.map((section) => section.label).join(", ")}
+            message={[t("error.message"), failed.map((section) => section.label).join(", ")].join(" ")}
             onRetry={() => failed.forEach((section) => void section.retry())}
           />
+        )}
+        {totalCount > 0 && failedOptions.length > 0 && (
+          <div role="alert" className="text-sm">
+            {t("error.title")} · {failedOptions.map(({ label }) => label).join(", ")}{" "}
+            <Button variant="outline" size="sm" onClick={() => failedOptions.forEach(({ query }) => void query.refetch())}>
+              {t("action.retry")}
+            </Button>
+          </div>
         )}
         {!isLoading && failed.length === 0 && totalCount === 0 && (
           <EmptyState
@@ -850,7 +879,7 @@ export default function InboxPage() {
                   areaOptions={areaOptions}
                   goalOptions={goalOptions}
                   expanded={expandedId === project.id}
-                  onExpand={() => setExpandedId(project.id)}
+                  onExpand={projectReady ? () => setExpandedId(project.id) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -875,7 +904,7 @@ export default function InboxPage() {
                   goalOptions={goalOptions}
                   projectOptions={projectOptions}
                   expanded={expandedId === task.id}
-                  onExpand={() => setExpandedId(task.id)}
+                  onExpand={taskReady ? () => setExpandedId(task.id) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -908,7 +937,7 @@ export default function InboxPage() {
                   projectGoalIdsMap={projectGoalIdsMap}
                   taskGoalIdsMap={taskGoalIdsMap}
                   expanded={expandedId === note.id}
-                  onExpand={() => setExpandedId(note.id)}
+                  onExpand={noteReady ? () => setExpandedId(note.id) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -941,7 +970,7 @@ export default function InboxPage() {
                   projectGoalIdsMap={projectGoalIdsMap}
                   taskGoalIdsMap={taskGoalIdsMap}
                   expanded={expandedId === resource.id}
-                  onExpand={() => setExpandedId(resource.id)}
+                  onExpand={resourceReady ? () => setExpandedId(resource.id) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}

@@ -57,12 +57,3 @@ export async function serverFetchNoteByIdentifier(
   if (!note) return null
   return hydrateNoteLinks(supabase, note)
 }
-
-export async function serverFetchNoteTypes(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase
-    .from("note_types")
-    .select("id, name, slug")
-    .eq("user_id", userId)
-    .order("name", { ascending: true })
-  return data ?? []
-}

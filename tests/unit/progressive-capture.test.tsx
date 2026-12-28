@@ -5,7 +5,8 @@ import { expect, it, vi } from "vitest";
 import NewNotePage from "@/app/(dashboard)/notes/new/page";
 import InboxPage from "@/app/(dashboard)/inbox/page";
 
-const { push, create, retry, pending } = vi.hoisted(() => ({
+const { push, create, retry, pending, projects } = vi.hoisted(() => ({
+  projects: vi.fn(() => ({ isLoading: true })),
   push: vi.fn(),
   create: vi.fn(),
   retry: vi.fn(),
@@ -27,7 +28,7 @@ vi.mock("@/lib/services/area.service", () => ({ areaService: { list: pending } }
 vi.mock("@/lib/services/goal.service", () => ({ goalService: { list: pending } }));
 vi.mock("@/lib/services/topic.service", () => ({ topicService: { list: pending } }));
 vi.mock("@/lib/hooks/use-inbox", () => ({
-  useInboxProjects: () => ({ isLoading: true }),
+  useInboxProjects: projects,
   useInboxTasks: () => ({ data: [] }),
   useInboxNotes: () => ({ data: [{ id: "n", name: "Available note", created_at: new Date().toISOString() }] }),
   useInboxResources: () => ({ isError: true, refetch: retry }),
@@ -38,6 +39,7 @@ it("keeps the draft through a failed write and navigates before refreshes finish
   vi.spyOn(client, "invalidateQueries").mockImplementation(pending);
   create.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ id: "n", slug: "draft" });
   render(<QueryClientProvider client={client}><NewNotePage /></QueryClientProvider>);
+  expect(screen.getByRole("button", { name: "Favorite" })).toBeEnabled();
   const title = screen.getByPlaceholderText("Note title");
   fireEvent.change(title, { target: { value: "Draft" } });
   const save = screen.getByRole("button", { name: "Save Note" });
@@ -52,9 +54,12 @@ it("keeps the draft through a failed write and navigates before refreshes finish
   expect(client.invalidateQueries).toHaveBeenCalled();
 });
 
-it("keeps ready inbox sections usable while another loads or fails", () => {
+it.each([true, false])("keeps ready inbox rows on partial failure (projects loading %s)", (isLoading) => {
+  retry.mockClear();
+  projects.mockReturnValue({ isLoading });
   render(<QueryClientProvider client={new QueryClient()}><InboxPage /></QueryClientProvider>);
   expect(screen.getByText("Available note")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Process" })).toBeDisabled();
   expect(screen.queryByText("Inbox zero")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(retry).toHaveBeenCalledOnce();
