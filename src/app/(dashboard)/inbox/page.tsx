@@ -17,7 +17,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/views/empty-state";
 import { ErrorState } from "@/components/views/error-state";
-import { BADGE_COLOR } from "@/lib/constants/entity-colors";
 import { DownloadIcon } from "@/components/icons";
 import { ENTITY_ICONS } from "@/lib/constants/entity-icons";
 import { useAreas } from "@/lib/hooks/use-areas";
@@ -322,23 +321,21 @@ function ProjectProcessForm({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <Badge
-          variant="secondary"
-          className={cn("gap-1", BADGE_COLOR.orange)}
-        >
-          <PROJECT_ICON size={12} aria-hidden="true" /> {t("page.project")}
-        </Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p className="min-w-40 flex-1 text-xs leading-relaxed text-muted-foreground">
+          {t("inbox.projectHint")}
+        </p>
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
-            className="h-8 text-xs"
+            className="min-h-11 text-xs sm:min-h-8"
+            aria-label={`${t("inboxTaskProcessForm.process")} ${project.name}`}
             onClick={handleSave}
             disabled={updateProject.isPending}
           >
             {t("inboxTaskProcessForm.process")}
           </Button>
-          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="min-h-11 text-xs sm:min-h-8" onClick={onClose}>
             {t("action.cancel")}
           </Button>
         </div>
@@ -382,31 +379,24 @@ function InboxProjectRow({
       )}
     >
       <div className="flex items-center gap-3">
-        <Badge
-          variant="secondary"
-          className={cn("shrink-0 gap-1", BADGE_COLOR.orange)}
-        >
-          <PROJECT_ICON size={12} aria-hidden="true" /> {t("page.project2")}
-        </Badge>
-
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{project.name}</span>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="text-xs text-muted-foreground">{relativeTime(project.created_at)}</span>
-          {expanded ? (
-            <button
-              onClick={onCollapse}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-              aria-label={t("action.cancel")}
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
-              {t("inboxTaskProcessForm.process")}
-            </Button>
-          )}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium wrap-anywhere">{project.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {relativeTime(project.created_at)}
+          </p>
         </div>
+        {!expanded && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 text-xs sm:min-h-8"
+            onClick={onExpand}
+            disabled={!onExpand}
+            aria-label={`${t("inboxTaskProcessForm.process")} ${project.name}`}
+          >
+            {t("inboxTaskProcessForm.process")}
+          </Button>
+        )}
       </div>
 
       {expanded && (
@@ -454,31 +444,24 @@ function InboxTaskRow({
       )}
     >
       <div className="flex items-center gap-3">
-        <Badge
-          variant="secondary"
-          className={cn("shrink-0 gap-1", BADGE_COLOR.blue)}
-        >
-          <TASK_ICON size={12} aria-hidden="true" /> {t("inboxTaskProcessForm.task")}
-        </Badge>
-
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{task.name}</span>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <span className="text-xs text-muted-foreground">{relativeTime(task.created_at)}</span>
-          {expanded ? (
-            <button
-              onClick={onCollapse}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-              aria-label={t("action.cancel")}
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
-              {t("inboxTaskProcessForm.process")}
-            </Button>
-          )}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium wrap-anywhere">{task.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {relativeTime(task.created_at)}
+          </p>
         </div>
+        {!expanded && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 text-xs sm:min-h-8"
+            onClick={onExpand}
+            disabled={!onExpand}
+            aria-label={`${t("inboxTaskProcessForm.process")} ${task.name}`}
+          >
+            {t("inboxTaskProcessForm.process")}
+          </Button>
+        )}
       </div>
 
       {expanded && (
@@ -537,34 +520,25 @@ function InboxNoteRow({
       )}
     >
       <div className="flex items-center gap-3">
-        <Badge
-          variant="secondary"
-          className={cn("shrink-0 gap-1", BADGE_COLOR.purple)}
-        >
-          <NOTE_ICON size={12} aria-hidden="true" /> {t("noteInboxProcessForm.note")}
-        </Badge>
-
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{note.name}</span>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {areaName && (
-            <span className="hidden text-xs text-muted-foreground sm:block">{areaName}</span>
-          )}
-          <span className="text-xs text-muted-foreground">{relativeTime(note.created_at)}</span>
-          {expanded ? (
-            <button
-              onClick={onCollapse}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-              aria-label={t("action.cancel")}
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
-              {t("inboxTaskProcessForm.process")}
-            </Button>
-          )}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium wrap-anywhere">{note.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {areaName && <span className="hidden sm:inline">{areaName} · </span>}
+            {relativeTime(note.created_at)}
+          </p>
         </div>
+        {!expanded && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 text-xs sm:min-h-8"
+            onClick={onExpand}
+            disabled={!onExpand}
+            aria-label={`${t("inboxTaskProcessForm.process")} ${note.name}`}
+          >
+            {t("inboxTaskProcessForm.process")}
+          </Button>
+        )}
       </div>
 
       {expanded && (
@@ -627,34 +601,25 @@ function InboxResourceRow({
       )}
     >
       <div className="flex items-center gap-3">
-        <Badge
-          variant="secondary"
-          className={cn("shrink-0 gap-1", BADGE_COLOR.green)}
-        >
-          <RESOURCE_ICON size={12} aria-hidden="true" /> {t("page.resource")}
-        </Badge>
-
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{resource.name}</span>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {areaName && (
-            <span className="hidden text-xs text-muted-foreground sm:block">{areaName}</span>
-          )}
-          <span className="text-xs text-muted-foreground">{relativeTime(resource.created_at)}</span>
-          {expanded ? (
-            <button
-              onClick={onCollapse}
-              className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-              aria-label={t("action.cancel")}
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
-              {t("inboxTaskProcessForm.process")}
-            </Button>
-          )}
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-medium wrap-anywhere">{resource.name}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {areaName && <span className="hidden sm:inline">{areaName} · </span>}
+            {relativeTime(resource.created_at)}
+          </p>
         </div>
+        {!expanded && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="min-h-11 text-xs sm:min-h-8"
+            onClick={onExpand}
+            disabled={!onExpand}
+            aria-label={`${t("inboxTaskProcessForm.process")} ${resource.name}`}
+          >
+            {t("inboxTaskProcessForm.process")}
+          </Button>
+        )}
       </div>
 
       {expanded && (
@@ -878,8 +843,8 @@ export default function InboxPage() {
                   project={project}
                   areaOptions={areaOptions}
                   goalOptions={goalOptions}
-                  expanded={expandedId === project.id}
-                  onExpand={projectReady ? () => setExpandedId(project.id) : undefined}
+                  expanded={expandedId === `project:${project.id}`}
+                  onExpand={projectReady ? () => setExpandedId(`project:${project.id}`) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -903,8 +868,8 @@ export default function InboxPage() {
                   areaOptions={areaOptions}
                   goalOptions={goalOptions}
                   projectOptions={projectOptions}
-                  expanded={expandedId === task.id}
-                  onExpand={taskReady ? () => setExpandedId(task.id) : undefined}
+                  expanded={expandedId === `task:${task.id}`}
+                  onExpand={taskReady ? () => setExpandedId(`task:${task.id}`) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -936,8 +901,8 @@ export default function InboxPage() {
                   notebookOptions={allNotebooks}
                   projectGoalIdsMap={projectGoalIdsMap}
                   taskGoalIdsMap={taskGoalIdsMap}
-                  expanded={expandedId === note.id}
-                  onExpand={noteReady ? () => setExpandedId(note.id) : undefined}
+                  expanded={expandedId === `note:${note.id}`}
+                  onExpand={noteReady ? () => setExpandedId(`note:${note.id}`) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
@@ -969,8 +934,8 @@ export default function InboxPage() {
                   topicOptions={topicOptions}
                   projectGoalIdsMap={projectGoalIdsMap}
                   taskGoalIdsMap={taskGoalIdsMap}
-                  expanded={expandedId === resource.id}
-                  onExpand={resourceReady ? () => setExpandedId(resource.id) : undefined}
+                  expanded={expandedId === `resource:${resource.id}`}
+                  onExpand={resourceReady ? () => setExpandedId(`resource:${resource.id}`) : undefined}
                   onCollapse={() => setExpandedId(null)}
                 />
               ))}
