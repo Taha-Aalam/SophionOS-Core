@@ -219,6 +219,15 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         id: node.id,
         type: "graph",
         position: { x, y: row * 76 },
+        // React Flow otherwise mounts every off-screen node to discover
+        // its handles before it can cull the viewport. Visible cards are
+        // still measured by ResizeObserver after their first paint.
+        initialWidth: 192,
+        initialHeight: 50,
+        handles: [
+          { type: "target" as const, position: Position.Left, x: -3, y: 22, width: 6, height: 6 },
+          { type: "source" as const, position: Position.Right, x: 189, y: 22, width: 6, height: 6 },
+        ],
         data: { label: node.label, type: node.type, archived: node.archived },
         style: { opacity: dimmed ? 0.3 : 1 },
       };
