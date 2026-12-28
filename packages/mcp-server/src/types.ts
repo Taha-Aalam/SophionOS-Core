@@ -23,6 +23,7 @@ export interface ErrorEnvelope {
   error: {
     code: string;
     message: string;
+    next_available_at?: string;
   };
 }
 
@@ -31,7 +32,7 @@ export class SophionOSApiError extends Error {
   readonly status: number;
   readonly code: string;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, readonly nextAvailableAt?: string) {
     super(message);
     this.name = "SophionOSApiError";
     this.status = status;

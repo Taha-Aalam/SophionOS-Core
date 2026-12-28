@@ -10,7 +10,9 @@
  *   - error           → `{ error: { code, message } }` → throws SophionOSApiError
  */
 
+import type { AbandonInput, FinalizeInput, SessionStart, StartInput, TurnInput } from "./interview.js";
 import {
+  type ErrorEnvelope,
   SophionOSApiError,
   type PaginatedEnvelope,
   type SuccessEnvelope,
@@ -95,12 +97,13 @@ export class SophionOSClient {
     }
 
     if (!res.ok) {
-      const err = (json as { error?: { code?: string; message?: string } })
+      const err = (json as Partial<ErrorEnvelope>)
         ?.error;
       throw new SophionOSApiError(
         res.status,
         err?.code ?? "HTTP_ERROR",
         err?.message ?? `Request failed with status ${res.status}`,
+        err?.next_available_at,
       );
     }
 
@@ -148,6 +151,16 @@ export class SophionOSClient {
   ): Promise<PaginatedEnvelope<T>> {
     return this.request<PaginatedEnvelope<T>>("GET", path, { query });
   }
+
+  interviews = {
+    start: (body: StartInput) => this.post<SessionStart>("/interview-sessions", body),
+    submitTurn: (id: string, body: TurnInput) =>
+      this.post<{ turn_count: number; updated_at: string; replayed?: boolean }>(`/interview-sessions/${id}/turns`, body),
+    finalize: (id: string, body: FinalizeInput) =>
+      this.post<{ completed_at: string; replayed?: boolean }>(`/interview-sessions/${id}/finalize`, body),
+    abandon: (id: string, body: AbandonInput) =>
+      this.post<{ status: "abandoned"; replayed?: boolean }>(`/interview-sessions/${id}/abandon`, body),
+  };
 
   // ---- areas --------------------------------------------------------------
 

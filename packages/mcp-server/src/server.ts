@@ -7,6 +7,8 @@
 import { readFileSync } from "node:fs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { SophionOSClient } from "./client.js";
+import { registerInterviewPrompts } from "./prompts.js";
+import { registerInterviewTools } from "./tools/interviews.js";
 import { registerWorkspaceTools } from "./tools/workspace.js";
 import { registerCoreTools } from "./tools/core.js";
 import { registerKnowledgeTools } from "./tools/knowledge.js";
@@ -37,5 +39,9 @@ export function createServer(client: SophionOSClient): McpServer {
   registerLinkTools(server, client);
   registerParityTools(server, client);
 
+  if (client.scopes.has("interview:write")) {
+    registerInterviewPrompts(server);
+    registerInterviewTools(server, client);
+  }
   return server;
 }
