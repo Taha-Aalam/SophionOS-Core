@@ -4,6 +4,7 @@ import { SignJWT, generateKeyPair, exportJWK } from "jose";
 import {
   handle,
   mintForClerkToken,
+  nodeAdaptor,
   readConfig,
   stripPublicPrefix,
   verifyServiceRoleToken,
@@ -500,17 +501,38 @@ test("a 204's Content-Length does not survive the rewrite", async () => {
 test("a 200 JSON body is forwarded byte-for-byte", async () => {
   const payload = JSON.stringify([{ id: "a1", name: "Health" }]);
   const original = globalThis.fetch;
-  globalThis.fetch = async () =>
-    new Response(payload, {
-      status: 200,
-      headers: { "content-type": "application/json; charset=utf-8" },
-    });
+  const upstream = new Response(payload, {
+    status: 200,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+  globalThis.fetch = async () => upstream;
   try {
     const res = await handle(request("/rest/v1/areas"), ctx());
     assert.equal(res.status, 200);
     assert.equal(res.headers.get("content-type"), "application/json; charset=utf-8");
+    assert.equal(res.body, upstream.body, "header rewrite preserves the original stream");
     assert.equal(await res.text(), payload);
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test("the adapter reports a truncated upstream response before sending success headers", async (t) => {
+  const server = nodeAdaptor(async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("partial"));
+      controller.error(new Error("upstream disconnected"));
+    },
+  }), { status: 200, headers: { "x-upstream": "ok" } }));
+  const errors = t.mock.method(console, "error", () => {});
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await fetch("http://127.0.0.1:" + server.address().port);
+    assert.equal(result.status, 502);
+    assert.equal(result.headers.get("x-upstream"), null);
+    assert.equal(await result.text(), "");
+    assert.equal(errors.mock.callCount(), 1);
+  } finally {
+    server.close();
   }
 });
