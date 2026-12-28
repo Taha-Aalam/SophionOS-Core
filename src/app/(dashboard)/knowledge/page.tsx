@@ -191,7 +191,7 @@ function CollapsibleTopicGroup({
   onCreateNew: (areaId: string) => void;
   defaultOpen?: boolean;
 }) {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
@@ -267,7 +267,7 @@ function CollapsibleTopicGroup({
 
 // ─── page ─────────────────────────────────────────────────────────────────────
 export default function KnowledgeHubPage() {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const router = useRouter();
 
   // ── global search ─────────────────────────────────────────────────────────
@@ -824,16 +824,16 @@ export default function KnowledgeHubPage() {
 
   // ── render ────────────────────────────────────────────────────────────────
   const listError = (topicsError || notesError || resourcesError) && (
-      <div className="flex flex-col items-center justify-center px-4 py-16">
-        <ErrorState
-          message="Failed to load knowledge hub."
-          onRetry={() => {
-            if (topicsError) refetchTopics();
-            if (notesError) refetchNotes();
-            if (resourcesError) refetchResources();
-          }}
-        />
-      </div>
+    <div className="flex flex-col items-center justify-center px-4 py-16">
+      <ErrorState
+        message="Failed to load knowledge hub."
+        onRetry={() => {
+          if (topicsError) refetchTopics();
+          if (notesError) refetchNotes();
+          if (resourcesError) refetchResources();
+        }}
+      />
+    </div>
   );
 
   return (
