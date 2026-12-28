@@ -58,6 +58,7 @@ import type {
 } from "@/lib/types/domain.types";
 
 interface NetworkExplorerProps {
+  partial?: boolean;
   areas: Area[];
   goals: Goal[];
   projects: Project[];
@@ -269,9 +270,9 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         </Button>
         <div className="min-w-0">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">{t("networkExplorer.contextNetwork")}</h1>
-          <p className="text-xs text-muted-foreground">
+          {!props.partial && <p className="text-xs text-muted-foreground">
             {graph.nodes.length} {t("networkExplorer.things")} {graph.edges.length} {t("networkExplorer.connectionsDragToExploreClickANodeForDetai")}
-          </p>
+          </p>}
         </div>
       </div>
 
@@ -323,7 +324,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
             return (
               <Badge key={type} variant="secondary" className="gap-1 tabular-nums">
                 <TypeIcon type={type} />
-                {TYPE_META[type].label}: {count}
+                {TYPE_META[type].label}{!props.partial && `: ${count}`}
               </Badge>
             );
           })}
@@ -347,6 +348,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                 edges={flowEdges}
                 nodeTypes={nodeTypes}
                 onNodeClick={(_, node) => setSelectedId(node.id)}
+                onlyRenderVisibleElements={graph.nodes.length > 300}
                 fitView
                 minZoom={0.1}
                 maxZoom={2}
@@ -370,7 +372,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                   <li key={type}>
                     <h2 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <TypeIcon type={type} />
-                      {TYPE_META[type].label} ({items.length})
+                      {TYPE_META[type].label}{!props.partial && ` (${items.length})`}
                     </h2>
                     <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
                       {items.map((item) => (
