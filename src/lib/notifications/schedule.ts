@@ -59,13 +59,17 @@ function hourDue(clock: ZonedClock, hour: number | null | undefined): boolean {
   return clock.minutesOfDay >= hour * 60;
 }
 
-export function kindsDueForUser(input: {
-  prefs: NotificationPrefs;
-  timezone: string;
-  now: Date;
-}): DueBrief[] {
+export function kindsDueForUser(
+  input: { prefs: NotificationPrefs; timezone: string; now: Date },
+  clocksForThisInstant?: Map<string, ZonedClock>,
+): DueBrief[] {
   if (input.prefs.email_enabled === false) return [];
-  const clock = getZonedClock(input.now, input.timezone || "UTC");
+  const zone = input.timezone || "UTC";
+  let clock = clocksForThisInstant?.get(zone);
+  if (!clock) {
+    clock = getZonedClock(input.now, zone);
+    clocksForThisInstant?.set(zone, clock);
+  }
   const due: DueBrief[] = [];
 
   if (

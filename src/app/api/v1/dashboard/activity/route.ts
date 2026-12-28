@@ -40,10 +40,7 @@ async function handleGet(request: NextRequest) {
     }
 
     const supabase = await createDataClient(authResult);
-    // dashboardService.getToday computes recentActivity internally; surface only
-    // that slice for the dedicated activity feed endpoint.
-    const today = await dashboardService.getToday(userId, { supabase });
-    return success(today.recentActivity);
+    return success(await dashboardService.getRecentActivity(userId, { supabase }));
   } catch (err) {
     return error(err);
   }

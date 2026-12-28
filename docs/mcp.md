@@ -97,6 +97,13 @@ exports include saved sessions, including abandoned ones. Account deletion
 purges the stored sessions and export copies. Revoking a key does not erase
 data already shared with an external host or provider.
 
+## Editing tasks
+
+Send only changed fields with `update_task`. If you send both `status` and
+`is_completed`, they must agree. For recurring tasks, save edits first, then
+complete or reopen the task in a separate call. A mixed transition returns a
+validation error before changing the task or its next occurrence.
+
 ## Task work
 
 Use `get_entity` with `entity="task"` and `context=true` to retrieve the current

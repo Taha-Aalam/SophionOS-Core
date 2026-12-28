@@ -391,7 +391,7 @@ export function registerCoreTools(
     {
       title: "Update Task",
       description:
-        "Update one task by id. Send only the changed fields. Use null to explicitly clear a due date. Use is_completed=true to finish one task or is_focused=true to prioritize it. Check the returned status after changing the due date.",
+        "Update one task by id. Send only the changed fields. Use null to explicitly clear a due date. Use is_completed=true to finish one task or is_focused=true to prioritize it. Complete or reopen recurring tasks separately from other edits. Check the returned status after changing the due date.",
       inputSchema: {
         id: entityIdField,
         name: z.string().min(1).max(255).optional(),

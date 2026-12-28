@@ -77,30 +77,9 @@ function normalizeSearch(value: string): string {
 }
 
 export function CommandPalette() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const { commandPaletteOpen, closeCommandPalette, toggleCommandPalette } = useUIStore();
-  const { t } = useI18n();
-  const [query, setQuery] = useState("");
-  const [createEntity, setCreateEntity] = useState<CreateEntity | null>(null);
-  const [editTask, setEditTask] = useState<Task | null>(null);
-  const [editResource, setEditResource] = useState<Resource | null>(null);
-
-  const { data: tasks = [] } = useTasks();
-  const { data: goals = [] } = useGoals({ status: "all" });
-  const { data: projects = [] } = useProjects({ status: "all" });
-  const { data: notes = [] } = useNotes();
-  const { data: resources = [] } = useResources({ status: "all" });
-  const { data: contacts = [] } = useContacts();
-  const { data: areas = [] } = useAreas({ archive: false });
-  const { data: topics = [] } = useTopics();
-
-  const { user } = useAuth();
-  const createArea = useCreateArea(user?.id);
-  const createResource = useCreateResource();
-  const updateResource = useUpdateResource();
-  const createContact = useCreateContact();
+  const commandPaletteOpen = useUIStore((state) => state.commandPaletteOpen);
+  const toggleCommandPalette = useUIStore((state) => state.toggleCommandPalette);
+  const [hasOpened, setHasOpened] = useState(commandPaletteOpen);
 
   useKeyboardShortcut(
     (e) => {
@@ -110,6 +89,39 @@ export function CommandPalette() {
     },
     toggleCommandPalette,
   );
+
+  // Keep only the shortcut mounted on pages that never use search. Once opened,
+  // preserve the dialog state and query subscriptions across closes: selecting a
+  // result closes the palette before the associated editor is dismissed.
+  if (commandPaletteOpen && !hasOpened) setHasOpened(true);
+  return hasOpened ? <CommandPaletteContent open={commandPaletteOpen} /> : null;
+}
+
+function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const closeCommandPalette = useUIStore((state) => state.closeCommandPalette);
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const [createEntity, setCreateEntity] = useState<CreateEntity | null>(null);
+  const [editTask, setEditTask] = useState<Task | null>(null);
+  const [editResource, setEditResource] = useState<Resource | null>(null);
+
+  const { data: tasks = [], isLoading: tasksLoading } = useTasks();
+  const { data: goals = [], isLoading: goalsLoading } = useGoals({ status: "all" });
+  const { data: projects = [], isLoading: projectsLoading } = useProjects({ status: "all" });
+  const { data: notes = [], isLoading: notesLoading } = useNotes();
+  const { data: resources = [], isLoading: resourcesLoading } = useResources({ status: "all" });
+  const { data: contacts = [], isLoading: contactsLoading } = useContacts();
+  const { data: areas = [], isLoading: areasLoading } = useAreas({ archive: false });
+  const { data: topics = [], isLoading: topicsLoading } = useTopics();
+
+  const { user } = useAuth();
+  const createArea = useCreateArea(user?.id);
+  const createResource = useCreateResource();
+  const updateResource = useUpdateResource();
+  const createContact = useCreateContact();
 
   const close = useCallback(() => {
     setQuery("");
@@ -208,6 +220,10 @@ export function CommandPalette() {
     filteredResources.length > 0 ||
     filteredTopics.length > 0 ||
     filteredContacts.length > 0;
+
+  const loadingEntities =
+    tasksLoading || goalsLoading || projectsLoading || notesLoading ||
+    resourcesLoading || contactsLoading || areasLoading || topicsLoading;
 
   const showEmptyState =
     hasQuery &&
@@ -425,7 +441,9 @@ export function CommandPalette() {
             )}
 
             {showEmptyState && (
-              <CommandEmpty>{t("chrome.noResults", { query })}</CommandEmpty>
+              <CommandEmpty>
+                {loadingEntities ? t("common.loading") : t("chrome.noResults", { query })}
+              </CommandEmpty>
             )}
           </CommandList>
         </Command>

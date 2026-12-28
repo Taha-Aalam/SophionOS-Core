@@ -518,11 +518,17 @@ export const taskService = {
         const transitionedFromCompleted =
           row.is_completed && taskInputWide.is_completed === false;
 
+        // The recurrence RPCs accept a transition only. Returning early with
+        // other fields in the request would report a successful, partial save.
+        if ((nowRecurring || validated.is_recurring) && (transitionedToCompleted || transitionedFromCompleted) &&
+            Object.keys(validated).some(key => key !== "status" && key !== "is_completed")) {
+          throw new ValidationError("Save other edits separately from completing or reopening a recurring task.");
+        }
         if (nowRecurring && transitionedToCompleted) {
           return this.complete(userId, id, options);
         }
         if (nowRecurring && transitionedFromCompleted) {
-          return this.uncomplete(userId, id, options);
+          return this.uncomplete(userId, id, options, validated.status);
         }
       }
 
@@ -797,7 +803,7 @@ export const taskService = {
     return parallelHydrateTasks(data || [], options);
   },
 
-  async uncomplete(userId: string, id: string, options?: ServiceOptions): Promise<Task> {
+  async uncomplete(userId: string, id: string, options?: ServiceOptions, requestedStatus?: TaskStatus): Promise<Task> {
     const current = await this.getById(userId, id, options);
 
     // Recurring-aware cleanup: if this row has a live spawned child, the
@@ -833,7 +839,7 @@ export const taskService = {
       project_ids: current.linkedProjectIds,
       due_date: current.due_date as string | null | undefined,
     });
-    const patch = buildUncompletePatch(current.previous_status ?? null, fallback);
+    const patch = buildUncompletePatch(requestedStatus ?? current.previous_status ?? null, fallback);
 
     const { data, error } = await (options?.supabase ?? createClient())
       .from("tasks")
