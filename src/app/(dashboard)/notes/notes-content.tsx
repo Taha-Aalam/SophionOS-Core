@@ -560,7 +560,7 @@ export function NotesContent() {
           NOTE_VIEW.FAVORITE,
           NOTE_VIEW.COMPLETED,
           NOTE_VIEW.ARCHIVED,
-        ] as NoteView[]).map((tab) => (
+        ] as NoteView[]).filter((tab) => tab === activeTab).map((tab) => (
           <TabsContent key={tab} value={tab} className="mt-0 flex-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
