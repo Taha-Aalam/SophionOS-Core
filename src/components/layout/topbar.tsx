@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu as MenuIcon, Search } from "lucide-react";
+import { ChevronRight, Menu as MenuIcon, Search } from "lucide-react";
 
 import { breadcrumbLabelKeys } from "@/components/layout/navigation";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -22,7 +22,7 @@ function Breadcrumb() {
   const { t } = useI18n();
 
   return (
-    <nav aria-label={t("chrome.breadcrumb")} className="flex min-w-0 items-center gap-1 text-sm">
+    <nav aria-label={t("chrome.breadcrumb")} className="flex min-w-0 flex-1 items-center gap-1 text-sm">
       {segments.map((segment, index) => {
         const isLast = index === segments.length - 1;
         const href = `/${segments.slice(0, index + 1).join("/")}`;
@@ -64,11 +64,11 @@ function Breadcrumb() {
               <>
                 <Link
                   href={href}
-                  className="max-w-[40%] shrink-0 truncate rounded-sm py-2 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                  className="max-w-[32%] shrink-0 truncate rounded-sm py-2 text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {label}
                 </Link>
-                <span aria-hidden="true" className="text-muted-foreground">/</span>
+                <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-muted-foreground rtl:rotate-180" />
               </>
             ) : (
               <span aria-current="page" className="truncate font-medium">{label}</span>

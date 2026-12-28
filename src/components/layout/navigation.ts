@@ -79,6 +79,16 @@ function isPolicyPath(pathname: string): boolean {
 
 /** URL segment → dictionary key for the topbar breadcrumb. */
 export const breadcrumbLabelKeys: Record<string, TranslationKey> = {
+  "ai-access": "settings.aiAccess.title",
+  "ai-providers": "settings.aiProviders.title",
+  "api-keys": "chrome.apiKeys",
+  activity: "page.aiActivity",
+  billing: "settings.billing.title",
+  integrations: "settings.integrations.title",
+  mcp: "chrome.mcpServer",
+  notifications: "settings.notifications.title",
+  preferences: "settings.preferences.title",
+  profile: "settings.profile.title",
   areas: "nav.areas",
   contacts: "nav.contacts",
   dashboard: "nav.dashboard",
