@@ -26,6 +26,7 @@ export const NOTES_QUERY_KEY = "notes";
  */
 const noteMutationChains = new Map<string, Promise<unknown>>();
 const noteMutationSequence = new Map<string, number>();
+const pendingGraphRefresh = new Set<string>();
 
 function enqueueNoteMutation<T>(id: string, task: () => Promise<T>): Promise<T> {
   const previous = noteMutationChains.get(id) ?? Promise.resolve();
@@ -404,7 +405,16 @@ export function useUpdateNote() {
       enqueueNoteMutation(id, () => noteService.update(user!.id, id, input)),
     onMutate: async ({ id, input }) => {
       const sequence = nextNoteMutationSequence(id);
-      await queryClient.cancelQueries({ queryKey: [NOTES_QUERY_KEY] });
+      if (Object.keys(input).length !== 1 || input.content === undefined) pendingGraphRefresh.add(id);
+      // Never cancel initial reads. A content-only edit doesn't schedule a
+      // replacement fetch, and unrelated lookups must continue to resolve.
+      await queryClient.cancelQueries({
+        queryKey: [NOTES_QUERY_KEY],
+        predicate: ({ state }) => {
+          const value = state.data as Note[] | Note | undefined;
+          return Array.isArray(value) ? value.some((note) => note?.id === id) : value?.id === id;
+        },
+      });
       const previous = snapshotNoteCaches(queryClient);
       // Status/pin/favorite/name/relations all live on the note object, so the
       // same patch path keeps list, detail and parent-page copies in step.
@@ -432,12 +442,12 @@ export function useUpdateNote() {
       }
       toast.error(error.message || "Failed to save note");
     },
-    onSettled: (_, error, { id, input }, context) => {
+    onSettled: (_, error, { id }, context) => {
+      if (error) pendingGraphRefresh.add(id);
       if (context && !isLatestNoteMutation(id, context.sequence)) return;
       noteMutationSequence.delete(id);
-      // Content edits do not change relationships, counts or note types.
-      if (!error && Object.keys(input).length === 1 && input.content !== undefined) return;
-      void invalidateNoteGraph(queryClient);
+      // A trailing autosave must still reconcile an earlier metadata edit.
+      if (pendingGraphRefresh.delete(id)) void invalidateNoteGraph(queryClient);
     },
   });
 }
