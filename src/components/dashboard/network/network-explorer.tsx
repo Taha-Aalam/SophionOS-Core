@@ -208,6 +208,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const query = search.trim().toLowerCase();
   const nodesById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
 
+  const virtualize = graph.nodes.length > 300;
   const flowNodes: FlowNode[] = useMemo(() => {
     const perColumn = new Map<number, number>();
     return graph.nodes.map((node) => {
@@ -220,19 +221,20 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         type: "graph",
         position: { x, y: row * 76 },
         data: { label: node.label, type: node.type, archived: node.archived },
-        // React Flow otherwise mounts every off-screen node to discover
-        // its handles before it can cull the viewport. Visible cards are
-        // still measured by ResizeObserver after their first paint.
-        initialWidth: 192,
-        initialHeight: 50,
-        handles: [
-          { type: "target" as const, position: Position.Left, x: -3, y: 22, width: 6, height: 6 },
-          { type: "source" as const, position: Position.Right, x: 189, y: 22, width: 6, height: 6 },
-        ],
+        // Without initial handle bounds React Flow mounts every offscreen
+        // card to measure it. Visible nodes still get real measurements.
+        ...(virtualize && {
+          initialWidth: 192,
+          initialHeight: 50,
+          handles: [
+            { type: "target" as const, position: Position.Left, x: -3, y: 22, width: 6, height: 6 },
+            { type: "source" as const, position: Position.Right, x: 189, y: 22, width: 6, height: 6 },
+          ],
+        }),
         style: { opacity: dimmed ? 0.3 : 1 },
       };
     });
-  }, [graph.nodes, query]);
+  }, [graph.nodes, query, virtualize]);
 
   const flowEdges = useMemo(
     () =>
@@ -357,7 +359,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                 edges={flowEdges}
                 nodeTypes={nodeTypes}
                 onNodeClick={(_, node) => setSelectedId(node.id)}
-                onlyRenderVisibleElements={graph.nodes.length > 300}
+                onlyRenderVisibleElements={virtualize}
                 fitView
                 minZoom={0.1}
                 maxZoom={2}
