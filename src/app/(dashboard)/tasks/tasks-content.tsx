@@ -422,10 +422,7 @@ export function TasksContent() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">{t("nav.tasks")}</h1>
             <p className="text-sm text-muted-foreground" suppressHydrationWarning>
-              {tp("tasks.subtitle", counts.all, {
-                overdue:
-                  counts.overdue > 0 ? counts.overdue : t("tasks.allOnTrack"),
-              })}
+              {counts.all ? tp("tasks.subtitle", counts.all, { overdue: counts.overdue }) : t("tasks.empty.all.title")}
             </p>
           </div>
         </div>

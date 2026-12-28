@@ -50,8 +50,8 @@ export function ApiKeyExpirySelect({
         value={value ?? "__none__"}
         onValueChange={(v) => onChange(v === "__none__" ? null : v)}
       >
-        <SelectTrigger className="w-full sm:w-44">
-          <SelectValue placeholder={t("apiKeyExpirySelect.noExpiry")} />
+        <SelectTrigger aria-label={t("apiKeyExpirySelect.keyExpiry")} className="w-full sm:w-44">
+          <SelectValue>{options.find((opt) => opt.value === value)?.label ?? t("apiKeyExpirySelect.noExpiry")}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((opt) => (

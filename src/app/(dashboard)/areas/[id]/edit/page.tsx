@@ -40,21 +40,17 @@ export default function EditAreaPage() {
   const handleSubmit = async (data: CreateAreaInput) => {
     if (!area) return;
 
-    try {
-      const updateData = {
-        name: data.name,
-        type: data.type,
-        description: data.description ?? undefined,
-        icon: data.icon ?? undefined,
-        color: data.color ?? undefined,
-        slug: data.slug || generateSlug(data.name),
-      };
-      const updatedArea = await updateArea.mutateAsync({ id: area.id, ...updateData });
-      submittedRef.current = true;
-      router.push(`/areas/${updatedArea.slug || updatedArea.id}`);
-    } catch {
-      // Error shown via onError toast in useUpdateArea
-    }
+    const updateData = {
+      name: data.name,
+      type: data.type,
+      description: data.description ?? undefined,
+      icon: data.icon ?? undefined,
+      color: data.color ?? undefined,
+      slug: data.slug || generateSlug(data.name),
+    };
+    const updatedArea = await updateArea.mutateAsync({ id: area.id, ...updateData });
+    submittedRef.current = true;
+    router.push(`/areas/${updatedArea.slug || updatedArea.id}`);
   };
 
   if (isLoading) {
@@ -76,7 +72,7 @@ export default function EditAreaPage() {
     return (
       <div className="p-6 lg:p-8 max-w-4xl mx-auto">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon-sm" onClick={() => router.push("/areas")}>
+          <Button variant="ghost" size="icon-sm" aria-label={t("action.back")} onClick={() => router.push("/areas")}>
             <ArrowLeft className="size-4" />
           </Button>
           <span>{t("page.areaNotFound")}</span>
@@ -88,7 +84,7 @@ export default function EditAreaPage() {
   return (
     <div className="p-6 lg:p-8 max-w-4xl mx-auto">
       <div className="flex items-center gap-4 mb-6">
-        <Button variant="ghost" size="icon-sm" onClick={() => router.push(`/areas/${area.slug}`)}>
+        <Button variant="ghost" size="icon-sm" aria-label={t("action.back")} onClick={() => router.push(`/areas/${area.slug}`)}>
           <ArrowLeft className="size-4" />
         </Button>
         <h1 className="text-2xl font-bold tracking-tight font-heading">{t("page.editArea")}</h1>

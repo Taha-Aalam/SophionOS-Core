@@ -570,7 +570,7 @@ export function NotesContent() {
             ) : visibleNotes.length === 0 ? (
               <EmptyState
                 icon={NotebookPen}
-                title={t("notes.empty.title", { view: t(NOTE_TAB_KEYS[tab]) })}
+                title={tab === NOTE_VIEW.ALL ? t("notesByGroupView.noNotesHere") : t("notes.empty.title", { view: t(NOTE_TAB_KEYS[tab]) })}
                 description={t("notes.empty.description")}
                 actionLabel={t("action.newNote")}
                 onAction={() => router.push("/notes/new")}

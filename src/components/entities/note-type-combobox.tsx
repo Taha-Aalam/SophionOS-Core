@@ -61,6 +61,7 @@ export function NoteTypeCombobox({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("noteMetadataPanel.type")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}

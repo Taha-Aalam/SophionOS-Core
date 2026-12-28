@@ -265,7 +265,7 @@ export function KnowledgeNotesSection({
               ) : visibleNotes.length === 0 ? (
                 <EmptyState
                   icon={NotebookPen}
-                  title={t("knowledgeNotesSection.noV0Notes", { v0: tab.replace(/_/g, " ") })}
+                  title={tab === NOTE_VIEW.ALL ? t("notesByGroupView.noNotesHere") : t("knowledgeNotesSection.noV0Notes", { v0: tab.replace(/_/g, " ") })}
                   description={t("notes.empty.description")}
                   actionLabel={t("action.newNote")}
                   onAction={openNoteCreate}

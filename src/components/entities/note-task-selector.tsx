@@ -67,6 +67,7 @@ export function NoteTaskSelector({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           role="combobox"
+          aria-label={t("nav.tasks")}
           aria-expanded={open}
           disabled={disabled}
           className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}

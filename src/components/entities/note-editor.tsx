@@ -45,6 +45,7 @@ function ToolbarButton({ onClick, isActive, title, children }: ToolbarButtonProp
       size="icon-sm"
       onClick={onClick}
       title={title}
+      aria-pressed={isActive}
       className={cn(
         "h-9 w-9 rounded sm:h-7 sm:w-7",
         isActive && "bg-accent text-accent-foreground",
@@ -82,6 +83,8 @@ export function NoteEditor({
     },
     editorProps: {
       attributes: {
+        "aria-label": t("noteEditorDialog.content"),
+        "aria-multiline": "true",
         class: "outline-none min-h-[200px] prose prose-sm dark:prose-invert max-w-none",
       },
     },

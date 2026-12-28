@@ -337,8 +337,8 @@ export function NoteMetadataPanel({
     <div className="space-y-5">
       <div className="space-y-1.5">
         <Label className="text-xs text-muted-foreground">{t("noteMetadataPanel.status")}</Label>
-        <Select value={status} onValueChange={(v) => onStatusChange(v as NoteStatus)} disabled={disabled}>
-          <SelectTrigger className="h-8 w-full text-sm">
+        <Select items={STATUS_OPTIONS} value={status} onValueChange={(v) => onStatusChange(v as NoteStatus)} disabled={disabled}>
+          <SelectTrigger aria-label={t("noteMetadataPanel.status")} className="h-8 w-full text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -576,6 +576,7 @@ function AreaSelector({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("nav.areas")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
@@ -639,6 +640,7 @@ function GoalSelector({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("nav.goals")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
@@ -706,6 +708,7 @@ function TopicSelector({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("noteMetadataPanel.topic")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
@@ -768,6 +771,7 @@ function ProjectSelector({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("nav.projects")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
@@ -841,6 +845,7 @@ function NotebookSelector({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         role="combobox"
+        aria-label={t("noteMetadataPanel.notebooks")}
         aria-expanded={open}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
