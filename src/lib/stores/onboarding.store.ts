@@ -1,7 +1,9 @@
 import { createStore } from "zustand/vanilla";
 
 import {
+  LEGACY_TOUR_STEPS,
   ONBOARDING_STEPS,
+  type OnboardingState,
   type OnboardingStep,
 } from "@/lib/services/user-settings.service";
 
@@ -18,8 +20,8 @@ export interface OnboardingStoreState {
   reset: () => void;
 }
 
-function indexOfStep(step: OnboardingStep): number {
-  const i = ONBOARDING_STEPS.indexOf(step);
+function indexOfStep(step: OnboardingState["current_step"]): number {
+  const i = ONBOARDING_STEPS.findIndex((current) => current === step);
   return i === -1 ? 0 : i;
 }
 
@@ -34,7 +36,7 @@ function derive(index: number) {
 }
 
 export interface OnboardingStoreInit {
-  current_step?: OnboardingStep;
+  current_step?: OnboardingState["current_step"];
   draft?: Record<string, unknown>;
 }
 
@@ -44,11 +46,12 @@ export interface OnboardingStoreInit {
  * roadmap order defined by ONBOARDING_STEPS; next/back are clamped to the ends.
  */
 export function createOnboardingStore(init: OnboardingStoreInit = {}) {
-  const startIndex = indexOfStep(init.current_step ?? "areas");
+  const tour = LEGACY_TOUR_STEPS.some((step) => step === init.current_step);
+  const startIndex = indexOfStep(tour ? "tasks" : init.current_step ?? "areas");
 
   return createStore<OnboardingStoreState>((set, get) => ({
     ...derive(startIndex),
-    draft: init.draft ?? {},
+    draft: tour ? { ...init.draft, tasks_created: true } : init.draft ?? {},
     next: () => set(derive(get().stepIndex + 1)),
     back: () => set(derive(get().stepIndex - 1)),
     goTo: (step) => set(derive(indexOfStep(step))),

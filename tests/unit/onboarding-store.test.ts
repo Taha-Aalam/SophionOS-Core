@@ -14,6 +14,16 @@ describe("onboarding store", () => {
     expect(store.getState().currentStep).toBe("areas");
   });
 
+  it("finishes on tasks and resumes the old tour without recreating work", () => {
+    expect(ONBOARDING_STEPS).toEqual(["areas", "goal", "project", "tasks"]);
+    for (const current_step of ["my_day", "contacts"] as const) {
+      const resumed = createOnboardingStore({ current_step, draft: { goal_id: "g" } });
+      expect(resumed.getState()).toMatchObject({
+        currentStep: "tasks", isLastStep: true, draft: { goal_id: "g", tasks_created: true },
+      });
+    }
+  });
+
   it("advances in roadmap order", () => {
     const s = store.getState();
     expect(s.currentStep).toBe("areas");

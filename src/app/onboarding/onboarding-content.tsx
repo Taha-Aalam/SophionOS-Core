@@ -3,16 +3,20 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "zustand";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useCreateGoal } from "@/lib/hooks/use-goals";
 import { useCreateProject } from "@/lib/hooks/use-projects";
-import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { invalidateTaskGraph } from "@/lib/hooks/use-tasks";
 import { entityLimitToastMessage } from "@/lib/entity-limit";
 import { taskService } from "@/lib/services/task.service";
-import { userSettingsService, type OnboardingState } from "@/lib/services/user-settings.service";
+import {
+  ONBOARDING_STEPS,
+  userSettingsService,
+  type OnboardingState,
+} from "@/lib/services/user-settings.service";
 import { createOnboardingStore } from "@/lib/stores/onboarding.store";
 import { ONBOARDING_STEP_META } from "@/lib/onboarding/steps";
 import { GOAL_TERM } from "@/lib/utils/constants";
@@ -22,7 +26,7 @@ import { AreasStep } from "@/components/onboarding/areas-step";
 import { GoalStep, type GoalStepValue } from "@/components/onboarding/goal-step";
 import { ProjectStep, type ProjectStepValue } from "@/components/onboarding/project-step";
 import { TasksStep, type TaskItemValue } from "@/components/onboarding/tasks-step";
-import { ExplainerStep } from "@/components/onboarding/explainer-step";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 function defaultTask(): TaskItemValue {
   return { id: crypto.randomUUID(), name: "", priority: "", status: "", due_date: null };
@@ -33,6 +37,8 @@ export function OnboardingContent({
 }: {
   initialState: OnboardingState;
 }) {
+  const { t } = useI18n();
+  const [saveFailed, setSaveFailed] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
   const createGoal = useCreateGoal();
@@ -84,24 +90,29 @@ export function OnboardingContent({
     project_id?: string;
     tasks_created?: boolean;
     task_ids?: string[];
+    pending_tasks?: TaskItemValue[];
   };
 
   async function persist(next: Partial<OnboardingState>) {
-    if (!user) return;
-    return userSettingsService.setOnboardingState(user.id, {
-      completed: false,
-      current_step: state.currentStep,
-      draft: store.getState().draft,
-      ...next,
-    }).then(() => true, () => {
+    if (!user) return false;
+    try {
+      await userSettingsService.setOnboardingState(user.id, {
+        completed: false,
+        current_step: state.currentStep,
+        draft: store.getState().draft,
+        ...next,
+      });
+      return true;
+    } catch {
       toast.error("Could not save onboarding progress. Please try again.");
       return false;
-    });
+    }
   }
 
   async function handleNext() {
     if (!user || isBusy) return;
     setIsBusy(true);
+    setSaveFailed(false);
     try {
       // Create the step's entity once, then record its id in the draft.
       if (state.currentStep === "goal" && goal.name.trim() && !draft.goal_id) {
@@ -173,29 +184,43 @@ export function OnboardingContent({
 
       if (state.isLastStep) {
         const completed = await persist({ completed: true, completed_at: new Date().toISOString() });
-        if (!completed) return;
+        if (!completed) {
+          setSaveFailed(true);
+          return;
+        }
         router.replace("/dashboard");
         return;
       }
 
+      const saved = await persist({ current_step: ONBOARDING_STEPS[state.stepIndex + 1] });
+      if (!saved) {
+        setSaveFailed(true);
+        return;
+      }
       store.getState().next();
-      await persist({ current_step: store.getState().currentStep });
     } catch {
-      // Mutation hooks already surface a toast; keep the user on the step.
+      setSaveFailed(true);
     } finally {
       setIsBusy(false);
     }
   }
 
   async function handleBack() {
-    store.getState().back();
-    await persist({ current_step: store.getState().currentStep });
-  }
-
-  async function handleSkip() {
-    if (state.isLastStep) return;
-    store.getState().next();
-    await persist({ current_step: store.getState().currentStep });
+    if (state.isFirstStep || isBusy) return;
+    setIsBusy(true);
+    setSaveFailed(false);
+    try {
+      const saved = await persist({ current_step: ONBOARDING_STEPS[state.stepIndex - 1] });
+      if (!saved) {
+        setSaveFailed(true);
+        return;
+      }
+      store.getState().back();
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   // Action steps that need input gate the Continue button.
@@ -221,29 +246,31 @@ export function OnboardingContent({
       isLastStep={state.isLastStep}
       canAdvance={canAdvance}
       isBusy={isBusy}
-      nextLabel={state.currentStep === "goal" && !canAdvance ? "Add a goal to continue" : undefined}
       onBack={handleBack}
       onNext={handleNext}
-      onSkip={meta.kind === "explainer" ? handleSkip : undefined}
     >
+      {((state.currentStep === "goal" && draft.goal_id) ||
+        (state.currentStep === "project" && draft.project_id) ||
+        (state.currentStep === "tasks" && draft.tasks_created)) && (
+        <p className="text-center text-sm text-muted-foreground">{t("stepShell.saved")}</p>
+      )}
       {state.currentStep === "areas" && <AreasStep />}
-      {state.currentStep === "goal" && <GoalStep value={goal} onChange={setGoal} />}
-      {state.currentStep === "project" && (
+      {state.currentStep === "goal" && !draft.goal_id && <GoalStep value={goal} onChange={setGoal} />}
+      {state.currentStep === "project" && !draft.project_id && (
         <ProjectStep value={project} onChange={setProject} createdGoal={createdGoal} />
       )}
-      {state.currentStep === "tasks" && (
+      {state.currentStep === "tasks" && !draft.tasks_created && (
         <div inert={isBusy} aria-busy={isBusy}>
           {!!draft.task_ids?.length && (
             <p role="status" className="mb-3 text-sm text-muted-foreground">
-              {draft.task_ids.length} saved. {draft.tasks_created ? "" : "Only unsaved tasks are shown below."}
+              {t("stepShell.tasksSaved", { count: draft.task_ids.length })}
+              {draft.tasks_created ? "" : " Only unsaved tasks are shown below."}
             </p>
           )}
-          {!draft.tasks_created && (
-            <TasksStep value={tasks} onChange={setTasks} limit={3 - (draft.task_ids?.length ?? 0)} />
-          )}
+          <TasksStep value={tasks} onChange={setTasks} limit={3 - (draft.task_ids?.length ?? 0)} />
         </div>
       )}
-      {meta.kind === "explainer" && <ExplainerStep meta={meta} />}
+      {saveFailed && <p role="alert" className="mt-3 text-sm text-destructive">{t("stepShell.saveFailed")}</p>}
     </StepShell>
   );
 }

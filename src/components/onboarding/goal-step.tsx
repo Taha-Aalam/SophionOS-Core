@@ -16,8 +16,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { useAreas } from "@/lib/hooks/use-areas";
 import { type GoalTerm, type Priority } from "@/lib/utils/constants";
 
-const EMPTY = "__none__";
-
 export interface GoalStepValue {
   name: string;
   description: string;
@@ -125,10 +123,11 @@ export function GoalStep({
       <div className="space-y-2">
         <Label>{t("goalStep.term")} <span className="text-muted-foreground">{t("goalStep.optional3")}</span></Label>
         <Select
-          value={value.term || EMPTY}
-          onValueChange={(v) => patch({ term: v === EMPTY ? "" : (v as GoalTerm) })}
+          items={GOAL_TERM_LABELS}
+          value={value.term || null}
+          onValueChange={(v) => patch({ term: v == null ? "" : (v as GoalTerm) })}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label={t("goalStep.term")} className="w-full">
             <SelectValue placeholder={t("goalStep.selectTerm")} />
           </SelectTrigger>
           <SelectContent>
@@ -147,10 +146,11 @@ export function GoalStep({
       <div className="space-y-2">
         <Label>{t("goalStep.priority")} <span className="text-muted-foreground">{t("goalStep.optional4")}</span></Label>
         <Select
-          value={value.priority || EMPTY}
-          onValueChange={(v) => patch({ priority: v === EMPTY ? "" : (v as Priority) })}
+          items={PRIORITY_LABELS}
+          value={value.priority || null}
+          onValueChange={(v) => patch({ priority: v == null ? "" : (v as Priority) })}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label={t("goalStep.priority")} className="w-full">
             <SelectValue placeholder={t("goalStep.selectPriority")} />
           </SelectTrigger>
           <SelectContent>
