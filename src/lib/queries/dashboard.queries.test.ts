@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
+import { dashboardService } from "../services/dashboard.service"
 import { serverFetchDashboardToday } from "./dashboard.queries"
 
 // A chainable, thenable Supabase query-builder stub. Every query method returns
@@ -82,7 +83,7 @@ describe("serverFetchDashboardToday partial-failure degradation", () => {
     })
 
     // Fail-fast Promise.all would reject here; allSettled must resolve.
-    const result = await serverFetchDashboardToday(client, "user-1")
+    const result = await dashboardService.getToday("user-1", { supabase: client })
 
     // Failed source degrades to empty/zero.
     expect(result.activeGoals).toEqual([])

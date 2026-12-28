@@ -17,90 +17,38 @@ function embedName(embed: unknown): string | null {
   return null
 }
 
-async function serverFetchRecentActivity(
+export async function serverFetchRecentActivity(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<ActivityItem[]> {
-  const [tasksResult, goalsResult, projectsResult, areasResult] = await Promise.allSettled([
-    supabase
-      .from("tasks")
+  async function recent(table: string, entityType: ActivityEntityType): Promise<ActivityItem[]> {
+    const { data } = await supabase
+      .from(table)
       .select("id, name, description, created_at, updated_at")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("goals")
-      .select("id, name, description, created_at, updated_at")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("projects")
-      .select("id, name, description, created_at, updated_at")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .limit(5),
-    supabase
-      .from("areas")
-      .select("id, name, description, created_at, updated_at")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .limit(5),
+      .limit(5)
+
+    return (data ?? []).map(row => ({
+      id: row.id,
+      entityType,
+      entityId: row.id,
+      title: row.name ?? "Untitled",
+      description: row.description,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }))
+  }
+
+  const sources = await Promise.allSettled([
+    recent("tasks", "task"),
+    recent("goals", "goal"),
+    recent("projects", "project"),
+    recent("areas", "area"),
   ])
 
-  // Degrade gracefully: a rejected source contributes nothing rather than
-  // blanking the whole activity feed (fail-fast Promise.all would throw).
-  const taskRows = tasksResult.status === "fulfilled" ? (tasksResult.value.data ?? []) : []
-  const goalRows = goalsResult.status === "fulfilled" ? (goalsResult.value.data ?? []) : []
-  const projectRows = projectsResult.status === "fulfilled" ? (projectsResult.value.data ?? []) : []
-  const areaRows = areasResult.status === "fulfilled" ? (areasResult.value.data ?? []) : []
-
-  const activity: ActivityItem[] = [
-    ...taskRows.map((t) => {
-      const row = t as unknown as { name?: string; title?: string };
-      return {
-        id: t.id,
-        entityType: "task" as ActivityEntityType,
-        entityId: t.id,
-        title: row.name ?? row.title ?? "Untitled",
-        description: t.description,
-        createdAt: t.created_at,
-        updatedAt: t.updated_at,
-      };
-    }),
-    ...goalRows.map((g) => {
-      const row = g as unknown as { name?: string; title?: string };
-      return {
-        id: g.id,
-        entityType: "goal" as ActivityEntityType,
-        entityId: g.id,
-        title: row.name ?? row.title ?? "Untitled",
-        description: g.description,
-        createdAt: g.created_at,
-        updatedAt: g.updated_at,
-      };
-    }),
-    ...projectRows.map((p) => ({
-      id: p.id,
-      entityType: "project" as ActivityEntityType,
-      entityId: p.id,
-      title: p.name,
-      description: p.description,
-      createdAt: p.created_at,
-      updatedAt: p.updated_at,
-    })),
-    ...areaRows.map((a) => ({
-      id: a.id,
-      entityType: "area" as ActivityEntityType,
-      entityId: a.id,
-      title: a.name,
-      description: a.description,
-      createdAt: a.created_at,
-      updatedAt: a.updated_at,
-    })),
-  ]
-
-  return activity
+  return sources
+    .flatMap(source => source.status === "fulfilled" ? source.value : [])
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .slice(0, 10)
 }
