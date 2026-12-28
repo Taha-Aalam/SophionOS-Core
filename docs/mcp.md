@@ -57,6 +57,13 @@ SophionOS does not control what the AI client or model provider retains.
   (`src/lib/api/api-key-service.ts`). The MCP server never sees your password
   or Clerk session.
 
+## Editing tasks
+
+Send only changed fields with `update_task`. If you send both `status` and
+`is_completed`, they must agree. For recurring tasks, save edits first, then
+complete or reopen the task in a separate call. A mixed transition returns a
+validation error before changing the task or its next occurrence.
+
 ## Task work
 
 Use `get_entity` with `entity="task"` and `context=true` to retrieve the current

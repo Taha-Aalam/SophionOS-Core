@@ -1144,6 +1144,43 @@ describe("taskService.update – recurring completion transition delegation", ()
     vi.mocked(createClient).mockReset();
   });
 
+  it("rejects conflicting completion instructions, including no-op status changes", () => {
+    expect(updateTaskSchema.safeParse({ status: "todo", is_completed: true }).success).toBe(false);
+    expect(updateTaskSchema.safeParse({ status: "completed", is_completed: false }).success).toBe(false);
+    expect(updateTaskSchema.safeParse({ status: "completed", is_completed: true }).success).toBe(true);
+  });
+
+  it("rejects enabling recurrence and completing in the same request", async () => {
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(recurringRow({
+      is_recurring: false, repeat_cycle: null, repeat_every: null,
+    }) as Awaited<ReturnType<typeof taskService.getById>>);
+    try {
+      await expect(taskService.update(userId, taskId, {
+        is_recurring: true, repeat_every: 1, repeat_cycle: TASK_REPEAT_CYCLE.DAYS,
+        is_completed: true, due_date: futureDate(1),
+      })).rejects.toThrow(/separately/);
+      expect(createClient).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it.each([true, false])("rejects mixed edits before a recurring transition to %s", async (done) => {
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(recurringRow({
+      status: done ? TASK_STATUS.TODO : TASK_STATUS.COMPLETED,
+      is_completed: !done,
+    }) as Awaited<ReturnType<typeof taskService.getById>>);
+    try {
+      await expect(taskService.update(userId, taskId, {
+        name: "Keep this edit", is_completed: done,
+      })).rejects.toThrow(/separately/);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(createClient).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it("delegates to complete() when is_completed flips true on a recurring row", async () => {
     const getByIdClient = {
       from: vi.fn().mockReturnThis(),

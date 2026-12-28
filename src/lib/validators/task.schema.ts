@@ -114,6 +114,14 @@ export const updateTaskSchema = z
     repeat_cycle: normalizedRepeatCycleSchema,
   })
   .superRefine((data, ctx) => {
+    if (data.status !== undefined && data.is_completed !== undefined &&
+        (data.status === TASK_STATUS.COMPLETED) !== data.is_completed) {
+      ctx.addIssue({
+        code: "custom", path: ["is_completed"],
+        message: "is_completed must agree with status.",
+      });
+    }
+
     // Partial update — when the caller enables recurrence but omits
     // `due_date`, auto-derive today's date so AI agents / MCP callers
     // don't have to compute it themselves.
