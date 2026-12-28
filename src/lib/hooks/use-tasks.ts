@@ -17,7 +17,7 @@ import { CreateTaskInput, Task, UpdateTaskInput } from "../types/domain.types";
 
 export const TASKS_QUERY_KEY = "tasks";
 
-function invalidateTaskGraph(queryClient: ReturnType<typeof useQueryClient>): Promise<unknown[]> {
+export function invalidateTaskGraph(queryClient: ReturnType<typeof useQueryClient>): Promise<unknown[]> {
   // Derived-progress list caches (areas/goals/projects) need refetchType: "all" because the
   // global query-provider sets refetchOnMount: false — without it, invalidated-but-inactive
   // queries stay stale until manual refresh when the user navigates back.

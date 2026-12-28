@@ -40,6 +40,7 @@ const TASK_STATUS_LABELS: Record<string, string> = {
 };
 
 interface TasksStepProps {
+  limit?: number;
   value: TaskItemValue[];
   onChange: (value: TaskItemValue[]) => void;
 }
@@ -48,7 +49,7 @@ function defaultTask(): TaskItemValue {
   return { id: crypto.randomUUID(), name: "", priority: "", status: "", due_date: null };
 }
 
-export function TasksStep({ value, onChange }: TasksStepProps) {
+export function TasksStep({ value, onChange, limit = 3 }: TasksStepProps) {
   const { t } = useI18n();
   function patch(index: number, partial: Partial<TaskItemValue>) {
     const next = [...value];
@@ -57,7 +58,7 @@ export function TasksStep({ value, onChange }: TasksStepProps) {
   }
 
   function addTask() {
-    if (value.length >= 3) return;
+    if (value.length >= limit) return;
     onChange([...value, defaultTask()]);
   }
 
@@ -142,7 +143,7 @@ export function TasksStep({ value, onChange }: TasksStepProps) {
         </div>
       ))}
 
-      {value.length < 3 && (
+      {value.length < limit && (
         <Button
           variant="outline"
           size="sm"

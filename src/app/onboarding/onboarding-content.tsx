@@ -7,7 +7,11 @@ import { useStore } from "zustand";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useCreateGoal } from "@/lib/hooks/use-goals";
 import { useCreateProject } from "@/lib/hooks/use-projects";
-import { useCreateTask } from "@/lib/hooks/use-tasks";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { invalidateTaskGraph } from "@/lib/hooks/use-tasks";
+import { entityLimitToastMessage } from "@/lib/entity-limit";
+import { taskService } from "@/lib/services/task.service";
 import { userSettingsService, type OnboardingState } from "@/lib/services/user-settings.service";
 import { createOnboardingStore } from "@/lib/stores/onboarding.store";
 import { ONBOARDING_STEP_META } from "@/lib/onboarding/steps";
@@ -33,7 +37,7 @@ export function OnboardingContent({
   const { user } = useAuth();
   const createGoal = useCreateGoal();
   const createProject = useCreateProject();
-  const createTask = useCreateTask();
+  const queryClient = useQueryClient();
 
   // One store per mount, hydrated from the server-persisted step so refresh /
   // back-nav resumes where the user left off.
@@ -76,20 +80,24 @@ export function OnboardingContent({
     goal_area_ids?: string[];
     project_id?: string;
     tasks_created?: boolean;
+    task_ids?: string[];
   };
 
   async function persist(next: Partial<OnboardingState>) {
     if (!user) return;
-    await userSettingsService.setOnboardingState(user.id, {
+    return userSettingsService.setOnboardingState(user.id, {
       completed: false,
       current_step: state.currentStep,
       draft: store.getState().draft,
       ...next,
+    }).then(() => true, () => {
+      toast.error("Could not save onboarding progress. Please try again.");
+      return false;
     });
   }
 
   async function handleNext() {
-    if (!user) return;
+    if (!user || isBusy) return;
     setIsBusy(true);
     try {
       // Create the step's entity once, then record its id in the draft.
@@ -130,24 +138,40 @@ export function OnboardingContent({
 
       if (state.currentStep === "tasks" && !draft.tasks_created) {
         const validTasks = tasks.filter((t) => t.name.trim());
-        for (const task of validTasks) {
-          await createTask.mutateAsync({
+        // The step has at most three rows. Settle every write before allowing
+        // retries so an earlier success cannot be submitted a second time.
+        const results = await Promise.allSettled(
+          validTasks.map((task) => taskService.create(user.id, {
             name: task.name.trim(),
             status: task.status || undefined,
             priority: task.priority || undefined,
             due_date: task.due_date,
             project_ids: draft.project_id ? [draft.project_id] : undefined,
             goal_ids: draft.goal_id ? [draft.goal_id] : undefined,
-            area_ids: draft.goal_area_ids && draft.goal_area_ids.length > 0
-              ? draft.goal_area_ids
-              : undefined,
+            area_ids: draft.goal_area_ids?.length ? draft.goal_area_ids : undefined,
+          })),
+        );
+        const created = results.flatMap((r) => r.status === "fulfilled" ? [r.value.id] : []);
+        const failed = validTasks.filter((_, i) => results[i].status === "rejected");
+        if (created.length) {
+          store.getState().setDraft({
+            task_ids: [...(draft.task_ids ?? []), ...created],
+            tasks_created: !failed.length,
           });
+          void invalidateTaskGraph(queryClient);
         }
-        if (validTasks.length) store.getState().setDraft({ tasks_created: true });
+        const error = results.find((r) => r.status === "rejected");
+        if (error) {
+          setTasks(failed);
+          toast.error(entityLimitToastMessage(error.reason, "Failed to create task"));
+          if (created.length) await persist({});
+          return;
+        }
       }
 
       if (state.isLastStep) {
-        await persist({ completed: true, completed_at: new Date().toISOString() });
+        const completed = await persist({ completed: true, completed_at: new Date().toISOString() });
+        if (!completed) return;
         router.replace("/dashboard");
         return;
       }
@@ -179,7 +203,7 @@ export function OnboardingContent({
       : state.currentStep === "project"
         ? project.name.trim().length > 0 || Boolean(draft.project_id)
         : state.currentStep === "tasks"
-          ? tasks.some((t) => t.name.trim().length > 0)
+          ? Boolean(draft.tasks_created) || tasks.some((t) => t.name.trim().length > 0)
           : true;
 
   // Goal data to pass to project step for auto-linking
@@ -206,7 +230,16 @@ export function OnboardingContent({
         <ProjectStep value={project} onChange={setProject} createdGoal={createdGoal} />
       )}
       {state.currentStep === "tasks" && (
-        <TasksStep value={tasks} onChange={setTasks} />
+        <div inert={isBusy} aria-busy={isBusy}>
+          {!!draft.task_ids?.length && (
+            <p role="status" className="mb-3 text-sm text-muted-foreground">
+              {draft.task_ids.length} saved. {draft.tasks_created ? "" : "Only unsaved tasks are shown below."}
+            </p>
+          )}
+          {!draft.tasks_created && (
+            <TasksStep value={tasks} onChange={setTasks} limit={3 - (draft.task_ids?.length ?? 0)} />
+          )}
+        </div>
       )}
       {meta.kind === "explainer" && <ExplainerStep meta={meta} />}
     </StepShell>
