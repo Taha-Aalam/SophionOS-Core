@@ -220,7 +220,8 @@ export async function handle(request, ctx) {
   // 502 that was really a 204 risks the duplicate the client was trying to
   // avoid, so this is a correctness fix, not cosmetics.
   const nullBody = NULL_BODY_STATUSES.has(upstream.status);
-  const body = nullBody ? null : Buffer.from(await upstream.arrayBuffer());
+  // Pass the stream through the header rewrite. The HTTP adapter consumes it once.
+  const body = nullBody ? null : upstream.body;
   if (nullBody) {
     // A Content-Length describing a body this response cannot carry would
     // leave the client waiting for bytes that never arrive. 204/205/304 have no
@@ -251,8 +252,11 @@ export function nodeAdaptor(handler) {
       });
       try {
         const response = await handler(request);
+        // Finish reading before committing headers so a truncated upstream
+        // response still produces a 502, never a partial success.
+        const body = Buffer.from(await response.arrayBuffer());
         res.writeHead(response.status, Object.fromEntries(response.headers));
-        res.end(Buffer.from(await response.arrayBuffer()));
+        res.end(body);
       } catch (err) {
         console.error("[gateway] upstream error", err);
         if (!res.headersSent) res.writeHead(502);

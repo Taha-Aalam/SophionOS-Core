@@ -1181,49 +1181,73 @@ export const noteService = {
     return hydrateSingleNoteRelations(data, options);
   },
 
-  /**
-   * One-shot backfill: re-derive status for every non-terminal note
-   * whose stored status does not match the value derived from its
-   * current context. Terminal states (completed, archive) are preserved.
-   */
+  /** Reconcile inbox routing after a mutation without downloading note bodies. */
   async backfillStaleStatuses(userId: string, options?: ServiceOptions): Promise<number> {
-    const { data, error } = await (options?.supabase ?? createClient())
-      .from("notes")
-      .select(NOTE_SELECT)
+    const db = options?.supabase ?? createClient();
+    const fields = "id,status,area_id,project_id,topic_id";
+    const candidates = <T extends string>(select: T) => db.from("notes")
+      .select(select)
       .eq("user_id", userId)
       .eq("is_archived", false)
-      .not("status", "in", `(${NOTE_STATUS.ACTIVE},${NOTE_STATUS.COMPLETED},${NOTE_STATUS.ARCHIVE})`);
+      .in("status", [NOTE_STATUS.INBOX, NOTE_STATUS.TO_REVIEW]);
 
-    if (error) {
-      throw new DatabaseError(error.message);
+    // Only existence matters. Bound each embed per parent, so a high-fanout
+    // note cannot consume a shared junction row cap and hide another's links.
+    const { data, error } = await candidates(
+      `${fields},goal_notes(goal_id),task_notes(task_id),note_areas(area_id),note_projects(project_id)`,
+    )
+      .limit(1, { referencedTable: "goal_notes" })
+      .limit(1, { referencedTable: "task_notes" })
+      .limit(1, { referencedTable: "note_areas" })
+      .limit(1, { referencedTable: "note_projects" });
+
+    type Candidate = Pick<Note, "id" | "status" | "area_id" | "project_id" | "topic_id">;
+    const changes = new Map<NoteStatus, string[]>();
+    function collect(note: Candidate, links: Parameters<typeof deriveNoteStatus>[0]) {
+      const status = deriveNoteStatus({ ...note, ...links });
+      if (status === note.status) return;
+      const ids = changes.get(status) ?? [];
+      ids.push(note.id);
+      changes.set(status, ids);
     }
 
-    const notes = data ?? [];
-    let fixed = 0;
-    for (const note of notes) {
-      const relations = await this.getWithRelations(note.id, options);
-      const derived = deriveNoteStatus({
-        area_id: note.area_id,
-        area_ids: relations.area_ids,
-        project_id: note.project_id,
-        project_ids: relations.project_ids,
-        goal_ids: relations.goal_ids,
-        task_ids: relations.task_ids,
-        topic_id: note.topic_id,
-      });
-      if (derived !== note.status) {
-        const { error: updateError } = await (options?.supabase ?? createClient())
-          .from("notes")
-          .update({ status: derived })
-          .eq("id", note.id)
-          .eq("user_id", userId);
-        if (updateError) {
-          throw new DatabaseError(updateError.message);
-        }
-        fixed += 1;
+    if (error) {
+      // Older schemas may lack a junction or its FK. Preserve the individual
+      // relation reader's compatibility rules rather than assuming no links.
+      if (error.code !== "PGRST200" && error.code !== "42P01") throw new DatabaseError(error.message);
+      const fallback = await candidates(fields);
+      if (fallback.error) throw new DatabaseError(fallback.error.message);
+      for (const note of fallback.data ?? []) {
+        collect(note, await this.getWithRelations(note.id, { supabase: db }));
+      }
+    } else {
+      for (const note of data ?? []) {
+        collect(note, {
+          goal_ids: note.goal_notes.map(r => r.goal_id),
+          task_ids: note.task_notes.map(r => r.task_id),
+          area_ids: note.note_areas.map(r => r.area_id),
+          project_ids: note.note_projects.map(r => r.project_id),
+        });
       }
     }
 
+    // Keep encoded UUID lists below 4 KiB. Recheck ownership, archiving
+    // and source status so a concurrent manual status change wins.
+    const batchSize = 90;
+    let fixed = 0;
+    for (const [status, ids] of changes) {
+      const previous = status === NOTE_STATUS.INBOX ? NOTE_STATUS.TO_REVIEW : NOTE_STATUS.INBOX;
+      for (let i = 0; i < ids.length; i += batchSize) {
+        const { count, error } = await db.from("notes")
+          .update({ status }, { count: "exact" })
+          .eq("user_id", userId)
+          .eq("is_archived", false)
+          .eq("status", previous)
+          .in("id", ids.slice(i, i + batchSize));
+        if (error) throw new DatabaseError(error.message);
+        fixed += count ?? 0;
+      }
+    }
     return fixed;
   },
 

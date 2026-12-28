@@ -33,7 +33,7 @@ import { useResources } from "@/lib/hooks/use-resources";
 import { Area, CreateAreaInput } from "@/lib/types/domain.types";
 import {
   classifyAreaStatus,
-  getAreaRollups,
+  getAreaRollupsById,
   getSuggestedAreaTypes,
   groupAreasByType,
   isAreaEffectivelyInactive,
@@ -66,21 +66,10 @@ export function AreasContent() {
   const restoreArea = useRestoreArea(userId);
   const deleteArea = useDeleteArea(userId);
 
-  const rollupsByAreaId = useMemo(() => {
-    return new Map(
-      areas.map((area) => [
-        area.id,
-        getAreaRollups({
-          areaId: area.id,
-          goals,
-          projects,
-          tasks,
-          notes,
-          resources,
-        }),
-      ]),
-    );
-  }, [areas, goals, projects, tasks, notes, resources]);
+  const rollupsByAreaId = useMemo(
+    () => getAreaRollupsById(areas, { goals, projects, tasks, notes, resources }),
+    [areas, goals, projects, tasks, notes, resources],
+  );
 
   const sortedAreas = useMemo(() => sortAreasForDisplay(areas), [areas]);
 
