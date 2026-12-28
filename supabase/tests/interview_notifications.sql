@@ -19,9 +19,9 @@ begin
   assert dispatch_interview_notifications(tick) = 1007;
   assert dispatch_interview_notifications(tick) = 0;
   assert dispatch_interview_notifications(tick + interval '24 hours') = 0;
-  assert (select count(*) from notifications where kind='interview_suggest') = 1007;
+  assert (select count(*) from notifications where starts_with(user_id,'bell_') and kind='interview_suggest') = 1007;
   assert (select count(*) from notification_deliveries
-    where channel='in_app' and status='sent' and local_date='2027-03-28') = 1007;
+    where starts_with(user_id,'bell_') and channel='in_app' and status='sent' and local_date='2027-03-28') = 1007;
   assert not exists(select from notifications where user_id in ('bell_1','bell_2','bell_3','bell_4','bell_free','bell_inactive'));
   assert exists(select from notifications where user_id='bell_5');
 end $$;
@@ -56,7 +56,7 @@ begin
   assert dispatch_interview_notifications(tick + interval '169 hours') = 1; -- bell_5's new activity
   assert dispatch_interview_notifications(tick + interval '2160 hours') = 1; -- only current week
   assert (select count(*) from notifications where user_id='bell_5' and kind='interview_resume_reminder') = 3;
-  assert (select count(*) from notifications where kind='consultation_ready') = 2;
+  assert (select count(*) from notifications where starts_with(user_id,'bell_') and kind='consultation_ready') = 2;
 
   insert into interview_sessions(user_id,kind,status,completed_at,self_check,final_report)
     values ('bell_8','consultation','complete',tick + interval '1 hour','{}','test');
@@ -65,7 +65,7 @@ begin
 end $$;
 
 reset role;
-update subscriptions set status='past_due' where user_id like 'bell_%';
+update subscriptions set status='past_due' where starts_with(user_id,'bell_');
 -- Failure in the second write must roll back the terminal claim.
 create function pg_temp.reject_notification() returns trigger language plpgsql as $$
 begin raise exception 'simulated insert failure'; end $$;
@@ -129,6 +129,7 @@ begin
   assert dispatch_interview_notifications() = 0;
 end $$;
 
+update subscriptions set status='active' where user_id='bell_5';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"bell_5"}';
 do $$ begin
@@ -136,8 +137,11 @@ do $$ begin
 end $$;
 reset role;
 -- Live visibility must track activity between daily dispatches.
-update subscriptions set status='active' where user_id in ('bell_5','bell_10');
-update interview_sessions set updated_at=now()-interval '336 hours' where user_id='bell_5';
+update subscriptions set status='active' where user_id='bell_10';
+update subscriptions set status='past_due' where user_id='bell_5';
+insert into subscriptions(user_id,tier) values ('bell_live','max');
+insert into interview_sessions(user_id,kind,updated_at) values ('bell_live','interview',now()-interval '336 hours');
+set local request.jwt.claims = '{"sub":"bell_live"}';
 select dispatch_interview_notifications(now()-interval '168 hours');
 select dispatch_interview_notifications();
 set local role authenticated;
@@ -147,7 +151,7 @@ do $$ begin
   assert not exists(select from visible_notifications);
 end $$;
 reset role;
-update interview_sessions set updated_at=now() where user_id='bell_5';
+update interview_sessions set updated_at=now() where user_id='bell_live';
 set local role authenticated;
 do $$ begin
   assert not exists(select from visible_notifications);

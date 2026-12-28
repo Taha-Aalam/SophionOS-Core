@@ -97,6 +97,20 @@ exports include saved sessions, including abandoned ones. Account deletion
 purges the stored sessions and export copies. Revoking a key does not erase
 data already shared with an external host or provider.
 
+### Dashboard reminders
+
+Open the bell beside your profile to see a reminder, mark it as read or
+dismiss it. Select the title for a command to copy or a sentence to use in
+your assistant. Opening a reminder leaves the session unchanged. You can
+always reach your reports at `/interviews` from Settings → MCP.
+
+With [daily delivery](#in-app-reminder-operations) enabled, active Pro,
+Lifetime and Max accounts receive one suggestion before their first interview.
+An interview or consultation with no saved activity for seven days gets a
+weekly reminder. Only the latest one appears. Dismissing it leaves future
+weeks eligible. A completed consultation gets one follow-up after 90 days.
+The first consultation is available immediately after the interview.
+
 ## Editing tasks
 
 Send only changed fields with `update_task`. If you send both `status` and
