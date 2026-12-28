@@ -98,6 +98,9 @@ describe("account-deletion purge covers every user-owned table (audit F3)", () =
 
     const result = await finalizeAccountDeletion("user_victim");
 
+    for (const table of ["interview_sessions", "data_export_jobs"]) {
+      expect(deleteCalls).toContainEqual({ table, column: "user_id", userId: "user_victim" });
+    }
     const providerDelete = deleteCalls.find((c) => c.table === "provider_credentials");
     expect(providerDelete).toBeDefined();
     expect(providerDelete?.column).toBe("user_id");

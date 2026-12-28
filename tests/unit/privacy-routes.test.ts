@@ -136,6 +136,7 @@ vi.mock("@/lib/audit/audit-service", () => ({
 import { requireAuth, requireClerkSession } from "@/lib/api/api-auth";
 import { GET as privacySummary } from "@/app/api/v1/user/privacy-summary/route";
 import { POST as dataExport } from "@/app/api/v1/user/data-export/route";
+import { GET as exportData } from "@/app/api/v1/user/export/route";
 import { GET as aiActivity } from "@/app/api/v1/user/ai-activity/route";
 import { POST as requestDeletion } from "@/app/api/v1/user/account-deletion/route";
 import { exportPersonalDataForUser } from "@/lib/export/personal-data-export";
@@ -189,6 +190,7 @@ describe("privacy routes", () => {
     expect(res.status).toBe(201);
     const json = await res.json();
     expect(json.data.id).toBe("job1");
+    expect(exportPersonalDataForUser).toHaveBeenCalledWith("user_123", {}, { includePrivateSessions: true });
     expect(json.data.data.user_id).toBe("user_123");
   });
 
@@ -216,4 +218,10 @@ describe("privacy routes", () => {
     expect(res.status).toBe(201);
     expect(requestAccountDeletion).toHaveBeenCalledWith("user_123", "DELETE");
   });
+});
+
+it.each(["clerk", "api_key"] as const)("restricts private sessions on GET export for %s", async type => {
+  mockRequireAuth.mockResolvedValue({ userId: "owner", type });
+  await exportData(new NextRequest("http://localhost/api/v1/user/export"));
+  expect(exportPersonalDataForUser).toHaveBeenCalledWith("owner", {}, { includePrivateSessions: type === "clerk" });
 });

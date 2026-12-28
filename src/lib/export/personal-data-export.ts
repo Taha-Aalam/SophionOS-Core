@@ -32,6 +32,7 @@ export type PersonalDataExport = {
   api_keys_metadata: unknown[];
   /** Delivery log metadata (no full email payload bodies). */
   notification_deliveries?: unknown[];
+  interview_sessions?: unknown[];
   meta: {
     counts: Record<keyof PersonalExportEntityBucket, number>;
     files: string[];
@@ -77,6 +78,7 @@ export function buildPersonalDataExport(
         ai_access?: unknown;
         api_keys_metadata?: unknown[];
         notification_deliveries?: unknown[];
+        interview_sessions?: unknown[];
         exportedAt?: string;
       },
 ): PersonalDataExport {
@@ -119,6 +121,7 @@ export function buildPersonalDataExport(
     "ai-access.json",
     "api-keys-metadata.json",
   ];
+  if (extras.interview_sessions) files.push("interview-sessions.json");
   if (deliveryMeta.length > 0) {
     files.push("notification-deliveries.json");
   }
@@ -132,6 +135,7 @@ export function buildPersonalDataExport(
     ai_access: stripSensitiveFields(extras.ai_access ?? null),
     api_keys_metadata: apiKeysMeta,
     notification_deliveries: deliveryMeta,
+    ...(extras.interview_sessions && { interview_sessions: extras.interview_sessions.map(stripSensitiveFields) }),
     meta: {
       counts,
       files,
@@ -171,6 +175,7 @@ export function assertExportHasNoSecrets(payload: unknown): void {
 export async function exportPersonalDataForUser(
   userId: string,
   supabase: SupabaseClient,
+  options?: { includePrivateSessions?: boolean },
 ): Promise<PersonalDataExport> {
   const entities = emptyBucket();
 
@@ -183,6 +188,21 @@ export async function exportPersonalDataForUser(
       throw new DatabaseError(`export failed reading ${table}: ${error.message}`);
     }
     entities[key] = data ?? [];
+  }
+
+  // Both dashboard sessions and bearer keys use this exporter.
+  let interviewSessions: unknown[] | undefined;
+  if (options?.includePrivateSessions) {
+    interviewSessions = [];
+    for (;;) {
+      const offset = interviewSessions.length;
+      const { data, error } = await supabase.from("interview_sessions")
+        .select("id,kind,status,turns,self_check,final_report,created_at,updated_at,completed_at")
+        .eq("user_id", userId).order("id").range(offset, offset + 99);
+      if (error || !data) throw new DatabaseError("Failed to export interview sessions");
+      interviewSessions.push(...data);
+      if (data.length < 100) break;
+    }
   }
 
   // Best-effort extras — missing tables/env/clients must not block core entity export.
@@ -232,6 +252,7 @@ export async function exportPersonalDataForUser(
     ai_access,
     api_keys_metadata: apiKeysMeta,
     notification_deliveries: notificationDeliveries,
+    interview_sessions: interviewSessions,
   });
   assertExportHasNoSecrets(payload);
   return payload;

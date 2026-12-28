@@ -22,7 +22,9 @@ async function handleGet(request: NextRequest) {
     }
 
     const supabase = await createDataClient(authResult);
-    const payload = await exportPersonalDataForUser(userId, supabase);
+    const payload = await exportPersonalDataForUser(userId, supabase, {
+      includePrivateSessions: authResult.type === "clerk",
+    });
     return success(payload);
   } catch (err) {
     return error(err);

@@ -27,7 +27,9 @@ async function handlePost(request: NextRequest) {
     }
 
     const supabase = await createDataClient(authResult);
-    const payload = await exportPersonalDataForUser(userId, supabase);
+    const payload = await exportPersonalDataForUser(userId, supabase, {
+      includePrivateSessions: authResult.type === "clerk",
+    });
     assertExportHasNoSecrets(payload);
     const job = await createAndCompleteSyncExportJob(userId, payload);
 
