@@ -39,9 +39,13 @@ it.skipIf(process.env.SOPHIONOS_LOCAL_MCP_TEST !== "1")("serializes conflicting 
     }
     expect((await finish(8)).error.code).toBe("COVERAGE_MISMATCH");
     await call("turn", { ...turn, expected_turn_count: 8, dimension: DIMENSIONS[1] }, id);
-    const completed = await finish(9);
+    const [completed, concurrentStart] = await Promise.all([finish(9), start()]);
     expect(completed.completed_at).toBeTruthy();
+    if (concurrentStart.resumed) expect(concurrentStart.id).toBe(id);
+    else expect(concurrentStart.error.code).toBe("INTERVIEW_ALREADY_COMPLETED");
     expect(await finish(9)).toMatchObject({ ...completed, replayed: true });
+    const edit = await call("finalize", { ...report, expected_turn_count: 9, final_report: "Edited" }, id);
+    expect(edit.error.code).toBe("SESSION_NOT_ACTIVE");
     expect((await start()).error.code).toBe("INTERVIEW_ALREADY_COMPLETED");
     const consult = await start("consultation");
     expect(consult.interview_context).toEqual({ ...completed, self_check: report.self_check, final_report: "Private" });

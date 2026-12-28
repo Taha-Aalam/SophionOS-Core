@@ -2,7 +2,7 @@
 
 ## Status: working today
 
-The HTTP API under `/api/v1` works today (92 route files on this tree). It is
+The HTTP API under `/api/v1` works today (97 route files on this tree). It is
 the same API the web app and the MCP server use. While the project is at `0.x`,
 routes, JSON shapes and pagination parameters can change without a long
 deprecation window; founding members help shape the surface. See
@@ -30,8 +30,8 @@ Server validation: `src/lib/api/api-auth.ts`, key crypto in
   the API tier gate; `POST /api/v1/user/api-keys` calls `requirePaidTier`, so
   creating a key is Pro-gated (`src/app/api/v1/user/api-keys/route.ts`).
 - API keys use three access-mode presets — `read_only`, `write_limited` and
-  `write_enabled` (`src/lib/api/api-scopes.ts`). The per-key `scopes` column is
-  not enforced today; unmapped routes fail closed with 403 `SCOPE_DENIED`
+  `write_enabled` (`src/lib/api/api-scopes.ts`). The only extra grant is
+  `interview:write` on opted-in full-write keys. Unmapped routes fail closed with 403 `SCOPE_DENIED`
   (`src/lib/api/authorize-scope.ts`). Permanent deletion from a key always
   returns 403 `PERMANENT_DELETE_DISABLED`.
 - Rate limiting: `src/lib/api/rate-limiter.ts`. Use `RATE_LIMIT_STORE=memory`
@@ -61,6 +61,32 @@ Resources accept a nullable `reason` of up to 1,000 characters. List responses
 apply the page window after filters. Existing service and database row caps
 still limit how many records a query can consider.
 
+## Interview sessions
+
+Apply `20261228124215_interview_sessions.sql` first. All paths below start
+with `/api/v1/interview-sessions`. Session POSTs require an eligible account.
+A bearer key also needs enabled AI writes, full write mode and an explicit
+`interview:write` grant. List and detail reads require a dashboard session.
+
+| Request | Contract |
+| --- | --- |
+| POST | Send `kind` as `interview` or `consultation`. A 201 starts a session. A 200 resumes one. Both return `id`, `kind`, `turns`, `turn_count`, `resumed` and `updated_at`. Consultations include `interview_context` with the report and checklist. |
+| POST `/:id/turns` | Send `q`, `dimension` and `a`. Use explicit null for a user-requested skip. Returns the new count and update time. |
+| POST `/:id/finalize` | Send `final_report` and `self_check` after reviewing them. Returns `completed_at`. |
+| POST `/:id/abandon` | Send `confirmed: true` to close an active session without a report. |
+| GET | Filter summaries by optional `kind` and `status`. Pages start at 1 with 20 rows per page. |
+| GET `/:id` | Read one completed report and checklist, excluding turns. |
+
+For every POST with an ID include `expected_turn_count` from the last
+acknowledgement. Retry an uncertain submission with identical arguments.
+A replay has `replayed: true`. On 409 `SESSION_CHANGED` resume before
+continuing. Each session allows up to 64 turns, reserving room for unanswered
+topics. The [shared schemas](../packages/mcp-server/src/interview.ts) define
+all limits. A missing or foreign ID returns 404. A checklist unsupported by
+saved turns returns 400. A consultation before an interview returns 409
+`INTERVIEW_REQUIRED`. During cooldown, 409 `CONSULT_RATE_LIMITED` includes
+`error.next_available_at` in UTC.
+
 ## Export
 
 ```http
@@ -68,7 +94,8 @@ GET /api/v1/user/export
 Authorization: Bearer ***   # or Clerk session
 ```
 
-Returns JSON personal data for the authenticated user only.
+Returns JSON personal data for the authenticated user only. Only Clerk
+sessions receive `interview_sessions`, including active and abandoned turns.
 `POST /api/v1/user/data-export` is the session-authenticated export path.
 
 ## Stability

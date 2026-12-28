@@ -5,7 +5,8 @@
 The `packages/mcp-server` package talks to SophionOS over the REST API with an
 API key. Discovery reflects the connected key and the user's write settings.
 Standard presets expose 30 read-only tools, 47 with limited writes or 71 with
-full writes. Reconnect after changes to refresh discovery. Core checks access
+full writes. An interview-enabled full-write key exposes 75 tools and
+two prompts. Reconnect after changes to refresh discovery. Core checks access
 again on every request.
 
 The server supplies the [SophionOS assistant skill](../packages/mcp-server/skills/sophionos/SKILL.md)
@@ -39,9 +40,10 @@ SophionOS does not control what the AI client or model provider retains.
 ## Concrete limits today
 
 - **Scopes**: keys use one of three access-mode presets — `read_only`,
-  `write_limited`, `write_enabled` (`src/lib/api/api-scopes.ts`). The per-key
-  `scopes` column is not enforced; authorization uses the mode preset, and
-  unmapped routes fail closed with 403 `SCOPE_DENIED`
+  `write_limited`, `write_enabled` (`src/lib/api/api-scopes.ts`). Only
+  `interview:write` is recognized as a per-key opt-in on full writes. Other
+  stored markers leave preset permissions unchanged.
+  Unmapped routes fail closed with 403 `SCOPE_DENIED`
   (`src/lib/api/authorize-scope.ts`). Treat a key as broad access within its
   mode, not as a per-tool allowlist.
 - **Permanent deletion** is dashboard-only. A write-enabled key can use
@@ -56,6 +58,44 @@ SophionOS does not control what the AI client or model provider retains.
 - **Key handling**: keys are SHA-256 hashed at rest and shown once at creation
   (`src/lib/api/api-key-service.ts`). The MCP server never sees your password
   or Clerk session.
+
+## Interviews and consultations
+
+1. In **Settings → AI Access**, enable AI access and writes. Choose **Change
+   access** for a trusted key, select full write and check **Interviews and
+   consultations**. Full write also permits changes to other records.
+   Reconnect the assistant after saving. Disable the checkbox to withdraw
+   access. Downgrading a key clears this permission.
+2. Choose `sophion-interview` in the host's prompt picker. Some hosts display
+   `/sophion-interview`. If your host has no picker, ask “Start or resume my
+   SophionOS interview and include the guidance.” The assistant should
+   explain storage and ask before starting.
+3. Answer one question at a time. You can skip a topic without giving a
+   reason. To pause, stop after an answer is saved. Use the same prompt
+   on any device with an authorized key to continue. An unanswered
+   question may need to be asked again. Ask to abandon only if you want
+   to start fresh. Abandoning ends an active session and retains its history.
+4. Review the report and correct mistakes before completion. All eight
+   topics must be answered or explicitly skipped, with at least one answer.
+   The checklist can report zero contradictions or hesitations. Each
+   account can complete one interview. Find the report at **Settings → MCP
+   → Interviews and consultations** or `/interviews`, including after a downgrade.
+5. Choose which proposed changes to apply. Confirm each item and its links
+   separately from the report. If a write is interrupted, ask the assistant
+   to check existing records and identify unfinished changes before retrying.
+   Confirm proposals again in a new chat.
+6. Choose `sophion-consult` or ask the assistant for a SophionOS consultation.
+   It uses the interview report and checklist to explore the next 3–5 years.
+   The first consultation is available immediately after the interview.
+   Each completed consultation starts a 90-day wait. Resuming an active
+   one leaves the clock unchanged.
+
+SophionOS saves concise questions and answers, explicit skips, reports and
+checklists. All interview-enabled keys on the account can access active
+answers and the prerequisite report. Avoid sharing secrets. Dashboard
+exports include saved sessions, including abandoned ones. Account deletion
+purges the stored sessions and export copies. Revoking a key does not erase
+data already shared with an external host or provider.
 
 ## Task work
 
@@ -142,8 +182,10 @@ links. They cannot reconstruct deleted records or earlier edits to note text.
 ## Upgrade and check
 
 Apply `20261225000000_mcp_workflows.sql`,
-`20261225000001_recurring_task_api_actor.sql` and
-`20261225000002_workspace_notes.sql` in order, deploy Core, then
+`20261225000001_recurring_task_api_actor.sql`,
+`20261225000002_workspace_notes.sql` and
+`20261228124215_interview_sessions.sql` in order. The last migration clears
+any previously unenforced interview marker for fresh opt-in. Deploy Core, then
 upgrade the MCP package and reconnect. A server receiving no scopes from
 older Core versions defaults to read-only discovery. History starts on upgrade.
 
@@ -152,7 +194,8 @@ point the repository's Supabase test variables at a disposable migrated stack
 on `127.0.0.1` and run the following from the repository root.
 
 ```sh
-SOPHIONOS_LOCAL_MCP_TEST=1 pnpm exec vitest run packages/mcp-server/src/workflows.test.ts
+psql "$LOCAL_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/interview_sessions.sql
+SOPHIONOS_LOCAL_MCP_TEST=1 pnpm exec vitest run packages/mcp-server/src/workflows.test.ts tests/integration/interview-sessions.test.ts
 ```
 
 The integration check uses synthetic users and two independent agents, plus
@@ -197,7 +240,7 @@ Revoke the key in Settings → AI Access / API keys. Disconnect the MCP server f
 ## What can still change
 
 - Tool names, parameters and the tool list itself at `0.x`.
-- Scope granularity: per-key scopes and finer read-only defaults are not enforced;
-  the access-mode preset is used instead; founding members can help shape that.
+- The interview opt-in supplements existing presets. It does not provide
+  a general per-tool permission editor.
 - Automated authz coverage and published prompt-injection threat notes.
 

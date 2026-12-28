@@ -20,7 +20,7 @@
 | API key hashing (SHA-256), revoke, expiry | Implemented |
 | Rate limiting | Implemented (memory or Postgres RPC) |
 | Tier wall on API routes behind `authorizeApiRequest` | Implemented (Cloud-oriented, 403 `TIER_REQUIRED`) |
-| API key scopes | Mode presets only (`read_only`/`write_limited`/`write_enabled`); per-key scopes not enforced |
+| API key scopes | Access-mode presets plus per-key `interview:write` opt-in for full-write keys |
 | MCP permanent-delete restriction | Implemented: 403 `PERMANENT_DELETE_DISABLED` for all keys |
 | Full threat model tests for prompt injection | Residual risk |
 

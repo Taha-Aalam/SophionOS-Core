@@ -11,8 +11,13 @@ declare
   sid uuid;
   turn jsonb := '{"q":"When?","a":null,"dimension":"past_patterns"}';
 begin
+  insert into account_deletion_requests(clerk_user_id,scheduled_for,status)
+    values (u,now()+interval '1 day','scheduled');
+  assert mutate_interview_session(u,'start',null,'{"kind":"interview"}')#>>'{error,code}' = 'ACCOUNT_DELETION_SCHEDULED';
+  delete from account_deletion_requests where clerk_user_id=u;
   result := mutate_interview_session(u,'start',null,'{"kind":"interview"}');
   sid := (result->>'id')::uuid;
+  assert mutate_interview_session(u,'finalize',sid,'{"expected_turn_count":0}')#>>'{error,code}' = 'COVERAGE_MISMATCH';
   assert mutate_interview_session('interview_test_bob','turn',sid,turn)#>>'{error,code}' = 'NOT_FOUND';
   for i in 0..56 loop
     result := mutate_interview_session(u,'turn',sid,turn || jsonb_build_object('expected_turn_count',i));

@@ -159,6 +159,10 @@ export function McpSettingsContent() {
         </CardContent>
       </Card>
 
+      <Link href="/interviews" className={buttonVariants({ variant: "outline", className: "w-fit" })}>
+        {t("interviews.title")}
+      </Link>
+
       {isPaid && (
         <Card>
           <CardHeader className="space-y-1">
