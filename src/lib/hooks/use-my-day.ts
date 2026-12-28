@@ -11,53 +11,22 @@ function todayLocalString(): string {
   return `${y}-${m}-${d}`;
 }
 
-function isTaskDueToday(task: Task): boolean {
-  if (!task.due_date) return false;
-  return task.due_date.slice(0, 10) === todayLocalString();
+export function partitionMyDay(tasks: Task[], today = todayLocalString()) {
+  const dueToday: Task[] = [];
+  const focused: Task[] = [];
+  const available: Task[] = [];
+  for (const task of tasks) {
+    if (task.is_archived || task.is_completed) continue;
+    if (task.due_date?.slice(0, 10) === today) dueToday.push(task);
+    else if (task.is_focused) focused.push(task);
+    else available.push(task);
+  }
+  return { dueToday, focused, available };
 }
 
-export interface MyDayTasks {
-  dueToday: Task[];
-  focused: Task[];
-}
-
-export function useMyDayTasks(): {
-  data: MyDayTasks;
-  isLoading: boolean;
-  isError: boolean;
-  refetch: () => void;
-} {
-  const { data: allTasks, isLoading, isError, refetch } = useTasks();
-
-  const data = useMemo<MyDayTasks>(() => {
-    const active = (allTasks ?? []).filter((t) => !t.is_archived && !t.is_completed);
-    const dueToday = active.filter(isTaskDueToday);
-    const dueTodayIds = new Set(dueToday.map((t) => t.id));
-    const focused = active.filter((t) => t.is_focused && !dueTodayIds.has(t.id));
-    return { dueToday, focused };
-  }, [allTasks]);
-
-  return { data, isLoading, isError, refetch };
-}
-
-export function useMyDayAvailable(): {
-  data: Task[];
-  isLoading: boolean;
-  isError: boolean;
-  refetch: () => void;
-} {
-  const { data: allTasks, isLoading, isError, refetch } = useTasks();
-
-  const data = useMemo<Task[]>(() => {
-    const today = todayLocalString();
-    return (allTasks ?? []).filter(
-      (t) =>
-        !t.is_archived &&
-        !t.is_completed &&
-        !t.is_focused &&
-        t.due_date?.slice(0, 10) !== today,
-    );
-  }, [allTasks]);
-
+export function useMyDayTasks() {
+  const { data: tasks, isLoading, isError, refetch } = useTasks();
+  const today = todayLocalString();
+  const data = useMemo(() => partitionMyDay(tasks ?? [], today), [tasks, today]);
   return { data, isLoading, isError, refetch };
 }

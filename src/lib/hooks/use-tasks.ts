@@ -107,6 +107,23 @@ export function useCreateTask() {
   });
 }
 
+// Undo only fields still showing the rejected value. Other rows and edits
+// made after the snapshot must survive a failed calendar drop or inline edit.
+export function undoTaskEdit(rows: Task[], previous: Task[], id: string, input: UpdateTaskInput) {
+  const before = previous.find((row) => row.id === id);
+  if (!before) return rows;
+  return rows.map((row) => {
+    if (row.id !== id) return row;
+    const restored = { ...row };
+    for (const [key, value] of Object.entries(input)) {
+      if (Reflect.get(row, key) !== value) continue;
+      if (key in before) Reflect.set(restored, key, Reflect.get(before, key));
+      else Reflect.deleteProperty(restored, key);
+    }
+    return restored;
+  });
+}
+
 export function useUpdateTask() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -133,20 +150,17 @@ export function useUpdateTask() {
 
       return { previousData };
     },
-    onError: (error: Error, _variables, context) => {
-      if (context?.previousData) {
-        for (const [queryKey, data] of context.previousData) {
-          queryClient.setQueryData(queryKey, data);
-        }
+    onError: (error: Error, { id, input }, context) => {
+      for (const [key, previous] of context?.previousData ?? []) {
+        if (!Array.isArray(previous)) continue;
+        queryClient.setQueryData<Task[]>(key, (rows) =>
+          Array.isArray(rows) ? undoTaskEdit(rows, previous, id, input) : rows,
+        );
       }
       toast.error(error.message || "Failed to update task");
     },
-    onSettled: async () => {
-      // Always refetch after settle so server truth wins, even on success.
-      // (onError already restored the snapshot; the refetch re-applies it if
-      // the server's response differs from the optimistic patch.)
-      await invalidateTaskCoreGraph(queryClient);
-      queryClient.invalidateQueries({ queryKey: [TASKS_QUERY_KEY, "relations"] });
+    onSettled: () => {
+      void invalidateTaskCoreGraph(queryClient);
       queryClient.invalidateQueries({ queryKey: [GOAL_DETAIL_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [AREA_DETAIL_QUERY_KEY] });
     },
@@ -422,25 +436,32 @@ export function useFocusTask() {
 
       return { previousData, previousAreaDetailData, previousGoalDetailData };
     },
-    onError: (_error, _vars, context) => {
-      if (context?.previousData) {
-        context.previousData.forEach(([queryKey, data]) => {
-          queryClient.setQueryData(queryKey, data);
+    onError: (error: Error, { id, is_focused }, context) => {
+      for (const [key, previous] of context?.previousData ?? []) {
+        if (!Array.isArray(previous)) continue;
+        queryClient.setQueryData<Task[]>(key, (rows) =>
+          Array.isArray(rows) ? undoTaskEdit(rows, previous, id, { is_focused }) : rows,
+        );
+      }
+      type Parent = { tasks?: Task[]; archivedTasks?: Task[] };
+      for (const [key, previous] of [
+        ...(context?.previousAreaDetailData ?? []),
+        ...(context?.previousGoalDetailData ?? []),
+      ]) {
+        queryClient.setQueryData<Parent>(key, (current) => {
+          if (!current || !previous) return current;
+          const next = { ...current };
+          for (const field of ["tasks", "archivedTasks"] as const) {
+            const before = (previous as Parent)[field];
+            if (current[field] && before) next[field] = undoTaskEdit(current[field], before, id, { is_focused });
+          }
+          return next;
         });
       }
-      if (context?.previousAreaDetailData) {
-        context.previousAreaDetailData.forEach(([queryKey, data]) => {
-          queryClient.setQueryData(queryKey, data);
-        });
-      }
-      if (context?.previousGoalDetailData) {
-        context.previousGoalDetailData.forEach(([queryKey, data]) => {
-          queryClient.setQueryData(queryKey, data);
-        });
-      }
+      toast.error(error.message || "Failed to update focus");
     },
-    onSettled: async () => {
-      await invalidateTaskCoreGraph(queryClient);
+    onSettled: () => {
+      void invalidateTaskCoreGraph(queryClient);
       queryClient.invalidateQueries({ queryKey: [GOAL_DETAIL_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [AREA_DETAIL_QUERY_KEY] });
     },
