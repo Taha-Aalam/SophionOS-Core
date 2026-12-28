@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { NetworkExplorer } from "@/components/dashboard/network/network-explorer";
-import type { Area, Goal, Note, Project, Task } from "@/lib/types/domain.types";
+import type { Area, Contact, Goal, Note, Project, Resource, Task, Topic } from "@/lib/types/domain.types";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -42,6 +42,23 @@ function renderExplorer() {
 }
 
 describe("NetworkExplorer", () => {
+  it("assigns distinct positions to types sharing a column", () => {
+    const { container } = render(
+      <NetworkExplorer
+        areas={[]} tasks={[]} projects={[]}
+        goals={[{ id: "g", name: "Goal" } as Goal]}
+        topics={[{ id: "t", name: "Topic" } as Topic]}
+        notes={[{ id: "n", name: "Note" } as Note]}
+        resources={[{ id: "r", name: "Resource" } as Resource]}
+        contacts={[{ id: "c", name: "Contact" } as Contact]}
+      />,
+    );
+    const positions = Array.from(container.querySelectorAll<HTMLElement>(".react-flow__node"),
+      node => node.style.transform);
+    expect(positions).toHaveLength(5);
+    expect(new Set(positions).size).toBe(5);
+  });
+
   it("summarizes node and edge counts", () => {
     renderExplorer();
     expect(

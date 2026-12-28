@@ -155,6 +155,30 @@ const EMPTY_FORM_VALUES: TaskFormValues = {
   status: TASK_STATUS.INBOX,
 };
 
+function sameIds(left: string[], right: string[]) {
+  return left.length === right.length && left.every((id, i) => id === right[i]);
+}
+
+// Compare against the opening snapshot, not refreshed props. The service
+// derives project_id and is_completed from project_ids and status.
+function taskChanges(values: TaskFormValues, initial: TaskFormValues) {
+  const changed = Object.entries(values).filter(([key, value]) => {
+    if (key === "project_id" || key === "is_completed") return false;
+    const before = initial[key as keyof TaskFormValues];
+    return Array.isArray(value) && Array.isArray(before)
+      ? !sameIds(value, before)
+      : value !== before;
+  });
+  const patch = Object.fromEntries(changed);
+  if (patch.is_recurring === true) {
+    // Enabling recurrence validates a complete schedule.
+    patch.due_date = values.due_date;
+    patch.repeat_every = values.repeat_every;
+    patch.repeat_cycle = values.repeat_cycle;
+  }
+  return patch;
+}
+
 function buildTaskFormValues(
   task: Task | null | undefined,
   goalIds: string[],
@@ -329,6 +353,8 @@ export function TaskDialog({
    * object-literal props — which carry new references on every parent render —
    * from triggering repeated resets that wipe the user's in-progress selections.
    */
+  const hasHydratedRelationsRef = useRef(false);
+  const initialValues = useRef(EMPTY_FORM_VALUES);
   const lastResetKeyRef = useRef<string>("");
 
   useEffect(() => {
@@ -342,20 +368,20 @@ export function TaskDialog({
       return;
     }
     lastResetKeyRef.current = resetKey;
+    hasHydratedRelationsRef.current = false;
 
-    form.reset(
-      buildTaskFormValues(
-        task,
-        linkedGoalIds,
-        linkedAreaIds,
-        linkedProjectIds,
-        defaultAreaId,
-        defaultProjectId,
-        defaultGoalId ?? goalId,
-        goalScoped,
-        projectScoped,
-      ),
+    initialValues.current = buildTaskFormValues(
+      task,
+      linkedGoalIds,
+      linkedAreaIds,
+      linkedProjectIds,
+      defaultAreaId,
+      defaultProjectId,
+      defaultGoalId ?? goalId,
+      goalScoped,
+      projectScoped,
     );
+    form.reset(initialValues.current);
   }, [
     defaultAreaId,
     defaultProjectId,
@@ -371,65 +397,21 @@ export function TaskDialog({
     task,
   ]);
 
-  /** Hydrate relation fields once after async taskRelations resolve. */
-  const hasHydratedRelationsRef = useRef(false);
-  /**
-   * Snapshot of the ids that the init effect just hydrated. The
-   * clear-invalid cascades treat these as "preselected" and exempt them
-   * from the cross-filter, so opening edit never strips an existing
-   * relation even if the goal/project cross-filter would otherwise
-   * hide it. For create flows the caller-supplied `defaultProjectId`,
-   * `defaultGoalId`, and `defaultAreaId` are also added so the user can
-   * submit a project link without the cross-filter stripping it back
-   * out before they hit Save.
-   */
-  const preselectedIdsRef = useRef<{
-    areaIds: string[];
-    projectIds: string[];
-    goalIds: string[];
-  }>({ areaIds: [], projectIds: [], goalIds: [] });
-
   useEffect(() => {
-    if (!open || !task) {
-      hasHydratedRelationsRef.current = false;
-      preselectedIdsRef.current = {
-        areaIds: defaultAreaId ? [defaultAreaId] : [],
-        projectIds: defaultProjectId ? [defaultProjectId] : [],
-        goalIds: defaultGoalId || goalId ? [defaultGoalId ?? goalId!] : [],
-      };
-      return;
-    }
-    if (!taskRelations || hasHydratedRelationsRef.current) return;
-
-    const nextGoalIds = getStableStringArray(taskRelations.goal_ids);
-    const nextAreaIds = getStableStringArray(taskRelations.area_ids ?? []);
-    const nextProjectIds = getStableStringArray(taskRelations.project_ids ?? []);
-    preselectedIdsRef.current = {
-      areaIds: nextAreaIds,
-      projectIds: nextProjectIds,
-      goalIds: nextGoalIds,
-    };
-    form.setValue("goal_ids", nextGoalIds, {
-      shouldDirty: false,
-      shouldTouch: false,
-      shouldValidate: true,
-    });
-    form.setValue("area_ids", nextAreaIds, {
-      shouldDirty: false,
-      shouldTouch: false,
-      shouldValidate: true,
-    });
-    if (nextProjectIds.length > 0) {
-      form.setValue("project_ids", nextProjectIds, {
-        shouldDirty: false,
-        shouldTouch: false,
-        shouldValidate: true,
-      });
-      form.setValue("project_id", nextProjectIds[0], {
-        shouldDirty: false,
-        shouldTouch: false,
-        shouldValidate: true,
-      });
+    if (!open || !task || !taskRelations || hasHydratedRelationsRef.current) return;
+    // Late reads establish the baseline, never an edit. Keep selections the
+    // user has already made while the request was in flight.
+    for (const field of ["area_ids", "goal_ids", "project_ids"] as const) {
+      // Empty goal links are authoritative. Legacy tasks may still have
+      // a primary area or project even when the junction is empty.
+      const primary = field === "area_ids" ? task.area_id
+        : field === "project_ids" ? task.project_id : null;
+      const ids = taskRelations[field]?.length
+        ? taskRelations[field]
+        : primary ? [primary] : [];
+      const changed = !sameIds(form.getValues(field), initialValues.current[field]);
+      initialValues.current[field] = ids;
+      if (!changed) form.setValue(field, ids);
     }
     hasHydratedRelationsRef.current = true;
   }, [open, task, taskRelations, form]);
@@ -470,31 +452,15 @@ export function TaskDialog({
   // edited changes (new session starts).
   useDerivedStatus<TaskFormValues>(
     form,
-    () =>
-      deriveTaskStatus({
+    () => task ? form.getValues("status") : deriveTaskStatus({
         area_ids: selectedAreaIds,
         goal_ids: selectedGoalIds,
         project_ids: selectedProjectIds,
         due_date: selectedDueDate as string | null | undefined,
       }),
     [selectedAreaIds, selectedGoalIds, selectedProjectIds, selectedDueDate],
-    [open, task],
+    [open, task?.id],
   );
-
-  // Sync is_completed with the status picker so the UI reflects the
-  // completed state immediately (e.g. strikethrough in list views).
-  const selectedStatus = useWatch({ control: form.control, name: "status" });
-  useEffect(() => {
-    const nextIsCompleted = selectedStatus === TASK_STATUS.COMPLETED;
-    const current = form.getValues("is_completed");
-    if (nextIsCompleted !== current) {
-      form.setValue("is_completed", nextIsCompleted, {
-        shouldDirty: false,
-        shouldTouch: false,
-        shouldValidate: false,
-      });
-    }
-  }, [selectedStatus, form]);
 
   // Keep the legacy single `project_id` form field in sync with the
   // first item in `project_ids`. The service layer also sets the row's
@@ -518,7 +484,7 @@ export function TaskDialog({
     // would mark every existing goal as "invalid" and wipe junction links.
     if (isLoadingGoals || isLoadingAreas || isLoadingProjects) return;
 
-    const preselectedGoals = new Set(preselectedIdsRef.current.goalIds);
+    const preselectedGoals = new Set(initialValues.current.goal_ids);
     const invalidGoalIds = selectedGoalIds.filter((goalId) => {
       // Preselected (already-linked) goals are always kept — the
       // cross-filter is for narrowing dropdown options, not for
@@ -591,7 +557,7 @@ export function TaskDialog({
     // `filteredProjects` would wipe a just-picked project link before the
     // user has a chance to submit.
     if (isLoadingGoals || isLoadingAreas || isLoadingProjects) return;
-    const preselectedProjects = new Set(preselectedIdsRef.current.projectIds);
+    const preselectedProjects = new Set(initialValues.current.project_ids);
     const allowedIds = new Set(filteredProjects.map((p) => p.id));
     const filtered = selectedProjectIds.filter(
       (id) => preselectedProjects.has(id) || allowedIds.has(id),
@@ -625,7 +591,7 @@ export function TaskDialog({
     // area link before the user submits.
     if (isLoadingGoals || isLoadingAreas || isLoadingProjects) return;
 
-    const preselectedAreas = new Set(preselectedIdsRef.current.areaIds);
+    const preselectedAreas = new Set(initialValues.current.area_ids);
     const invalidAreaIds = selectedAreaIds.filter((areaId) => {
       // Preselected (already-linked) areas are always kept — the
       // cross-filter is for narrowing dropdown options, not for
@@ -665,7 +631,7 @@ export function TaskDialog({
         shouldValidate: true,
       });
     }
-  }, [selectedGoalIds, selectedProjectIds, allGoals, selectedAreaIds, form, isGoalScoped, isProjectScoped, projectById]);
+  }, [selectedGoalIds, selectedProjectIds, allGoals, selectedAreaIds, form, isGoalScoped, isProjectScoped, projectById, isLoadingAreas, isLoadingGoals, isLoadingProjects]);
 
   const handleGoalToggle = (goalId: string, checked: boolean) => {
     const nextGoalIds = checked
@@ -679,12 +645,28 @@ export function TaskDialog({
     });
   };
 
-  const handleSubmit = form.handleSubmit(async (values) => {
+  const submitValues = async (values: TaskFormValues) => {
     form.clearErrors();
 
     try {
       if (task) {
-        const validation = updateTaskSchema.safeParse(values);
+        const changes = taskChanges(values, initialValues.current);
+        // Validate the effective schedule without resending untouched fields.
+        if (values.is_recurring) {
+          if (!values.repeat_every) {
+            form.setError("repeat_every", { message: "Repeat every is required." });
+            return;
+          }
+          if (!values.repeat_cycle) {
+            form.setError("repeat_cycle", { message: "Repeat cycle is required." });
+            return;
+          }
+          if (!values.due_date) {
+            form.setError("due_date", { message: "Recurring tasks require a due date." });
+            return;
+          }
+        }
+        const validation = updateTaskSchema.safeParse(changes);
 
         if (!validation.success) {
           for (const issue of validation.error.issues) {
@@ -701,7 +683,9 @@ export function TaskDialog({
           return;
         }
 
-        await updateTask.mutateAsync({ id: task.id, input: validation.data });
+        if (Object.keys(validation.data).length) {
+          await updateTask.mutateAsync({ id: task.id, input: validation.data });
+        }
       } else {
         // intentionally re-applied below for goal-scoped mode
         const validation = createTaskSchema.safeParse(values);
@@ -738,7 +722,9 @@ export function TaskDialog({
     } catch {
       // Mutation hooks already surface the error via toast.
     }
-  });
+  };
+  const handleSubmit = (event?: React.FormEvent<HTMLFormElement>) =>
+    form.handleSubmit(submitValues)(event);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
