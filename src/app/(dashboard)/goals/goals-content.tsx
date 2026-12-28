@@ -205,6 +205,7 @@ export function GoalsContent() {
                       }
                     : undefined
                 }
+                onIntent={() => router.prefetch(buildGoalDetailHref(goal))}
                 onEdit={() => {
                   router.push(buildGoalDetailHref(goal));
                 }}

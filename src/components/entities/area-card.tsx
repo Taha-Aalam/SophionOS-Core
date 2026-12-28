@@ -72,7 +72,7 @@ const AreaCardComponent = ({
   const navigateToArea = () => {
     if (!isArchived) router.push(areaHref);
   };
-  const clickableProps = useClickableProps(navigateToArea);
+  const clickableProps = useClickableProps(navigateToArea, () => router.prefetch(areaHref));
 
   return (
     <Card

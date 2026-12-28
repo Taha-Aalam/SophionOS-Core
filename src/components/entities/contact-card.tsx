@@ -48,29 +48,16 @@ export function ContactCard({
     Boolean(contact.role && contact.organization) &&
     contact.role!.length > MOBILE_ROLE_STACK_THRESHOLD;
 
+  const base = `/contacts/${contact.slug ?? contact.id}`;
+  const href = returnTo
+    ? `${base}?returnTo=${encodeReturnTo(returnTo)}${returnToChain ? `&chain=${returnToChain}` : ""}`
+    : base;
+
   return (
     <Card
       className="group flex h-full cursor-pointer flex-col overflow-hidden hover-lift"
-      onClick={() => {
-        const base = `/contacts/${contact.slug ?? contact.id}`;
-        router.push(
-          returnTo
-            ? `${base}?returnTo=${encodeReturnTo(returnTo)}${
-                returnToChain ? `&chain=${returnToChain}` : ""
-              }`
-            : base,
-        );
-      }}
-      {...useClickableProps(() => {
-        const base = `/contacts/${contact.slug ?? contact.id}`;
-        router.push(
-          returnTo
-            ? `${base}?returnTo=${encodeReturnTo(returnTo)}${
-                returnToChain ? `&chain=${returnToChain}` : ""
-              }`
-            : base,
-        );
-      })}
+      onClick={() => router.push(href)}
+      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
     >
       <CardHeader className="pb-2">
         <div className="flex items-start justify-between gap-2">

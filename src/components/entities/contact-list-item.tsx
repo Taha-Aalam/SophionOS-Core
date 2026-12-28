@@ -39,11 +39,15 @@ export function ContactListItem({
   );
   const groupColor = contact.group ? CONTACT_GROUP_COLORS[contact.group] : "";
 
-  const clickable = useClickableProps(() => router.push(`/contacts/${contact.slug ?? contact.id}`));
+  const href = `/contacts/${contact.slug ?? contact.id}`;
+  const clickable = useClickableProps(() => router.push(href), () => router.prefetch(href));
 
   return (
     <div
       {...clickable}
+      onClick={(event) => {
+        if (!(event.target as Element).closest("a,button")) router.push(href);
+      }}
       className="flex items-start justify-between gap-3 rounded-lg border p-4 transition-colors hover:bg-muted/30 cursor-pointer"
     >
       <div className="flex items-start gap-3 min-w-0">

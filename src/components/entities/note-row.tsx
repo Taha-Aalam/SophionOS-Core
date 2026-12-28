@@ -68,7 +68,7 @@ export function NoteRow({
         isSelected && "bg-muted/50",
       )}
       onClick={() => router.push(href)}
-      {...useClickableProps(() => router.push(href))}
+      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
     >
       {/* Save checkbox */}
       {onSaveStatusChange && (
