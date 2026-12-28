@@ -24,13 +24,38 @@ export interface GroupedTopics {
   topics: TopicWithCounts[];
 }
 
+// Embedded counts aggregate before PostgREST applies its response row cap.
+// Keep child filters on the embeds so empty topics remain in the result.
+export function selectTopicsWithCounts(sb: SupabaseClient, userId: string, fields = TOPIC_SELECT) {
+  return sb.from("topics")
+    .select(`${fields},notes(count),resources(count),topic_areas(area_id)`)
+    .eq("user_id", userId)
+    .eq("notes.is_archived", false)
+    .eq("resources.is_archived", false)
+    .eq("notes.user_id", userId)
+    .eq("resources.user_id", userId);
+}
+
+type TopicRow = Topic & {
+  notes: { count: number }[];
+  resources: { count: number }[];
+  topic_areas: { area_id: string }[];
+};
+
+export function mapTopicCounts(row: unknown): TopicWithCounts {
+  const { notes, resources, topic_areas, ...topic } = row as TopicRow;
+  return {
+    ...topic,
+    notesCount: notes[0]?.count ?? 0,
+    resourcesCount: resources[0]?.count ?? 0,
+    linkedAreaIds: topic_areas.map(link => link.area_id),
+  };
+}
+
 export const topicService = {
   async list(userId: string, options?: ServiceOptions): Promise<TopicWithCounts[]> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("is_archived", false)
       .order("name")
       .limit(LIST_SAFETY_CAP);
@@ -39,16 +64,12 @@ export const topicService = {
       throw new DatabaseError(error.message);
     }
 
-    const topics = (data || []) as TopicWithCounts[];
-    return this.enrichWithCounts(topics, options);
+    return (data ?? []).map(mapTopicCounts);
   },
 
   async getById(userId: string, id: string, options?: ServiceOptions): Promise<TopicWithCounts> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("id", id)
       .single();
 
@@ -59,9 +80,7 @@ export const topicService = {
       throw new DatabaseError(error.message);
     }
 
-    const topic = data as TopicWithCounts;
-    const enriched = await this.enrichWithCounts([topic], options);
-    return enriched[0];
+    return mapTopicCounts(data);
   },
 
   async getByIdentifier(userId: string, identifier: string, options?: ServiceOptions): Promise<TopicWithCounts> {
@@ -69,16 +88,12 @@ export const topicService = {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 
     if (!isUuid) {
-      const { data, error } = await sb
-        .from("topics")
-        .select(TOPIC_SELECT)
-        .eq("user_id", userId)
+      const { data, error } = await selectTopicsWithCounts(sb, userId)
         .eq("slug", identifier)
         .maybeSingle();
 
       if (!error && data) {
-        const enriched = await this.enrichWithCounts([data as TopicWithCounts], options);
-        return enriched[0];
+        return mapTopicCounts(data);
       }
     }
 
@@ -232,23 +247,17 @@ export const topicService = {
 
   async listArchived(userId: string, options?: ServiceOptions): Promise<TopicWithCounts[]> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("is_archived", true)
       .order("name")
       .limit(LIST_SAFETY_CAP);
     if (error) throw new DatabaseError(error.message);
-    return this.enrichWithCounts((data || []) as TopicWithCounts[], options);
+    return (data ?? []).map(mapTopicCounts);
   },
 
   async getActive(userId: string, options?: ServiceOptions): Promise<TopicWithCounts[]> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("inactive", false)
       .order("name")
       .limit(LIST_SAFETY_CAP);
@@ -257,16 +266,12 @@ export const topicService = {
       throw new DatabaseError(error.message);
     }
 
-    const topics = (data || []) as TopicWithCounts[];
-    return this.enrichWithCounts(topics, options);
+    return (data ?? []).map(mapTopicCounts);
   },
 
   async getInactive(userId: string, options?: ServiceOptions): Promise<TopicWithCounts[]> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("inactive", true)
       .order("name")
       .limit(LIST_SAFETY_CAP);
@@ -275,16 +280,12 @@ export const topicService = {
       throw new DatabaseError(error.message);
     }
 
-    const topics = (data || []) as TopicWithCounts[];
-    return this.enrichWithCounts(topics, options);
+    return (data ?? []).map(mapTopicCounts);
   },
 
   async getFavorite(userId: string, options?: ServiceOptions): Promise<TopicWithCounts[]> {
     const sb = options?.supabase ?? createClient();
-    const { data, error } = await sb
-      .from("topics")
-      .select(TOPIC_SELECT)
-      .eq("user_id", userId)
+    const { data, error } = await selectTopicsWithCounts(sb, userId)
       .eq("favorite", true)
       .order("name")
       .limit(LIST_SAFETY_CAP);
@@ -293,8 +294,7 @@ export const topicService = {
       throw new DatabaseError(error.message);
     }
 
-    const topics = (data || []) as TopicWithCounts[];
-    return this.enrichWithCounts(topics, options);
+    return (data ?? []).map(mapTopicCounts);
   },
 
   async getGroupedByArea(userId: string, options?: ServiceOptions): Promise<GroupedTopics[]> {
@@ -381,58 +381,6 @@ export const topicService = {
       .eq("user_id", userId)
       .in("id", resourceIds);
     if (error) throw mapJunctionWriteError(error);
-  },
-
-  async enrichWithCounts(topics: TopicWithCounts[], options?: ServiceOptions): Promise<TopicWithCounts[]> {
-    if (topics.length === 0) return [];
-
-    const perfLabel =
-      process.env.NODE_ENV !== "production"
-        ? `[perf] topic.enrichWithCounts (${topics.length} topics)`
-        : null;
-    if (perfLabel) console.time(perfLabel);
-
-    // Batch all enrichment into 3 queries total (was 3×N — one Promise.all per
-    // topic). Note/resource counts are tallied client-side from a single
-    // topic_id-only fetch per table; linked areas from one topic_areas fetch.
-    const topicIds = topics.map((t) => t.id);
-    const client = options?.supabase ?? createClient();
-
-    const [notesRes, resourcesRes, areaLinksRes] = await Promise.all([
-      client.from("notes").select("topic_id").in("topic_id", topicIds).eq("is_archived", false),
-      client.from("resources").select("topic_id").in("topic_id", topicIds).eq("is_archived", false),
-      client.from("topic_areas").select("topic_id, area_id").in("topic_id", topicIds),
-    ]);
-
-    const noteCounts = new Map<string, number>();
-    for (const row of notesRes.data ?? []) {
-      const id = row.topic_id as string;
-      noteCounts.set(id, (noteCounts.get(id) ?? 0) + 1);
-    }
-
-    const resourceCounts = new Map<string, number>();
-    for (const row of resourcesRes.data ?? []) {
-      const id = row.topic_id as string;
-      resourceCounts.set(id, (resourceCounts.get(id) ?? 0) + 1);
-    }
-
-    const areaIdsByTopic = new Map<string, string[]>();
-    for (const row of areaLinksRes.data ?? []) {
-      const id = row.topic_id as string;
-      const current = areaIdsByTopic.get(id) ?? [];
-      current.push(row.area_id as string);
-      areaIdsByTopic.set(id, current);
-    }
-
-    const enriched = topics.map((topic) => ({
-      ...topic,
-      notesCount: noteCounts.get(topic.id) ?? 0,
-      resourcesCount: resourceCounts.get(topic.id) ?? 0,
-      linkedAreaIds: areaIdsByTopic.get(topic.id) ?? [],
-    }));
-
-    if (perfLabel) console.timeEnd(perfLabel);
-    return enriched;
   },
 
   groupByArea(topics: TopicWithCounts[]): GroupedTopics[] {
