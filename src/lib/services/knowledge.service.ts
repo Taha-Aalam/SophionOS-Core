@@ -71,6 +71,7 @@ export const knowledgeService = {
       .from("topics")
       .select(TOPIC_SELECT)
       .eq("user_id", userId)
+      .eq("is_archived", false)
       .ilike("name", p)
       .order("name")
       .limit(20);
