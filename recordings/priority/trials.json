@@ -1,0 +1,1923 @@
+{
+  "knowledge": {
+    "before": [
+      {
+        "mode": "knowledge",
+        "i": 0,
+        "row": 2074,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "knowledge",
+        "i": 1,
+        "row": 2064,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "knowledge",
+        "i": 2,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ],
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "knowledge",
+        "i": 0,
+        "row": 110,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "knowledge",
+        "i": 1,
+        "row": 98,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "knowledge",
+        "i": 2,
+        "row": 113,
+        "requests": [
+          "area",
+          "project",
+          "topic",
+          "goal",
+          "task",
+          "note",
+          "resource",
+          "goal",
+          "findnotes",
+          "findresources",
+          "findtopics",
+          "findtopics",
+          "findnotes",
+          "findresources",
+          "findtopics"
+        ],
+        "writes": [
+          [
+            "findnotes",
+            "North"
+          ],
+          [
+            "findresources",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findtopics",
+            "North"
+          ],
+          [
+            "findnotes",
+            "Missing"
+          ],
+          [
+            "findresources",
+            "Missing"
+          ],
+          [
+            "findtopics",
+            "Missing"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "tasks": {
+    "before": [
+      {
+        "mode": "tasks",
+        "i": 0,
+        "advance": 3061,
+        "requests": [
+          "task",
+          "create",
+          "task",
+          "create",
+          "task",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "tasks",
+        "i": 1,
+        "advance": 3057,
+        "requests": [
+          "task",
+          "create",
+          "task",
+          "create",
+          "task",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "tasks",
+        "i": 2,
+        "advance": 1533,
+        "requests": [
+          "task",
+          "create",
+          "task",
+          "create",
+          "create",
+          "task",
+          "create",
+          "task",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "tasks",
+        "i": 0,
+        "advance": 553,
+        "requests": [
+          "task",
+          "create",
+          "create",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "tasks",
+        "i": 1,
+        "advance": 596,
+        "requests": [
+          "task",
+          "create",
+          "create",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "tasks",
+        "i": 2,
+        "advance": 1923,
+        "requests": [
+          "task",
+          "create",
+          "create",
+          "create",
+          "task",
+          "persist",
+          "create",
+          "task",
+          "persist"
+        ],
+        "writes": [
+          [
+            "create",
+            "First"
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "create",
+            "Third"
+          ],
+          [
+            "persist",
+            null
+          ],
+          [
+            "create",
+            "Second"
+          ],
+          [
+            "persist",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "day": {
+    "before": [
+      {
+        "mode": "day",
+        "i": 0,
+        "plan": 2078,
+        "rows": 5000,
+        "focused": true,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "goal",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "day",
+        "i": 1,
+        "plan": 1409,
+        "rows": 5000,
+        "focused": true,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "goal",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "day",
+        "i": 2,
+        "plan": 2185,
+        "rows": 5000,
+        "focused": false,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "goal",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "day",
+        "i": 0,
+        "plan": 174,
+        "rows": 50,
+        "focused": true,
+        "requests": [
+          "task",
+          "area",
+          "goal",
+          "project",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "day",
+        "i": 1,
+        "plan": 252,
+        "rows": 50,
+        "focused": true,
+        "requests": [
+          "task",
+          "area",
+          "goal",
+          "project",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "day",
+        "i": 2,
+        "plan": 148,
+        "rows": 50,
+        "focused": false,
+        "requests": [
+          "task",
+          "area",
+          "goal",
+          "project",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "inline": {
+    "before": [
+      {
+        "mode": "inline",
+        "i": 0,
+        "patch": 307,
+        "settled": 1289,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "inline",
+        "i": 1,
+        "patch": 280,
+        "settled": 1243,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "inline",
+        "i": 2,
+        "patch": 133,
+        "settled": 1180,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "inline",
+        "i": 0,
+        "patch": 154,
+        "settled": 571,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "inline",
+        "i": 1,
+        "patch": 100,
+        "settled": 533,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "inline",
+        "i": 2,
+        "patch": 112,
+        "settled": 610,
+        "requests": [
+          "task",
+          "editTask",
+          "task"
+        ],
+        "writes": [
+          [
+            "editTask",
+            "Revised title"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "project": {
+    "before": [
+      {
+        "mode": "project",
+        "i": 0,
+        "settled": 1058,
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "project",
+        "i": 1,
+        "settled": 1055,
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "project",
+        "i": 2,
+        "settled": 521,
+        "requests": [
+          "project",
+          "goal",
+          "editProject"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "project",
+        "i": 0,
+        "settled": 522,
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "project",
+        "i": 1,
+        "settled": 520,
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "project",
+        "i": 2,
+        "settled": 559,
+        "requests": [
+          "project",
+          "goal",
+          "editProject"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "goal": {
+    "before": [
+      {
+        "mode": "goal",
+        "i": 0,
+        "settled": 1032,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "goal",
+        "i": 1,
+        "settled": 1127,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "goal",
+        "i": 2,
+        "settled": 1055,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "goal",
+        "i": 0,
+        "settled": 567,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "goal",
+        "i": 1,
+        "settled": 541,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "goal",
+        "i": 2,
+        "settled": 572,
+        "requests": [
+          "project",
+          "goal",
+          "editGoal",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editGoal",
+            "April launch"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "board": {
+    "before": [
+      {
+        "mode": "board",
+        "i": 0,
+        "moves": 217,
+        "final": "active active",
+        "server": [
+          "active",
+          "active"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal",
+          "project",
+          "goal",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "board",
+        "i": 1,
+        "moves": 154,
+        "final": "active active",
+        "server": [
+          "active",
+          "active"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal",
+          "project",
+          "goal",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "board",
+        "i": 2,
+        "moves": 168,
+        "final": "active planning",
+        "server": [
+          "active",
+          "planning"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal",
+          "project",
+          "goal",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "board",
+        "i": 0,
+        "moves": 182,
+        "final": "planning active",
+        "server": [
+          "planning",
+          "active"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "board",
+        "i": 1,
+        "moves": 149,
+        "final": "planning active",
+        "server": [
+          "planning",
+          "active"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "board",
+        "i": 2,
+        "moves": 154,
+        "final": "planning planning",
+        "server": [
+          "planning",
+          "planning"
+        ],
+        "requests": [
+          "project",
+          "goal",
+          "editProject",
+          "editProject",
+          "editProject",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "active"
+          ],
+          [
+            "editProject",
+            "planning"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "dashboard": {
+    "before": [
+      {
+        "mode": "dashboard",
+        "i": 0,
+        "greeting": 1999,
+        "panel": 2016,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "dashboard",
+        "i": 1,
+        "greeting": 3076,
+        "panel": 3084,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "dashboard",
+        "i": 2,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "dashboard",
+        "i": 0,
+        "greeting": 474,
+        "panel": 1144,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "dashboard",
+        "i": 1,
+        "greeting": 221,
+        "panel": 791,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "dashboard",
+        "i": 2,
+        "greeting": 229,
+        "panel": 802,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "resource"
+        ],
+        "writes": [],
+        "errors": []
+      }
+    ]
+  },
+  "network": {
+    "before": [
+      {
+        "mode": "network",
+        "i": 0,
+        "graph": 32060,
+        "nodes": 11010,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "network",
+        "i": 1,
+        "graph": 23326,
+        "nodes": 11010,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "network",
+        "i": 2,
+        "nodes": 0,
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "network",
+        "i": 0,
+        "graph": 2942,
+        "nodes": 28,
+        "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "network",
+        "i": 1,
+        "graph": 2584,
+        "nodes": 28,
+        "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact"
+        ],
+        "writes": [],
+        "errors": []
+      },
+      {
+        "mode": "network",
+        "i": 2,
+        "graph": 2536,
+        "nodes": 28,
+        "summary": "11010 things · 40 connections. Drag to explore, click a node for details.",
+        "requests": [
+          "area",
+          "goal",
+          "project",
+          "project",
+          "task",
+          "note",
+          "resource",
+          "topic",
+          "contact",
+          "contact",
+          "resource"
+        ],
+        "writes": [],
+        "errors": []
+      }
+    ]
+  },
+  "note": {
+    "before": [
+      {
+        "mode": "note",
+        "i": 0,
+        "saved": 2048,
+        "latest": true,
+        "flushed": false,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "note",
+        "i": 1,
+        "saved": 2559,
+        "latest": true,
+        "flushed": false,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "note",
+        "i": 2,
+        "saved": 1564,
+        "latest": true,
+        "flushed": false,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "note",
+        "i": 0,
+        "saved": 949,
+        "latest": true,
+        "flushed": true,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "editNote",
+          "editNote",
+          "editNote"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Edit in flight\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Before exit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "note",
+        "i": 1,
+        "saved": 939,
+        "latest": true,
+        "flushed": true,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "editNote",
+          "editNote",
+          "editNote"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Edit in flight\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Before exit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "note",
+        "i": 2,
+        "saved": 958,
+        "latest": true,
+        "flushed": true,
+        "requests": [
+          "detail",
+          "area",
+          "goal",
+          "project",
+          "task",
+          "types",
+          "note",
+          "notebooks",
+          "editNote",
+          "detail",
+          "note",
+          "notebooks",
+          "types",
+          "area",
+          "project",
+          "goal",
+          "editNote",
+          "editNote",
+          "editNote",
+          "editNote"
+        ],
+        "writes": [
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"New paragraph\"}]}]}"
+          ],
+          [
+            "editNote",
+            "paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Edit in flight\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Latest edit\"}]}]}"
+          ],
+          [
+            "editNote",
+            "\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Before exit\"}]}]}"
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "bulk": {
+    "before": [
+      {
+        "mode": "bulk",
+        "i": 0,
+        "restore": 3067,
+        "requests": [
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "note"
+        ],
+        "writes": [
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "bulk",
+        "i": 1,
+        "restore": 2989,
+        "requests": [
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "note"
+        ],
+        "writes": [
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "bulk",
+        "i": 2,
+        "restore": 1538,
+        "retry": "Restore 3",
+        "requests": [
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "restore",
+          "note",
+          "restore",
+          "note",
+          "restore",
+          "note"
+        ],
+        "writes": [
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ],
+          [
+            "restore",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ],
+    "after": [
+      {
+        "mode": "bulk",
+        "i": 0,
+        "restore": 522,
+        "requests": [
+          "note",
+          "batch",
+          "note"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "bulk",
+        "i": 1,
+        "restore": 528,
+        "requests": [
+          "note",
+          "batch",
+          "note"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      },
+      {
+        "mode": "bulk",
+        "i": 2,
+        "restore": 556,
+        "retry": "Restore 1",
+        "requests": [
+          "note",
+          "batch",
+          "note",
+          "batch",
+          "note"
+        ],
+        "writes": [
+          [
+            "batch",
+            null
+          ],
+          [
+            "batch",
+            null
+          ]
+        ],
+        "errors": []
+      }
+    ]
+  }
+}
