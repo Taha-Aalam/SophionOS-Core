@@ -10,9 +10,9 @@ Two successful runs per condition. Times are observed ranges in milliseconds, in
 
 | Action | Before | After | Evidence |
 |---|---:|---:|---|
-| Open New Note to editable title | 948–1069 | 377–426 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
-| Save note to navigation request | 1838–1885 | 552–574 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
-| Open inbox to first row | 1667–1779 | 807–904 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
+| Open New Note to editable title | 948–1069 | 244–332 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
+| Save note to navigation request | 1838–1885 | 552–587 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
+| Open inbox to first row | 1667–1779 | 886–955 | [#321](https://github.com/Taha-Aalam/SophionOS-Core/pull/321) |
 | Click contact star to visible selection | 1513–1593 | 43–77 | [#322](https://github.com/Taha-Aalam/SophionOS-Core/pull/322) |
 | Type to first result after 650 ms hover | 710–918 | 51–75 | [#323](https://github.com/Taha-Aalam/SophionOS-Core/pull/323) compared with #306 |
 | Type to first result with cold Ctrl+K | 777–897 | 703–775 | [#323](https://github.com/Taha-Aalam/SophionOS-Core/pull/323) compared with #306 |
@@ -46,7 +46,7 @@ The following are source findings and proposed work. They have no measured speed
 
 ## Reproduction
 
-Keep the recordings directory outside the app checkout. Install the app's locked dependencies. In the recordings directory install the dependencies in package.json and run npx playwright install chromium. Run node /path/to/recordings/lab.cjs trial note contact inbox from the app checkout. Use a fresh output label for each revision. Run hover and palette separately against b8a51bf and the #323 branch. The master inbox failure intentionally times out waiting for a healthy row. A goal lookup and the selected write or resource request return 503 on the third trial.
+Keep the recordings directory outside the app checkout. Install the app's locked dependencies. In the recordings directory install the dependencies in package.json and run npx playwright install chromium. Run node /path/to/recordings/lab.cjs trial note contact inbox from the app checkout. Use a fresh output label for each revision. Run hover and palette separately against b8a51bf and the #323 branch. The master inbox failure intentionally times out waiting for a healthy row. The third trial injects 503 responses on goal lookups and writes, or on the inbox resource list alone. The final note and inbox timings were repeated with the other PRs present.
 
 The harness uses an esbuild production React bundle, the product components, real query hooks and intercepted local service responses delayed by 450 ms each. The inbox resource list waits 1,500 ms. Reference lists hold 5,000 synthetic rows. The contact test renders two cards and caches the full list. The inbox test displays six rows. The hover button invokes the same preparation action after 100 ms. Routing, authentication and the editor module loader are test doubles. Navigation timing for saves stops at router.push.
 

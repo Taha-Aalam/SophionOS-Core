@@ -68,7 +68,7 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['note
  if(!u.pathname.startsWith('/fixture/'))return route.fulfill({contentType:'text/html',body:'<!doctype html><link rel=stylesheet href=/style.css><style>body{font-family:Arial,sans-serif}#route{margin:20px}</style><div id=root></div><div id=route></div><script src=/app.js></script>'})
  const payload=route.request().postDataJSON();requests.push(key)
  await new Promise(r=>setTimeout(r,mode==='inbox'&&key==='resource'?1500:450))
- if(fail&&['save','star','goal',...(mode==='inbox'?['resource']:[])].includes(key))return route.fulfill({status:503,json:{}})
+ if(fail&&['save','star',mode==='inbox'?'resource':'goal'].includes(key))return route.fulfill({status:503,json:{}})
  if(key==='star')favorite=payload.favorite
  const row=n=>({id:key+'-'+n,name:n?'Sample '+key+' '+n:'Alex Morgan',created_at:new Date().toISOString(),status:key==='task'?'active':'inbox',role:'Researcher',favorite:n?false:favorite})
  let json=['read','star'].includes(key)?{...row(0),id:'contact-0'}:key==='save'?{...payload,id:'saved',slug:'draft'}:['types','notebooks'].includes(key)?[]:Array.from({length:mode==='inbox'&&['note','resource','project'].includes(key)?2:rows},(_,j)=>row(j))
@@ -89,7 +89,7 @@ try{for(const mode of (process.argv.slice(3).length?process.argv.slice(3):['note
  await p.waitForTimeout(790)
  result.save=await clickTime(p.getByRole('button',{name:/save/i}).first(),fail?()=>!!document.querySelector('[data-sonner-toast]'):()=>!!document.querySelector('#route').textContent)
  if(fail&&await p.locator('input').first().inputValue()!=='Quarterly goals')throw Error('lost draft')
- }else if(mode==='inbox'){result.row=await clickTime(open,()=>document.body.innerText.includes('Alex Morgan'));await p.waitForTimeout(1400)}else if(mode==='contact'){
+ }else if(mode==='inbox'){result.row=await clickTime(open,()=>document.body.innerText.includes('Alex Morgan'));await p.waitForTimeout(1400);await p.getByRole('button',{name:'Process'}).first().click();console.log('process form', (await p.locator('body').ariaSnapshot()).slice(0,520))}else if(mode==='contact'){
  await open.click()
  const star=p.locator('button[aria-label*="favorite" i]').first()
  await star.waitFor()
