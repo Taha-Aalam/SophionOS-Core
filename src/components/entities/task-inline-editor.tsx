@@ -74,15 +74,17 @@ export function TaskInlineEditor({
   }
 
   return (
-    <span
-      onClick={() => !disabled && setEditing(true)}
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => setEditing(true)}
       className={cn(
-        'text-sm leading-tight break-words',
+        'block w-full text-start text-sm leading-tight wrap-anywhere',
         completed ? 'line-through text-muted-foreground' : 'cursor-text hover:text-foreground/80',
         className
       )}
     >
       {value}
-    </span>
+    </button>
   );
 }

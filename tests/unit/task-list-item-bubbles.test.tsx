@@ -47,7 +47,7 @@ const noopHandlers = {
 // not fixed: en-US renders "Jun 15", en-GB and en-IN render "15 Jun", de-DE
 // renders "15. Juni". Deriving the expected string keeps these assertions
 // locale-proof instead of binding them to one machine's regional settings.
-const DUE_LABEL = formatDate(new Date("2030-06-15"));
+const DUE_LABEL = formatDate(new Date(2030, 5, 15));
 
 describe("TaskListItem multi-goal badge display", () => {
   it("renders a separate badge for each linked goal", () => {
@@ -102,6 +102,21 @@ describe("TaskListItem multi-goal badge display", () => {
 });
 
 describe("TaskListItem due date badge display", () => {
+  it("names completion independently from editing and marks only open work overdue", () => {
+    const row = (completed: boolean) => renderToStaticMarkup(
+      <TaskListItem
+        task={createTask({ due_date: "2001-03-01", is_completed: completed })}
+        onEdit={vi.fn()}
+        {...noopHandlers}
+      />,
+    );
+    const html = row(false);
+    expect(html).toContain('aria-label="Completed · Test Task"');
+    expect(html).not.toContain('role="button"');
+    expect(html).toContain("Overdue");
+    expect(row(true)).not.toContain("Overdue");
+  });
+
   it("renders a due date badge when task has a due_date", () => {
     const html = renderToStaticMarkup(
       <TaskListItem

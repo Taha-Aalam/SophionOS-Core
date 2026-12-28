@@ -1,11 +1,12 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import React, { memo } from "react";
+import { memo } from "react";
+import { parseISO } from "date-fns";
 import {
   Calendar,
   Map,
-  Pencil,
+  Ellipsis,
   Star,
 } from "lucide-react";
 
@@ -23,7 +24,8 @@ import { StatusBadge } from "./status-badge";
 import { SmartPriorityBadge } from "./smart-priority-badge";
 import { TaskArchiveToggle } from "./task-archive-toggle";
 import { TaskInlineEditor } from "./task-inline-editor";
-import { useClickableProps } from "@/components/ui/clickable";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { isTaskOverdue } from "@/lib/utils/tasks";
 
 interface TaskListItemProps {
   task: Task;
@@ -43,26 +45,6 @@ interface TaskListItemProps {
   onPermanentDelete?: (id: string) => void;
   /** @deprecated Use `onArchiveToggle` instead. Kept as transitional alias. */
   onDelete?: (id: string) => void;
-}
-
-function formatDueDate(dateStr: string | null): { label: string; overdue: boolean } | null {
-  if (!dateStr) {
-    return null;
-  }
-
-  const date = new Date(dateStr);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const dateDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const overdue = dateDay < today;
-  const label = formatDate(date);
-
-  return { label, overdue };
 }
 
 export function TaskListItemComponent({
@@ -87,48 +69,36 @@ export function TaskListItemComponent({
   const displayAreaNames = linkedAreaNames && linkedAreaNames.length > 0 ? linkedAreaNames : (areaName ? [areaName] : []);
   const displayGoalNames = linkedGoalNames && linkedGoalNames.length > 0 ? linkedGoalNames : (goalName ? [goalName] : []);
   const displayProjectNames = linkedProjectNames && linkedProjectNames.length > 0 ? linkedProjectNames : (projectName ? [projectName] : []);
-  const dueInfo = formatDueDate(task.due_date);
-  const clickableProps = useClickableProps(() => onEdit?.(task));
+  const dueDate = task.due_date && formatDate(parseISO(task.due_date));
+  const overdue = isTaskOverdue(task);
+  const archive = onArchiveToggle ?? (onDelete ? () => onDelete(task.id) : undefined);
 
   return (
     <div
       className={cn(
-        "group flex items-center gap-3 border-b border-border/40 px-4 py-3 sm:py-3.5 transition-colors hover:bg-muted/30",
-        task.is_completed && "opacity-60",
+        "flex items-center gap-3 border-b border-border/40 px-2 py-2.5 transition-colors hover:bg-muted/30 sm:px-4",
+        task.is_completed && "opacity-75",
       )}
-      onClick={() => onEdit?.(task)}
-      {...(onEdit ? clickableProps : {})}
     >
-      <span onClick={(e) => e.stopPropagation()}>
-        <Checkbox
-          checked={task.is_completed}
-          onCheckedChange={(checked) => onCompletionToggle(task.id, checked === true)}
-          className="shrink-0"
-        />
-      </span>
+      <Checkbox
+        aria-label={`${t("tasks.tabs.completed")} · ${task.name}`}
+        checked={task.is_completed}
+        onCheckedChange={(checked) => onCompletionToggle(task.id, checked === true)}
+        className="size-6 border-muted-foreground after:-inset-2"
+      />
 
-      <StatusBadge status={task.status} className="hidden shrink-0 sm:inline-flex" />
-
-      {showSmartPriority ? (
-        <SmartPriorityBadge score={task.smart_priority} className="hidden sm:inline-flex" />
-      ) : (
-        <PriorityBadge priority={task.priority} className="hidden shrink-0 sm:flex" />
-      )}
-
-      <div className="min-w-0 flex-1">
+      <div className="relative min-w-0 flex-1">
         {onEdit ? (
-          <span
+          <button
+            type="button"
             className={cn(
-              "text-base leading-snug break-words",
-              task.is_completed ? "line-through text-muted-foreground" : "cursor-pointer hover:text-foreground/80",
+              "block w-full rounded-sm text-start text-base font-medium leading-snug wrap-anywhere after:absolute after:inset-0 hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+              task.is_completed && "line-through text-muted-foreground",
             )}
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(task);
-            }}
+            onClick={() => onEdit(task)}
           >
             {task.name}
-          </span>
+          </button>
         ) : (
           <TaskInlineEditor
             value={task.name}
@@ -137,114 +107,101 @@ export function TaskListItemComponent({
             completed={task.is_completed}
           />
         )}
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={task.status} className="hidden sm:inline-flex" />
+          {showSmartPriority ? (
+            <SmartPriorityBadge score={task.smart_priority} />
+          ) : (
+            <PriorityBadge priority={task.priority} />
+          )}
+          <div className="hidden md:contents [&>*]:max-w-full [&>*]:text-muted-foreground">
+            {displayAreaNames.slice(0, 2).map((name, index) => (
+              <Badge key={`area-${index}`} variant="outline" className="gap-1 leading-none font-normal">
+                {linkedAreaIcons?.[index] ? (
+                  <span className="text-2xs leading-none">{linkedAreaIcons[index]}</span>
+                ) : (
+                  <Map className="size-2.5" />
+                )}
+                <span className="truncate">{name}</span>
+              </Badge>
+            ))}
+            {displayAreaNames.length > 2 && (
+              <Badge variant="secondary" className="leading-none font-normal">
+                +{displayAreaNames.length - 2}
+              </Badge>
+            )}
+            {displayGoalNames.slice(0, 2).map((name, index) => (
+              <Badge key={`goal-${index}`} variant="outline" className="gap-1 leading-none font-normal">
+                <RocketIcon size={12} aria-hidden="true" />
+                <span className="truncate">{name}</span>
+              </Badge>
+            ))}
+            {displayGoalNames.length > 2 && (
+              <Badge variant="secondary" className="leading-none font-normal">
+                +{displayGoalNames.length - 2}
+              </Badge>
+            )}
+            {displayProjectNames.slice(0, 2).map((name, index) => (
+              <Badge key={`project-${index}`} variant="outline" className="gap-1 leading-none font-normal">
+                <FolderOpenIcon size={12} aria-hidden="true" />
+                <span className="truncate">{name}</span>
+              </Badge>
+            ))}
+            {displayProjectNames.length > 2 && (
+              <Badge variant="secondary" className="leading-none font-normal">
+                +{displayProjectNames.length - 2}
+              </Badge>
+            )}
+          </div>
+          {dueDate && (
+            <span className={cn(
+              "inline-flex items-center gap-1 text-xs",
+              overdue ? "text-red-700 dark:text-red-400" : "text-muted-foreground",
+            )}>
+              <Calendar className="size-3" aria-hidden="true" />
+              {overdue && t("tasks.tabs.overdue")} {dueDate}
+            </span>
+          )}
+        </div>
       </div>
 
-      <div className="hidden shrink-0 items-center gap-2 md:flex">
-        {displayAreaNames.slice(0, 2).map((name, index) => (
-          <Badge key={`area-${index}`} variant="outline" className="gap-1 text-2xs leading-none font-normal">
-            {linkedAreaIcons?.[index] ? (
-              <span className="text-2xs leading-none">{linkedAreaIcons[index]}</span>
-            ) : (
-              <Map className="size-2.5" />
-            )}
-            {name}
-          </Badge>
-        ))}
-        {displayAreaNames.length > 2 && (
-          <Badge variant="secondary" className="text-2xs leading-none font-normal">
-            +{displayAreaNames.length - 2}
-          </Badge>
-        )}
-        {displayGoalNames.slice(0, 2).map((name, index) => (
-          <Badge key={`goal-${index}`} variant="outline" className="gap-1 text-2xs leading-none font-normal">
-            <RocketIcon size={12} aria-hidden="true" />
-            {name}
-          </Badge>
-        ))}
-        {displayGoalNames.length > 2 && (
-          <Badge variant="secondary" className="text-2xs leading-none font-normal">
-            +{displayGoalNames.length - 2}
-          </Badge>
-        )}
-        {displayProjectNames.slice(0, 2).map((name, index) => (
-          <Badge key={`project-${index}`} variant="outline" className="gap-1 text-2xs leading-none font-normal">
-            <FolderOpenIcon size={12} aria-hidden="true" />
-            {name}
-          </Badge>
-        ))}
-        {displayProjectNames.length > 2 && (
-          <Badge variant="secondary" className="text-2xs leading-none font-normal">
-            +{displayProjectNames.length - 2}
-          </Badge>
-        )}
-        {dueInfo && (
-          <Badge
-            variant="outline"
-            className={cn(
-              "gap-1 text-2xs leading-none font-normal",
-              dueInfo.overdue ? "text-red-500 dark:text-red-400" : "text-muted-foreground",
-            )}
-          >
-            <Calendar className="size-2.5" />
-            {dueInfo.label}
-          </Badge>
-        )}
-      </div>
+      <div className="flex shrink-0 items-center">
+        <button
+          type="button"
+          onClick={() => onFocusToggle(task.id, !task.is_focused)}
+          className={cn(
+            "grid size-11 place-items-center rounded-md hover:bg-muted sm:size-9",
+            task.is_focused ? "text-yellow-700 dark:text-yellow-500" : "text-muted-foreground",
+          )}
+          aria-label={`${task.is_focused ? t("taskListItem.removeFromFocus") : t("taskListItem.addToFocus")} · ${task.name}`}
+        >
+          <Star className={cn("size-4", task.is_focused && "fill-current")} />
+        </button>
 
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          onFocusToggle(task.id, !task.is_focused);
-        }}
-        className={cn(
-          "shrink-0 rounded-md p-1.5 transition-colors",
-          task.is_focused
-            ? "text-yellow-500"
-            : "text-muted-foreground/40 hover:text-yellow-400",
-        )}
-        aria-label={task.is_focused ? t("taskListItem.removeFromFocus") : t("taskListItem.addToFocus")}
-      >
-        <Star className={cn("size-3.5", task.is_focused && "fill-current")} />
-      </button>
-
-      <div className="flex shrink-0 items-center gap-0.5">
-        {onEdit && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(task);
-            }}
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label={t("taskListItem.editTask")}
-          >
-            <Pencil className="size-3.5" />
-          </button>
-        )}
-        {(onArchiveToggle || onDelete) && (
-          <span onClick={(e) => e.stopPropagation()}>
-            <TaskArchiveToggle
-              isArchived={task.is_archived}
-              mode="row"
-              onClick={() => {
-                if (onArchiveToggle) {
-                  onArchiveToggle(task);
-                } else {
-                  onDelete!(task.id);
-                }
-              }}
-            />
-          </span>
-        )}
-        {onPermanentDelete && (
-          <span onClick={(e) => e.stopPropagation()}>
-            <DeleteEntityPopover
-              variant="row"
-              entityLabel="task"
-              entityName={task.name}
-              requireTypedConfirmation={false}
-              onConfirm={() => onPermanentDelete(task.id)}
-            />
-          </span>
+        {onPermanentDelete ? (
+          <Popover>
+            <PopoverTrigger
+              aria-label={`${t("chrome.moreOptions")} · ${task.name}`}
+              className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted sm:size-9"
+            >
+              <Ellipsis className="size-5" />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-fit [&_button]:h-10">
+              <PopoverTitle className="sr-only">{task.name}</PopoverTitle>
+              {archive && (
+                <TaskArchiveToggle isArchived={task.is_archived} mode="detail" onClick={() => archive(task)} />
+              )}
+              <DeleteEntityPopover
+                variant="detail"
+                entityLabel="task"
+                entityName={task.name}
+                requireTypedConfirmation={false}
+                onConfirm={() => onPermanentDelete(task.id)}
+              />
+            </PopoverContent>
+          </Popover>
+        ) : archive && (
+          <TaskArchiveToggle isArchived={task.is_archived} mode="row" onClick={() => archive(task)} />
         )}
       </div>
     </div>
