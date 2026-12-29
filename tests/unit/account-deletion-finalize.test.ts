@@ -60,6 +60,7 @@ vi.mock("@/lib/supabase/admin", () => ({
                 const result = Promise.resolve({ data: null, error: null });
                 return {
                   then: result.then.bind(result),
+                  match() { return this; },
                   select: () => ({
                     maybeSingle: async () => ({ data: claimed, error: null }),
                   }),
@@ -112,6 +113,7 @@ vi.mock("@/lib/audit/audit-service", () => ({
 import {
   finalizeAccountDeletion,
   processDueAccountDeletion,
+  requestAccountDeletion,
   isAccountDeletionDue,
   ACCOUNT_DELETION_TABLE_ORDER,
   type AccountDeletionRequest,
@@ -153,7 +155,7 @@ describe("isAccountDeletionDue", () => {
 
 describe("finalizeAccountDeletion (shipped purge)", () => {
   it("deletes product tables scoped to the same userId and marks request completed", async () => {
-    const result = await finalizeAccountDeletion("user_victim");
+    const result = await finalizeAccountDeletion("user_victim", scheduledRow!);
 
     // Primary entities must be purged with user_id filter
     const taskDeletes = deleteCalls.filter((c) => c.table === "tasks");
@@ -201,13 +203,20 @@ describe("finalizeAccountDeletion (shipped purge)", () => {
   });
 
   it("does not issue deletes for a different user id", async () => {
-    await finalizeAccountDeletion("user_only_me");
+    await finalizeAccountDeletion("user_only_me", scheduledRow!);
     expect(deleteCalls.every((c) => c.userId === "user_only_me")).toBe(true);
     expect(deleteCalls.some((c) => c.userId === "user_victim")).toBe(false);
   });
 });
 
 describe("processDueAccountDeletion", () => {
+  it("keeps a retried schedule and refuses to restart a claimed purge", async () => {
+    expect(await requestAccountDeletion("user_victim", "DELETE")).toEqual(scheduledRow);
+    scheduledRow!.status = "processing";
+    await expect(requestAccountDeletion("user_victim", "DELETE")).rejects.toThrow(/in progress/);
+    expect(updates).toHaveLength(0);
+  });
+
   it("runs finalize when scheduled_for is past", async () => {
     scheduledRow = {
       id: "del1",

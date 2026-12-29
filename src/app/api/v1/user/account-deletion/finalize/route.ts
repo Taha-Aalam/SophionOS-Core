@@ -55,7 +55,7 @@ async function handlePost(request: NextRequest) {
       );
     }
 
-    const result = await finalizeAccountDeletion(userId);
+    const result = await finalizeAccountDeletion(userId, existing);
     return success({
       ...result,
       forced: force && !due,

@@ -17,7 +17,7 @@ const mockFinalize = vi.fn();
 
 vi.mock("@/lib/privacy/account-deletion", () => ({
   getAccountDeletionRequest: (userId: string) => mockGet(userId),
-  finalizeAccountDeletion: (userId: string) => mockFinalize(userId),
+  finalizeAccountDeletion: (...args: unknown[]) => mockFinalize(...args),
 }));
 
 import { POST as finalizeRoute } from "@/app/api/v1/user/account-deletion/finalize/route";
@@ -72,7 +72,7 @@ describe("POST /api/v1/user/account-deletion/finalize", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.cleared).toContain("tasks");
-    expect(mockFinalize).toHaveBeenCalledWith("user_123");
+    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1" }));
   });
 
   it("allows early finalize with force:true", async () => {
@@ -94,6 +94,6 @@ describe("POST /api/v1/user/account-deletion/finalize", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.forced).toBe(true);
-    expect(mockFinalize).toHaveBeenCalledWith("user_123");
+    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1" }));
   });
 });
