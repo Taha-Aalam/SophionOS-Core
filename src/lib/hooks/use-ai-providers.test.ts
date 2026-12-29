@@ -140,7 +140,8 @@ it("keeps a retry pending and ignores an older response after disconnect", async
   await waitFor(() => expect(result.current.error).toBe("offline"));
   let retry!: Promise<void>;
   act(() => { retry = result.current.refresh(); });
-  expect.soft(result.current.loading).toBe(true);
+  expect(result.current.loading).toBe(true);
+  expect(result.current.error).toBeNull();
   await act(() => result.current.refresh());
   expect(result.current.providers).toHaveLength(1);
   await act(() => result.current.disconnect(meta.provider));
