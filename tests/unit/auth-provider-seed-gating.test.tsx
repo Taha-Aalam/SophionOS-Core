@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { render, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuthProvider } from "@/components/providers/auth-provider";
+import { AuthProvider, useAuth } from "@/components/providers/auth-provider";
 
 // Use hoisted mocks so the assertions survive module-hoisting.
 const { seedDefaultAreasMock, provisionSubscriptionMock } = vi.hoisted(() => ({
@@ -27,6 +27,7 @@ vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isLoaded: true, userId: "user_clerk_1" }),
   useUser: () => ({
     user: {
+      id: "user_clerk_1",
       primaryEmailAddress: { emailAddress: "user@example.com" },
       fullName: "Test User",
       imageUrl: "",
@@ -65,6 +66,21 @@ describe("AuthProvider seed gating (areas_seeded_at marker)", () => {
   beforeEach(() => {
     seedDefaultAreasMock.mockClear();
     provisionSubscriptionMock.mockClear();
+  });
+
+  it("does not inherit the previous account's profile or seed marker", async () => {
+    const client = new QueryClient();
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>
+          <AuthProvider initialAreasSeededAt={SEEDED_AT} initialUser={{
+            id: "old", name: "Old", email: "old@example.com", imageUrl: "old.png",
+          }}>{children}</AuthProvider>
+        </QueryClientProvider>
+      ),
+    });
+    expect(result.current.user?.imageUrl).toBeNull();
+    expect(seedDefaultAreasMock).toHaveBeenCalledTimes(1);
   });
 
   it("issues no seed work when the account's marker is set", async () => {

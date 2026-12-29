@@ -17,6 +17,7 @@ interface AuthUser {
 
 interface AuthContextType {
   user: AuthUser | null;
+  isInitialUser: boolean;
   isLoading: boolean;
   isSigningOut: boolean;
   signOut: () => Promise<void>;
@@ -39,7 +40,7 @@ export function AuthProvider({
   initialAreasSeededAt?: string | null;
 }) {
   const { isLoaded, userId } = useClerkAuth();
-  const { user: clerkUser } = useUser();
+  const { user: liveUser } = useUser();
   const { signOut: clerkSignOut } = useClerk();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -56,6 +57,8 @@ export function AuthProvider({
   // switch, so the query key never changes — no refetch flash.
   const effectiveUserId = isLoaded ? userId : initialUser?.id ?? null;
 
+  const clerkUser = liveUser?.id === effectiveUserId ? liveUser : null;
+  const seed = initialUser?.id === effectiveUserId ? initialUser : null;
   const resolvedUser: AuthUser | null = useMemo(
     () =>
       effectiveUserId
@@ -66,18 +69,18 @@ export function AuthProvider({
             // to "User" + fallback avatar until clerkUser populates.
             email:
               clerkUser?.primaryEmailAddress?.emailAddress ??
-              initialUser?.email ??
+              seed?.email ??
               null,
             name:
               clerkUser?.fullName ||
               clerkUser?.firstName ||
               clerkUser?.username ||
-              initialUser?.name ||
+              seed?.name ||
               null,
-            imageUrl: clerkUser?.imageUrl || initialUser?.imageUrl || null,
+            imageUrl: clerkUser?.imageUrl || seed?.imageUrl || null,
           }
         : null,
-    [effectiveUserId, clerkUser, initialUser],
+    [effectiveUserId, clerkUser, seed],
   );
 
   // During sign-out, freeze the last known user so dashboard hooks don't drop
@@ -86,6 +89,8 @@ export function AuthProvider({
   // time so render never reads a ref — see react-hooks/refs.
   const [frozenUser, setFrozenUser] = React.useState<AuthUser | null>(null);
   const user = isSigningOut ? frozenUser : resolvedUser;
+
+  const isInitialUser = !!user && user.id === initialUser?.id;
 
   useEffect(() => {
     if (!user) return;
@@ -98,7 +103,7 @@ export function AuthProvider({
         // marker the sign-in layout already loaded. A set marker means no
         // seed call for the life of the account; a NULL marker completes
         // interrupted initialization, exactly once.
-        const needsSeed = !initialAreasSeededAt;
+        const needsSeed = !isInitialUser || !initialAreasSeededAt;
         if (needsSeed) await seedDefaultAreas();
         // A failed provisioning call must not vanish silently: without a
         // subscriptions row the tier gate 403s API/MCP until the next sign-in
@@ -130,7 +135,7 @@ export function AuthProvider({
         }
       }
     })();
-  }, [user, queryClient, initialAreasSeededAt]);
+  }, [user, queryClient, initialAreasSeededAt, isInitialUser]);
 
   async function signOut() {
     // Freeze the last known user so dashboard hooks don't drop their data
@@ -158,7 +163,7 @@ export function AuthProvider({
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading: !isLoaded, isSigningOut, signOut }}
+      value={{ user, isInitialUser, isLoading: !isLoaded, isSigningOut, signOut }}
     >
       {children}
     </AuthContext.Provider>
