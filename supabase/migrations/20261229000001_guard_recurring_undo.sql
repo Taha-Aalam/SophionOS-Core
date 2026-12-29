@@ -51,6 +51,9 @@ begin
     raise exception 'Completed task % not found for current user', p_completed_task_id;
   end if;
 
+  if v_source.is_archived or v_source.status = 'archived' then
+    raise exception 'Task % has been archived', p_completed_task_id;
+  end if;
   if v_source.is_completed is not true then
     raise exception 'Task % is no longer completed', p_completed_task_id;
   end if;
