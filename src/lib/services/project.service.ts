@@ -881,7 +881,8 @@ export const projectService = {
         const terminalStatus =
           currentProject.status === PROJECT_STATUS.ACTIVE ||
           currentProject.status === PROJECT_STATUS.COMPLETED ||
-          currentProject.status === PROJECT_STATUS.ON_HOLD;
+          currentProject.status === PROJECT_STATUS.ON_HOLD ||
+          currentProject.status === PROJECT_STATUS.ARCHIVED;
         if (!terminalStatus) {
           const derived = deriveProjectStatus({
             area_id: primaryAreaId,
@@ -896,14 +897,24 @@ export const projectService = {
         }
       }
 
-      const { error } = await (options?.supabase ?? createClient())
-        .from("projects")
-        .update(updatePayload)
+      const projects = (options?.supabase ?? createClient()).from("projects");
+      const write = (updatePayload.status
+        ? projects.update(updatePayload, { count: "exact" })
+        : projects.update(updatePayload))
         .eq("id", projectId)
         .eq("user_id", userId);
-
-      if (error) {
-        throw mapJunctionWriteError(error);
+      if (updatePayload.status && currentProject) {
+        write.eq("status", currentProject.status).eq("is_archived", false);
+      }
+      const { error, count } = await write;
+      if (error) throw mapJunctionWriteError(error);
+      if (count === 0 && updatePayload.status) {
+        // A concurrent workflow edit wins. Still mirror the area link.
+        const { error: areaError } = await sb.from("projects")
+          .update({ area_id: primaryAreaId })
+          .eq("id", projectId)
+          .eq("user_id", userId);
+        if (areaError) throw mapJunctionWriteError(areaError);
       }
     }
   },
@@ -981,7 +992,8 @@ export const projectService = {
     const terminalStatus =
       currentProject.status === PROJECT_STATUS.ACTIVE ||
       currentProject.status === PROJECT_STATUS.COMPLETED ||
-      currentProject.status === PROJECT_STATUS.ON_HOLD;
+      currentProject.status === PROJECT_STATUS.ON_HOLD ||
+      currentProject.status === PROJECT_STATUS.ARCHIVED;
     if (terminalStatus) return;
 
     const derivedStatus = deriveProjectStatus({
@@ -996,6 +1008,8 @@ export const projectService = {
       const { error } = await (options?.supabase ?? createClient())
         .from("projects")
         .update({ status: derivedStatus })
+        .eq("status", currentProject.status)
+        .eq("is_archived", false)
         .eq("id", projectId)
         .eq("user_id", userId);
 
@@ -1066,7 +1080,8 @@ export const projectService = {
     if (
       currentProject.status === PROJECT_STATUS.ACTIVE ||
       currentProject.status === PROJECT_STATUS.COMPLETED ||
-      currentProject.status === PROJECT_STATUS.ON_HOLD
+      currentProject.status === PROJECT_STATUS.ON_HOLD ||
+      currentProject.status === PROJECT_STATUS.ARCHIVED
     ) {
       return;
     }
@@ -1083,6 +1098,8 @@ export const projectService = {
       const { error } = await (options?.supabase ?? createClient())
         .from("projects")
         .update({ status: derivedStatus })
+        .eq("status", currentProject.status)
+        .eq("is_archived", false)
         .eq("id", projectId)
         .eq("user_id", userId);
 
@@ -1127,9 +1144,7 @@ export const projectService = {
       .select(PROJECT_SELECT)
       .eq("user_id", userId)
       .eq("is_archived", false)
-      .neq("status", PROJECT_STATUS.ACTIVE)
-      .neq("status", PROJECT_STATUS.COMPLETED)
-      .neq("status", PROJECT_STATUS.ON_HOLD);
+      .in("status", [PROJECT_STATUS.INBOX, PROJECT_STATUS.PLANNING]);
 
     if (error) {
       throw mapJunctionWriteError(error);
@@ -1151,7 +1166,7 @@ export const projectService = {
 
     // Batch both junction reads with a single .in(ids) query instead of a
     // getWithRelations call per row (the old loop was O(rows) round trips).
-    const supabase = createClient();
+    const supabase = options?.supabase ?? createClient();
     const [goalLinks, areaLinks] = await Promise.all([
       supabase.from("goal_projects").select("project_id, goal_id").in("project_id", projectIds),
       supabase.from("project_areas").select("project_id, area_id").in("project_id", projectIds),
@@ -1191,15 +1206,17 @@ export const projectService = {
 
     let fixed = 0;
     for (const [status, ids] of idsByDerivedStatus) {
-      const { error: updateError } = await (options?.supabase ?? createClient())
+      const { count, error: updateError } = await supabase
         .from("projects")
-        .update({ status })
+        .update({ status }, { count: "exact" })
+        .eq("status", status === PROJECT_STATUS.INBOX ? PROJECT_STATUS.PLANNING : PROJECT_STATUS.INBOX)
+        .eq("is_archived", false)
         .in("id", ids)
         .eq("user_id", userId);
       if (updateError) {
         throw mapJunctionWriteError(updateError);
       }
-      fixed += ids.length;
+      fixed += count ?? 0;
     }
 
     return fixed;

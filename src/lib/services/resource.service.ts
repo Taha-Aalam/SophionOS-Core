@@ -912,6 +912,8 @@ export const resourceService = {
       const { error } = await sb
         .from("resources")
         .update({ status: derivedStatus })
+        .eq("status", resource.status)
+        .eq("is_archived", false)
         .eq("id", resourceId);
 
       if (error) {
@@ -1147,7 +1149,7 @@ export const resourceService = {
       .select(RESOURCE_SELECT)
       .eq("user_id", userId)
       .eq("is_archived", false)
-      .not("status", "in", `(${RESOURCE_STATUS.COMPLETED},${RESOURCE_STATUS.ACTIVE})`);
+      .in("status", [RESOURCE_STATUS.INBOX, RESOURCE_STATUS.TO_REVIEW]);
 
     if (error) {
       throw mapJunctionWriteError(error);
@@ -1163,7 +1165,7 @@ export const resourceService = {
 
     // Batch every junction read with a single .in(ids) query instead of four
     // per-row lookups (the old loop was O(rows) round trips). Derive in memory.
-    const supabase = createClient();
+    const supabase = sb;
     const [goalLinks, taskLinks, areaLinks, projectLinks] = await Promise.all([
       supabase.from("goal_resources").select("resource_id, goal_id").in("resource_id", resourceIds),
       supabase.from("task_resources").select("resource_id, task_id").in("resource_id", resourceIds),
@@ -1220,15 +1222,17 @@ export const resourceService = {
 
     let fixed = 0;
     for (const [status, ids] of idsByDerivedStatus) {
-      const { error: updateError } = await (options?.supabase ?? createClient())
+      const { count, error: updateError } = await supabase
         .from("resources")
-        .update({ status })
+        .update({ status }, { count: "exact" })
+        .eq("status", status === RESOURCE_STATUS.INBOX ? RESOURCE_STATUS.TO_REVIEW : RESOURCE_STATUS.INBOX)
+        .eq("is_archived", false)
         .in("id", ids)
         .eq("user_id", userId);
       if (updateError) {
         throw mapJunctionWriteError(updateError);
       }
-      fixed += ids.length;
+      fixed += count ?? 0;
     }
 
     return fixed;
