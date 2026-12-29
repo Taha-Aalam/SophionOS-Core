@@ -108,7 +108,7 @@ async function hydrateGoalLinks(
   }));
 }
 
-export async function serverFetchProjects(
+export async function serverFetchLinkedProjects(
   supabase: SupabaseClient,
   userId: string,
   filters: ProjectServerFilters = {},
@@ -132,11 +132,18 @@ export async function serverFetchProjects(
     hydrateGoalLinks(supabase, projects),
   ]);
 
-  const hydrated = projects.map((project, index) => ({
+  return projects.map((project, index) => ({
     ...project,
     linkedAreaIds: withAreas[index]?.linkedAreaIds ?? dedupe([project.area_id]),
     linkedGoalIds: withGoals[index]?.linkedGoalIds ?? [],
   }));
+}
 
-  return hydrateProjectRollupCounts(supabase, hydrated);
+export async function serverFetchProjects(
+  supabase: SupabaseClient,
+  userId: string,
+  filters: ProjectServerFilters = {},
+) {
+  const projects = await serverFetchLinkedProjects(supabase, userId, filters);
+  return hydrateProjectRollupCounts(supabase, projects);
 }
