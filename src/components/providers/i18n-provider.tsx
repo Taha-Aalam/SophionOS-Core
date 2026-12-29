@@ -78,8 +78,8 @@ export function I18nProvider({
         : { [initialLocale]: initialDictionary },
   );
 
-  // Locale → promise, so two rapid switches cannot race and land the wrong
-  // dictionary on the active locale.
+  // Dictionary caching and the user's latest choice are independent.
+  const choice = useRef(0);
   const loading = useRef(new Map<Locale, Promise<StoredDictionary>>());
   // The server already sent the active locale's dictionary; do not fetch that
   // same chunk again on hydration.
@@ -93,7 +93,7 @@ export function I18nProvider({
       loadedLocales.current.add(next);
       setDictionaries((prev) => ({ ...prev, [next]: loaded }));
       return loaded;
-    });
+    }).finally(() => loading.current.delete(next));
     loading.current.set(next, promise);
     return promise;
   }, []);
@@ -106,10 +106,11 @@ export function I18nProvider({
     if (typeof navigator === "undefined") return;
     const detected = matchBrowserLocale(navigator.languages ?? [navigator.language]);
     if (detected === locale) return;
+    const request = choice.current;
     let cancelled = false;
     void ensureDictionary(detected).then(() => {
-      if (!cancelled) setLocaleState(detected);
-    });
+      if (!cancelled && request === choice.current) setLocaleState(detected);
+    }).catch(() => { /* Keep the server language while offline. */ });
     return () => {
       cancelled = true;
     };
@@ -118,7 +119,7 @@ export function I18nProvider({
   }, []);
 
   useEffect(() => {
-    void ensureDictionary(locale);
+    void ensureDictionary(locale).catch(() => { /* English fallback remains available. */ });
   }, [locale, ensureDictionary]);
 
   // Keep the document language/direction in sync for a11y and font fallback.
@@ -130,12 +131,20 @@ export function I18nProvider({
 
   const setLocale = useCallback(
     async (next: Locale, persist = true) => {
-      await ensureDictionary(next);
+      const request = ++choice.current;
+      try {
+        await ensureDictionary(next);
+      } catch {
+        // Leave the active translation and document direction intact.
+        return;
+      }
+      if (request !== choice.current) return;
       setLocaleState(next);
 
       if (!persist || !user?.id) return;
       try {
         const current = await userSettingsService.getPreferences(user.id);
+        if (request !== choice.current) return;
         await userSettingsService.setPreferences(user.id, {
           ...(current ?? {}),
           language: next,
