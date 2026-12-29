@@ -126,3 +126,29 @@ describe("useAiProviders", () => {
     expect(result.current.providers).toHaveLength(0);
   });
 });
+
+it("keeps a retry pending and ignores an older response after disconnect", async () => {
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => { finish = resolve; });
+  vi.stubGlobal("fetch", vi.fn()
+    .mockResolvedValueOnce(jsonResponse(null, false, 500, "offline"))
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(jsonResponse([meta]))
+    .mockResolvedValueOnce(jsonResponse({ provider: meta.provider })));
+
+  const { result } = renderHook(() => useAiProviders());
+  await waitFor(() => expect(result.current.error).toBe("offline"));
+  let retry!: Promise<void>;
+  act(() => { retry = result.current.refresh(); });
+  expect.soft(result.current.loading).toBe(true);
+  await act(() => result.current.refresh());
+  expect(result.current.providers).toHaveLength(1);
+  await act(() => result.current.disconnect(meta.provider));
+  await act(async () => {
+    finish(jsonResponse([meta]));
+    await retry;
+  });
+  expect(result.current.providers).toEqual([]);
+  expect(result.current.loading).toBe(false);
+  expect(result.current.error).toBeNull();
+});
