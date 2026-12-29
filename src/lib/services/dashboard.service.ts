@@ -113,7 +113,7 @@ export const dashboardService = {
         supabase.from("topics").select("id, name").eq("user_id", userId)
           .eq("is_archived", false).order("name").limit(LIST_SAFETY_CAP),
         supabase.from("contacts")
-          .select("id, name, archive, follow_up_interval_days, last_interaction_at, created_at")
+          .select("id, name, archive, follow_up_interval_days, last_interaction_at, created_at, contact_projects(project_id)")
           .eq("user_id", userId).eq("archive", false).order("created_at", { ascending: false }),
       ]);
 
@@ -126,7 +126,10 @@ export const dashboardService = {
       notes: notes.status === "fulfilled" ? notes.value.data ?? [] : [],
       resources: resources.status === "fulfilled" ? resources.value.data ?? [] : [],
       topics: topics.status === "fulfilled" ? topics.value.data ?? [] : [],
-      contacts: contacts.status === "fulfilled" ? contacts.value.data ?? [] : [],
+      contacts: contacts.status === "fulfilled" ? (contacts.value.data ?? []).map(contact => ({
+        ...contact,
+        linkedProjectIds: (contact.contact_projects ?? []).map((link: { project_id: string }) => link.project_id),
+      })) : [],
     });
   },
 };

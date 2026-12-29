@@ -130,6 +130,10 @@ it("builds analytics without fetching knowledge bodies, child counts or project 
       const url = new URL(String(request))
       reads.push(url)
       const table = url.pathname.split("/").pop()
+      if (table === "contacts") return Response.json([{
+        id: "c", name: "Contact", follow_up_interval_days: 7, created_at: "2020-01-01",
+        contact_projects: [{ project_id: "p" }, { project_id: "unlisted" }],
+      }])
       if (table === "projects") return Response.json([{ id: "p", status: "active" }])
       if (table === "goal_projects") return Response.json([{ project_id: "p", goal_id: "g" }])
       if (table === "notes") return Response.json([{ is_archived: true, topic_id: "a" }])
@@ -143,6 +147,9 @@ it("builds analytics without fetching knowledge bodies, child counts or project 
     archived: 1, waitingReview: 1, mostActiveTopics: [{ id: "a", name: "Topic", count: 2 }],
   })
   expect(result.contextNetwork.densityScore).toBe(100)
+  expect(result.relationshipRisk.contacts[0]?.activeProjectCount).toBe(1)
+  expect(reads.find(url => url.pathname.endsWith("/contacts"))?.searchParams.get("select"))
+    .toContain("contact_projects(project_id)")
   expect(reads).toHaveLength(11)
   for (const table of ["notes", "resources", "topics"]) {
     const query = reads.find(url => url.pathname.endsWith("/" + table))!.searchParams
