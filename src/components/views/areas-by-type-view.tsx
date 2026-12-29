@@ -62,7 +62,7 @@ function CollapsibleSection({
           onClick={() => setIsOpen((open) => !open)}
           className="group/disclosure flex cursor-pointer items-center gap-2 text-start min-w-0 flex-1"
         >
-          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
           <Badge className={cn("text-xs font-medium", getTypeBadgeClass(type))}>
             {type}
           </Badge>

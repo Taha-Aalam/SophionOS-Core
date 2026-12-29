@@ -52,7 +52,7 @@ function CollapsibleFollowUpSection({
         onClick={() => setIsOpen((open) => !open)}
         className="group/disclosure flex cursor-pointer items-center gap-2 text-start mb-3 w-full"
       >
-        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
         <Badge className={cn("text-xs font-medium", SECTION_BADGE_CLASSES[section.key])}>
           {section.label}
         </Badge>

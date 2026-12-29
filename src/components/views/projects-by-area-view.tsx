@@ -66,7 +66,7 @@ function CollapsibleAreaSection({
           onClick={() => setIsOpen((open) => !open)}
           className="group/disclosure flex cursor-pointer items-center gap-2 text-start min-w-0 flex-1"
         >
-          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
           <Badge variant="outline" className="text-xs font-medium">
             {group.areaId === "unassigned" ? "Unassigned" : group.areaName}
           </Badge>

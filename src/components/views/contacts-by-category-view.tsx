@@ -48,8 +48,8 @@ function CollapsibleContactSection({
             onClick={() => setIsOpen((open) => !open)}
             className="group/disclosure flex cursor-pointer items-center gap-2 text-start w-full"
           >
-            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
-            <span className="font-semibold">{section.label} </span>
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
+            <span className="font-semibold">{section.label}</span>{" "}
             <Badge variant="secondary">{section.contacts.length}</Badge>
           </button>
         </h3>

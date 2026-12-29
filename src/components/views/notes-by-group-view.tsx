@@ -43,7 +43,7 @@ function CollapsibleNoteGroup({
         onClick={() => setIsOpen((open) => !open)}
         className="group/disclosure flex cursor-pointer items-center gap-2 text-start w-full px-1 py-2"
       >
-        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
         <Badge variant="outline" className="text-xs font-medium">
           {group.groupName}
         </Badge>

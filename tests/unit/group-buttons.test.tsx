@@ -31,6 +31,8 @@ it("keeps unassigned rows unmounted until the native button opens the group", as
   }]} renderNote={renderNote} />);
   const toggle = screen.getByRole("button", { name: /Unassigned/ });
   expect(toggle.tagName).toBe("BUTTON");
+  // The shared RTL rule mirrors the right chevron before rotation.
+  expect(toggle.querySelector("svg")).toHaveClass("rtl:group-aria-expanded/disclosure:-rotate-90");
   expect(renderNote).not.toHaveBeenCalled();
   toggle.focus();
   await user.keyboard(" ");
