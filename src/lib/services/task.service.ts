@@ -1166,13 +1166,15 @@ export const taskService = {
     });
 
     if (derivedStatus !== task.status) {
-      const { error } = await (options?.supabase ?? createClient())
+      const write = (options?.supabase ?? createClient())
         .from("tasks")
         .update({ status: derivedStatus })
-        .eq("status", task.status)
         .eq("is_archived", false)
         .eq("id", taskId)
         .eq("user_id", userId);
+      const { error } = await (task.status === null
+        ? write.is("status", null)
+        : write.eq("status", task.status));
 
       if (error) {
         throw new DatabaseError(error.message);
