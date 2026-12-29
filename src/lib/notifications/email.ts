@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 import type { ComposedEmail } from "./compose-brief";
 
@@ -10,6 +11,7 @@ export function getResendClient(): Resend {
 export async function sendBriefEmail(input: {
   to: string;
   mail: ComposedEmail;
+  idempotencyKey: string;
   resend?: Resend;
 }): Promise<{ id: string | null }> {
   const from = process.env.EMAIL_FROM;
@@ -21,6 +23,9 @@ export async function sendBriefEmail(input: {
     subject: input.mail.subject,
     text: input.mail.text,
     html: input.mail.html,
+  }, {
+    // Keep account identifiers out of the provider header.
+    idempotencyKey: createHash("sha256").update(input.idempotencyKey).digest("hex"),
   });
   if (result.error) {
     throw new Error(result.error.message);
