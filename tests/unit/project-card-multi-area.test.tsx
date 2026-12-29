@@ -87,7 +87,10 @@ describe("ProjectCard metadata layout", () => {
     expect(html).toContain("1");
   });
 
-  it("shows due date on separate row from relationship counts", () => {
+  it("shows due date on separate row from relationship counts", ({ onTestFinished }) => {
+    vi.setSystemTime(new Date(2026, 11, 28, 12));
+    onTestFinished(() => { vi.useRealTimers(); });
+
     const html = renderToStaticMarkup(
       <ProjectCard
         project={createProject({ due_date: "2026-12-31" })}
@@ -101,7 +104,7 @@ describe("ProjectCard metadata layout", () => {
     );
     expect(html).toContain("<svg");
     expect(html).toContain("1");
-    expect(html).toContain("d left");
+    expect(html).toContain("3d left");
   });
 
 it("shows all relationship counts even when some are zero", () => {
