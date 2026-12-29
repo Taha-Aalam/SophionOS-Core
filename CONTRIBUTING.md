@@ -39,8 +39,10 @@ and honest documentation matter more than flashy features.
 
 ## Development workflow
 
-1. Create a branch from `main` (or the active development branch).
-2. Make a focused change with tests when behavior changes.
+1. Branch from the latest `origin/master` unless you are targeting another branch.
+2. For Next.js changes, follow the links in `node_modules/next/dist/docs/index.md`
+   to find the guide for the installed version. Add tests when behavior changes.
+   See [Testing](docs/testing.md) for how to run one file.
 3. Run checks before opening a PR:
 
    ```bash
