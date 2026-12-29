@@ -45,7 +45,7 @@ and honest documentation matter more than flashy features.
 
    ```bash
    pnpm lint
-   pnpm exec tsc --noEmit
+   pnpm typecheck
    pnpm test
    pnpm build
    ```

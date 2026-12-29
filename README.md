@@ -233,7 +233,7 @@ backups and upgrades remain your responsibility; see `docs/self-hosting.md`.
 
 ## Contributing
 
-See `CONTRIBUTING.md`. Run `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm test`,
+See `CONTRIBUTING.md`. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`,
 and `pnpm build` before PRs.
 
 ## Security
