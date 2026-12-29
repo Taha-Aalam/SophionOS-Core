@@ -72,7 +72,7 @@ describe("POST /api/v1/user/account-deletion/finalize", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.cleared).toContain("tasks");
-    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1" }));
+    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1", scheduled_for: "2020-01-01T00:00:00.000Z" }));
   });
 
   it("allows early finalize with force:true", async () => {
@@ -94,6 +94,6 @@ describe("POST /api/v1/user/account-deletion/finalize", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.forced).toBe(true);
-    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1" }));
+    expect(mockFinalize).toHaveBeenCalledWith("user_123", expect.objectContaining({ id: "d1", scheduled_for: "2099-12-01T00:00:00.000Z" }));
   });
 });
