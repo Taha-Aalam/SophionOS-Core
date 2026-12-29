@@ -328,7 +328,7 @@ async function hydrateResourceProjectLinks(
   }
 }
 
-async function hydrateResourceRelations(
+export async function hydrateResourceRelations(
   resources: Resource[],
   sb: SupabaseClient,
 ): Promise<Resource[]> {

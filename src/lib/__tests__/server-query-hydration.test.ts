@@ -347,14 +347,13 @@ describe("server query hydration", () => {
     expect(note?.notebooks).toEqual(["Ideas", "Work"]);
   });
 
-  it("hydrates resources with linked area ids", async () => {
+  it("hydrates resource areas and projects without a project_id column", async () => {
     const supabase = createMockSupabase({
       resources: [
         {
           id: "resource-1",
           user_id: "user-1",
           area_id: "area-1",
-          project_id: null,
           topic_id: null,
           name: "Resource",
           url: null,
@@ -367,10 +366,23 @@ describe("server query hydration", () => {
           updated_at: "2026-01-01T00:00:00.000Z",
         },
       ],
+      resource_projects: [{ resource_id: "resource-1", project_id: "project-1" }],
       resource_areas: [{ resource_id: "resource-1", area_id: "area-2" }],
     });
 
-    const [resource] = await serverFetchResources(supabase as never, "user-1");
+    const [resource] = await serverFetchResources({
+      from(table: string) {
+        const query = supabase.from(table);
+        if (table === "resources") {
+          query.select = fields => {
+            expect(fields).not.toContain("project_id");
+            return query;
+          };
+        }
+        return query;
+      },
+    } as never, "user-1");
+    expect(resource?.linkedProjectIds).toEqual(["project-1"]);
 
     expect(resource?.linkedAreaIds).toEqual(["area-1", "area-2"]);
   });
