@@ -169,6 +169,7 @@ the image by default.
 - Restrict who can read service-role and Clerk secrets.
 - Schedule Postgres backups and test restore.
 - Set strong `BILLING_WEBHOOK_SECRET` only if you enable billing webhooks.
+- Apply `20261229000002_apply_billing_event.sql` before enabling the webhook. Event receipts and subscription changes commit together. The endpoint returns 500 if the database cannot confirm the commit. Retry with the original event ID.
 - Review `docs/security-model.md` and `docs/known-limitations.md`.
 - Prefer not exposing admin/debug tools publicly.
 - Never enable demo mode or default secrets in production.

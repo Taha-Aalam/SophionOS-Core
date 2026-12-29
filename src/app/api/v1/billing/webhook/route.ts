@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { clearTierCache, invalidateEntitlementCaches } from "@/lib/api/subscription";
+import { z } from "zod";
+import { invalidateEntitlementCaches } from "@/lib/api/subscription";
 import { logApiFailure, withApiLogging } from "@/lib/api/api-log";
 
 /**
@@ -19,14 +20,16 @@ import { logApiFailure, withApiLogging } from "@/lib/api/api-log";
 
 export const runtime = "nodejs";
 
-type BillingEvent = {
-  id: string;
-  type: string;
-  user_id?: string;
-  tier?: "free" | "pro" | "lifetime" | "max";
-  status?: "active" | "past_due" | "canceled";
-  data?: Record<string, unknown>;
-};
+const billingEvent = z.looseObject({
+  id: z.string().trim().min(1),
+  type: z.string().trim().min(1),
+  user_id: z.string().trim().min(1).optional(),
+  tier: z.enum(["free", "pro", "lifetime", "max"]).optional(),
+  status: z.enum(["active", "past_due", "canceled"]).optional(),
+}).refine(event =>
+  !["subscription.updated", "subscription.created", "checkout.completed"].includes(event.type)
+  || !!(event.user_id && event.tier),
+);
 
 function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -49,32 +52,6 @@ function verifySignature(rawBody: string, request: NextRequest, secret: string):
   return safeEqual(sig, hmac);
 }
 
-async function applyEntitlement(event: BillingEvent): Promise<void> {
-  if (!event.user_id || !event.tier) return;
-
-  const admin = createAdminClient();
-  const status = event.status ?? "active";
-
-  const { error } = await admin.from("subscriptions").upsert(
-    {
-      user_id: event.user_id,
-      tier: event.tier,
-      status,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id" },
-  );
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  // Invalidate BOTH tier caches (subscription + rate limiter) — the
-  // rate limiter keeps an independent 60 s per-user tier cache.
-  if (event.user_id) invalidateEntitlementCaches(event.user_id);
-  clearTierCache();
-}
-
 async function handlePost(request: NextRequest) {
   const secret = process.env.BILLING_WEBHOOK_SECRET;
   if (!secret) {
@@ -92,9 +69,9 @@ async function handlePost(request: NextRequest) {
     );
   }
 
-  let event: BillingEvent;
+  let parsed: unknown;
   try {
-    event = JSON.parse(rawBody) as BillingEvent;
+    parsed = JSON.parse(rawBody);
   } catch {
     return NextResponse.json(
       { error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" } },
@@ -102,49 +79,21 @@ async function handlePost(request: NextRequest) {
     );
   }
 
-  if (!event?.id || !event?.type) {
+  const result = billingEvent.safeParse(parsed);
+  if (!result.success) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Missing event id/type" } },
+      { error: { code: "VALIDATION_ERROR", message: "Invalid billing event" } },
       { status: 400 },
     );
   }
 
-  // Idempotency via billing_events when the table exists.
   try {
-    const admin = createAdminClient();
-    const { data: existing } = await admin
-      .from("billing_events")
-      .select("id")
-      .eq("provider_event_id", event.id)
-      .maybeSingle();
-    if (existing) {
-      return NextResponse.json({ data: { ok: true, duplicate: true } });
-    }
-  } catch {
-    // Table may not exist yet in older environments.
-  }
-
-  try {
-    if (
-      event.type === "subscription.updated" ||
-      event.type === "subscription.created" ||
-      event.type === "checkout.completed"
-    ) {
-      await applyEntitlement(event);
-    }
-
-    try {
-      const admin = createAdminClient();
-      await admin.from("billing_events").insert({
-        provider_event_id: event.id,
-        event_type: event.type,
-        user_id: event.user_id ?? null,
-        payload: event,
-      });
-    } catch {
-      // Optional audit table.
-    }
-
+    const event = result.data;
+    const { data: applied, error } = await createAdminClient()
+      .rpc("apply_billing_event", { p_event: event });
+    if (error || typeof applied !== "boolean") throw new Error(error?.message ?? "Missing event result");
+    if (!applied) return NextResponse.json({ data: { ok: true, duplicate: true } });
+    if (event.user_id) invalidateEntitlementCaches(event.user_id);
     return NextResponse.json({ data: { ok: true } });
   } catch (err) {
     // Route-specific 500 envelope (kept byte-identical); the shared error line

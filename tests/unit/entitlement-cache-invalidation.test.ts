@@ -21,7 +21,6 @@ vi.mock("@/lib/supabase/admin", () => ({
       const api: Record<string, unknown> = {};
       api.select = () => api;
       api.eq = () => api;
-      api.upsert = () => Promise.resolve({ error: null });
       api.maybeSingle = () =>
         Promise.resolve({
           data:
@@ -37,7 +36,11 @@ vi.mock("@/lib/supabase/admin", () => ({
       ) => Promise.resolve({ data: null, error: null }).then(resolve, reject);
       return api;
     }
-    return { from: (t: string) => builder(t) };
+    return {
+      from: (t: string) => builder(t),
+      rpc: async (_name: string, { p_event }: { p_event: { id: string } }) =>
+        p_event.id === "failed" ? { error: { message: "write failed" } } : { data: true, error: null },
+    };
   }),
 }));
 
@@ -114,6 +117,18 @@ describe("the entitlement invalidation seam clears both tier caches", () => {
 });
 
 describe("the billing webhook invalidates both caches via the seam", () => {
+  it("rejects incomplete subscription events before recording them as processed", async () => {
+    const res = await billingWebhookPost(webhookRequest({ id: "incomplete", type: "subscription.updated" }));
+    expect(res.status).toBe(400);
+  });
+
+  it("does not acknowledge a failed event write", async () => {
+    const res = await billingWebhookPost(webhookRequest({
+      id: "failed", type: "subscription.updated", user_id: "user-hook", tier: "pro",
+    }));
+    expect(res.status).toBe(500);
+  });
+
   it("applies the downgraded rate limit immediately after the webhook", async () => {
     const request = new NextRequest("http://localhost:3000/api/v1/areas", {
       method: "GET",
