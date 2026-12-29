@@ -78,30 +78,31 @@ function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-/** Local calendar date key (YYYY-MM-DD) — consistent with startOfDay. When
- *  timeZone is provided, resolves the calendar date in that zone (via
- *  Intl) so server UTC vs user-local mismatches don't shift "today". */
+// One heatmap formats a year of dates synchronously in the same zone.
+// Keep only the last formatter so user-supplied zone names cannot grow a cache.
+let lastDateFormat: { timeZone: string; formatter: Intl.DateTimeFormat } | undefined;
+
 function toDateKey(date: Date, timeZone?: string): string {
-  if (!timeZone) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
+  if (timeZone) {
+    try {
+      if (lastDateFormat?.timeZone !== timeZone) {
+        const formatter = new Intl.DateTimeFormat("en-CA", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+        lastDateFormat = { timeZone, formatter };
+      }
+      return lastDateFormat.formatter.format(date);
+    } catch {
+      // An invalid zone falls back to the local calendar.
+    }
   }
-  try {
-    // en-CA formats as YYYY-MM-DD.
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(date);
-  } catch {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
 function startOfDayInTZ(date: Date, timeZone?: string): Date {
