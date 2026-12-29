@@ -11,7 +11,9 @@ import { NextRequest } from "next/server";
 // and is what the webhook calls.
 
 // Controlled subscriptions row for the real admin client consumers.
-const { adminState } = vi.hoisted(() => ({
+const { adminState, billingRpc } = vi.hoisted(() => ({
+  billingRpc: vi.fn(async (_name: string, { p_event }: { p_event: { id: string } }) =>
+    p_event.id === "failed" ? { error: { message: "write failed" } } : { data: true, error: null }),
   adminState: { tier: "pro" as string },
 }));
 
@@ -38,8 +40,7 @@ vi.mock("@/lib/supabase/admin", () => ({
     }
     return {
       from: (t: string) => builder(t),
-      rpc: async (_name: string, { p_event }: { p_event: { id: string } }) =>
-        p_event.id === "failed" ? { error: { message: "write failed" } } : { data: true, error: null },
+      rpc: billingRpc,
     };
   }),
 }));
@@ -120,6 +121,7 @@ describe("the billing webhook invalidates both caches via the seam", () => {
   it("rejects incomplete subscription events before recording them as processed", async () => {
     const res = await billingWebhookPost(webhookRequest({ id: "incomplete", type: "subscription.updated" }));
     expect(res.status).toBe(400);
+    expect(billingRpc).not.toHaveBeenCalled();
   });
 
   it("does not acknowledge a failed event write", async () => {
