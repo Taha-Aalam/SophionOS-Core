@@ -762,58 +762,19 @@ describe("taskService.undoComplete – restores source and removes spawned row",
     vi.mocked(createClient).mockReset();
   });
 
-  it("calls undo RPC and then uncompletes the source", async () => {
-    const rpcClient = {
-      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-    } as any;
-    const currentTask = {
-      id: taskId,
-      user_id: userId,
-      status: TASK_STATUS.COMPLETED,
-      is_completed: true,
-      area_id: null,
-      project_id: null,
-      linkedAreaIds: [],
-      linkedGoalIds: [],
-      linkedProjectIds: [],
-      previous_status: TASK_STATUS.TODO,
-    };
-    const uncompletedTask = {
-      ...currentTask,
-      is_completed: false,
-      status: TASK_STATUS.TODO,
-      previous_status: null,
-    };
-    const getByIdClient = {
-      from: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: currentTask, error: null }),
-      in: vi.fn().mockResolvedValue({ data: [], error: null }),
-    } as any;
-    const updateClient = {
-      from: vi.fn().mockReturnThis(),
-      update: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      single: vi.fn().mockResolvedValue({ data: uncompletedTask, error: null }),
-    } as any;
-
-    vi.mocked(createClient)
-      .mockImplementationOnce(() => rpcClient)
-      .mockImplementationOnce(() => getByIdClient)
-      .mockImplementationOnce(() => getByIdClient)
-      .mockImplementationOnce(() => getByIdClient)
-      .mockImplementationOnce(() => getByIdClient)
-      .mockImplementationOnce(() => updateClient);
-
-    const result = await taskService.undoComplete(userId, taskId, spawnedId);
-
-    expect(rpcClient.rpc).toHaveBeenCalledWith("undo_complete_recurring_task", {
-      p_completed_task_id: taskId,
-      p_spawned_task_id: spawnedId,
-    });
-    expect(result).toEqual(uncompletedTask);
+  it("keeps the status restored by the undo RPC", async () => {
+    const restored = { id: taskId, status: TASK_STATUS.IN_PROGRESS, is_completed: false, previous_status: null };
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(restored as never);
+    const rpc = vi.fn().mockResolvedValue({ error: null });
+    try {
+      const result = await taskService.undoComplete(userId, taskId, spawnedId, { supabase: { rpc } as never });
+      expect(rpc).toHaveBeenCalledWith("undo_complete_recurring_task", {
+        p_completed_task_id: taskId, p_spawned_task_id: spawnedId,
+      });
+      expect(result).toEqual(restored);
+    } finally {
+      read.mockRestore();
+    }
   });
 
   it("skips the undo RPC when no spawnedTaskId is provided", async () => {
@@ -952,7 +913,45 @@ describe("taskService.uncomplete – recurring-aware child cleanup", () => {
     vi.mocked(createClient).mockReset();
   });
 
-  it("calls undo RPC and patches the parent when a live spawned child exists", async () => {
+  it("does not reopen the parent if the child lookup failed", async () => {
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(recurringRow() as never);
+    const db = {
+      from: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { message: "lookup failed" } }),
+      update: vi.fn(),
+    };
+    try {
+      await expect(taskService.uncomplete(userId, taskId, { supabase: db as never })).rejects.toThrow("lookup failed");
+      expect(db.update).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it("preserves the completion time and child on a repeated completion", async () => {
+    const row = recurringRow({ completed_at: "2026-01-01T00:00:00Z" });
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(row as never);
+    try {
+      expect(await taskService.complete(userId, taskId)).toEqual({ completedTask: row });
+      expect(createClient).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it("leaves a reopened task in progress on replay", async () => {
+    const row = uncompletedRow({ status: TASK_STATUS.IN_PROGRESS });
+    const read = vi.spyOn(taskService, "getById").mockResolvedValue(row as never);
+    try {
+      expect(await taskService.uncomplete(userId, taskId)).toEqual(row);
+      expect(createClient).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it("reads the restored parent after the undo RPC when a live spawned child exists", async () => {
     const childLookupClient = {
       from: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
@@ -970,9 +969,9 @@ describe("taskService.uncomplete – recurring-aware child cleanup", () => {
       single: vi.fn().mockResolvedValue({ data: recurringRow(), error: null }),
       in: vi.fn().mockResolvedValue({ data: [], error: null }),
     } as any;
-    const updateClient = {
+    const readBack = {
       from: vi.fn().mockReturnThis(),
-      update: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
       eq: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({ data: uncompletedRow(), error: null }),
@@ -985,7 +984,7 @@ describe("taskService.uncomplete – recurring-aware child cleanup", () => {
       .mockImplementationOnce(() => getByIdClient)    // task_projects hydration
       .mockImplementationOnce(() => childLookupClient) // live child lookup
       .mockImplementationOnce(() => rpcClient)        // undo RPC
-      .mockImplementationOnce(() => updateClient);    // final patch
+      .mockImplementation(() => readBack);    // read restored row
 
     const result = await taskService.uncomplete(userId, taskId);
 
@@ -1274,9 +1273,9 @@ describe("taskService.update – recurring completion transition delegation", ()
     const rpcClient = {
       rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
     } as any;
-    const updateClient = {
+    const readBack = {
       from: vi.fn().mockReturnThis(),
-      update: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
       eq: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
       single: vi.fn().mockResolvedValue({
@@ -1291,7 +1290,7 @@ describe("taskService.update – recurring completion transition delegation", ()
     //      a. uncomplete.getById → 4 createClient calls
     //      b. child lookup → 1 createClient call
     //      c. RPC → 1 createClient call
-    //      d. final update → 1 createClient call
+    //      d. read restored row and links
     vi.mocked(createClient)
       .mockImplementation(() => getByIdClient)
       .mockImplementationOnce(() => getByIdClient)   // update: read
@@ -1304,7 +1303,7 @@ describe("taskService.update – recurring completion transition delegation", ()
       .mockImplementationOnce(() => getByIdClient)   // uncomplete: project hydrate
       .mockImplementationOnce(() => childLookupClient) // uncomplete: lookup
       .mockImplementationOnce(() => rpcClient)       // uncomplete: RPC
-      .mockImplementationOnce(() => updateClient);   // uncomplete: final update
+      .mockImplementation(() => readBack);   // uncomplete: read restored row
 
     const result = await taskService.update(userId, taskId, {
       is_completed: false,
