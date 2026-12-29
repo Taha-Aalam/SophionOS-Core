@@ -8,13 +8,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps a single creation open until the key is shown, even if subsequent reads fail", async () => {
+it("keeps a single creation open until the key is shown, without any additional reads", async () => {
   const post = Promise.withResolvers<Response>();
-  let reads = 0;
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === "POST") return post.promise;
     if (url.endsWith("api-keys")) return Promise.resolve(Response.json({ data: [] }));
-    if (++reads > 1) return Promise.reject(new Error("offline"));
     return Promise.resolve(Response.json({ data: { ai_access_enabled: true, keys: [] } }));
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -30,6 +28,7 @@ it("keeps a single creation open until the key is shown, even if subsequent read
     key: "one-time-value", record: { id: "k", name: "Laptop", access_mode: "read_only" },
   } })));
   await screen.findByText("one-time-value");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
   fireEvent.click(await screen.findByRole("button", { name: "Create new key" }));
   expect(await screen.findByLabelText("Label")).toHaveValue("");
