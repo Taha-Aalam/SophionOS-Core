@@ -208,10 +208,12 @@ describe("providerCredentialsService.markCredentialInvalid", () => {
     const sb = fakeSupabase({ data: null, error: null }, log);
 
     await providerCredentialsService.markCredentialInvalid("user_1", "xai", {
-      supabase: sb,
+      supabase: sb, id: "original", updatedAt: "2026-01-01T00:00:00Z",
     });
 
-    expect(log.map((op) => op.op)).toEqual(["from", "update", "eq", "eq"]);
+    expect(log.filter(op => op.op === "eq").map(op => op.args)).toEqual(expect.arrayContaining([
+      ["provider", "xai"], ["id", "original"], ["updated_at", "2026-01-01T00:00:00Z"],
+    ]));
     const updateOp = log.find((op) => op.op === "update");
     expect(updateOp?.args[0]).toMatchObject({ status: "invalid" });
     expect(log.find((op) => op.op === "eq")?.args).toEqual([
@@ -225,6 +227,8 @@ describe("providerCredentialsService.getActiveCredential", () => {
   it("returns the decrypted credential for the requested provider", async () => {
     const row = {
       provider: "openrouter",
+      id: "original",
+      updated_at: "2026-01-01T00:00:00Z",
       encrypted_secret: encryptSecret("sk-or-real-key"),
       base_url: null,
       model: "deepseek/deepseek-chat-v3-0324:free",
@@ -238,6 +242,8 @@ describe("providerCredentialsService.getActiveCredential", () => {
 
     expect(cred).toMatchObject({
       provider: "openrouter",
+      id: "original",
+      updatedAt: "2026-01-01T00:00:00Z",
       apiKey: "sk-or-real-key",
       model: "deepseek/deepseek-chat-v3-0324:free",
     });

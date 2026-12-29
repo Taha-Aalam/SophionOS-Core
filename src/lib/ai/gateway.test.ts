@@ -23,6 +23,8 @@ const mockMarkInvalid = vi.mocked(
 );
 
 const credential = {
+  id: "original",
+  updatedAt: "2026-01-01T00:00:00Z",
   provider: "openrouter" as const,
   apiKey: "sk-or-real",
   baseUrl: null,
@@ -147,7 +149,7 @@ describe("generateCompletion", () => {
     expect(mockMarkInvalid).toHaveBeenCalledWith(
       "user_1",
       "openrouter",
-      expect.anything(),
+      expect.objectContaining({ id: credential.id, updatedAt: credential.updatedAt }),
     );
   });
 
