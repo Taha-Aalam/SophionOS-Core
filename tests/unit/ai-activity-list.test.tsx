@@ -24,6 +24,7 @@ it("keeps filtered rows and pagination when a previous request finishes last", a
   render(<QueryProvider><AiActivityList /></QueryProvider>);
   fireEvent.change(screen.getByLabelText("Filter"), { target: { value: "security" } });
   await screen.findByText(/new rows/);
+  expect(vi.mocked(fetch).mock.calls[1][0]).toContain("eventType=security");
   await act(async () => old.resolve(response("old rows", 5)));
   expect(screen.queryByText(/old rows/)).toBeNull();
   expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
