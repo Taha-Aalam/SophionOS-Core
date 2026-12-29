@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, Plus, Users } from "lucide-react";
+import { ChevronRightIcon, Plus, Users } from "lucide-react";
 
 import { ContactCard } from "@/components/entities/contact-card";
 import { EmptyState } from "@/components/views/empty-state";
@@ -40,31 +40,25 @@ function CollapsibleContactSection({
 
   return (
     <div className="mb-6">
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={isOpen}
-        className="group mb-3 flex w-full items-center gap-2 cursor-pointer"
-        onClick={() => setIsOpen((open) => !open)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            setIsOpen((open) => !open);
-          }
-        }}
-      >
-        {isOpen ? <ChevronDownIcon className="size-4 text-muted-foreground" /> : <ChevronRightIcon className="size-4 text-muted-foreground" />}
-        <h3 className="font-semibold">{section.label}</h3>
-        <Badge variant="secondary">{section.contacts.length}</Badge>
+      <div className="group mb-3 flex w-full items-center gap-2">
+        <h3 className="min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen((open) => !open)}
+            className="group/disclosure flex cursor-pointer items-center gap-2 text-start w-full"
+          >
+            <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+            <span className="font-semibold">{section.label} </span>
+            <Badge variant="secondary">{section.contacts.length}</Badge>
+          </button>
+        </h3>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="ml-auto opacity-0 transition-opacity group-hover:opacity-100"
-          onClick={(event) => {
-            event.stopPropagation();
-            onCreateInSection(section);
-          }}
+          className="ml-auto opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+          onClick={() => onCreateInSection(section)}
           title={section.createLabel}
         >
           <Plus className="size-4" />

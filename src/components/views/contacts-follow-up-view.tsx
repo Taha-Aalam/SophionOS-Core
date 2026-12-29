@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, Bell } from "lucide-react";
+import { ChevronRightIcon, Bell } from "lucide-react";
 
 import { ContactCard } from "@/components/entities/contact-card";
 import { EmptyState } from "@/components/views/empty-state";
@@ -46,24 +46,13 @@ function CollapsibleFollowUpSection({
 
   return (
     <div className="mb-6">
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         aria-expanded={isOpen}
-        className="mb-3 flex w-full cursor-pointer items-center gap-2"
-        onClick={() => setIsOpen((o) => !o)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setIsOpen((o) => !o);
-          }
-        }}
+        onClick={() => setIsOpen((open) => !open)}
+        className="group/disclosure flex cursor-pointer items-center gap-2 text-start mb-3 w-full"
       >
-        <span className="text-muted-foreground">
-          {isOpen
-            ? <ChevronDownIcon className="size-4" />
-            : <ChevronRightIcon className="size-4" />}
-        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
         <Badge className={cn("text-xs font-medium", SECTION_BADGE_CLASSES[section.key])}>
           {section.label}
         </Badge>
@@ -71,7 +60,7 @@ function CollapsibleFollowUpSection({
           ({section.contacts.length}{" "}
           {section.contacts.length === 1 ? "contact" : "contacts"})
         </span>
-      </div>
+      </button>
 
       {isOpen && (
         <div className={cardGrid}>

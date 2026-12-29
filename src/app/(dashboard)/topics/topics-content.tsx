@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import { useMemo, useState } from "react";
-import { Tag, FilePlus, Heart, Globe, Map as MapIcon, LayoutGrid, Archive, CircleDot, CircleOff, ChevronDownIcon, ChevronRightIcon, Plus } from "lucide-react";
+import { Tag, FilePlus, Heart, Globe, Map as MapIcon, LayoutGrid, Archive, CircleDot, CircleOff, ChevronRightIcon, Plus } from "lucide-react";
 import { LayersIcon } from "@/components/icons";
 
 import { EmptyState } from "@/components/views/empty-state";
@@ -80,41 +80,32 @@ function CollapsibleTopicGroup({
 
   return (
     <div className="mb-6">
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => setIsOpen(!isOpen)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setIsOpen(!isOpen);
-          }
-        }}
-        className="w-full flex items-center gap-2 mb-3 group cursor-pointer"
-      >
-        <span className="text-muted-foreground">
-          {isOpen ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />}
-        </span>
-        {areaIcon ? (
-          <span className="text-base leading-none">{areaIcon}</span>
-        ) : (
-          <MapIcon className="size-4 text-muted-foreground" />
-        )}
-        <Badge variant="outline" className="text-xs font-medium">
-          {areaName}
-        </Badge>
-        <span className="text-sm text-muted-foreground">
-          ({areaTopics.length} {areaTopics.length === 1 ? "topic" : "topics"})
-        </span>
+      <div className="group mb-3 flex w-full items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((open) => !open)}
+          className="group/disclosure flex cursor-pointer items-center gap-2 text-start min-w-0 flex-1"
+        >
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90" />
+          {areaIcon ? (
+            <span className="text-base leading-none">{areaIcon}</span>
+          ) : (
+            <MapIcon className="size-4 text-muted-foreground" />
+          )}
+          <Badge variant="outline" className="text-xs font-medium">
+            {areaName}
+          </Badge>
+          <span className="text-sm text-muted-foreground">
+            ({areaTopics.length} {areaTopics.length === 1 ? "topic" : "topics"})
+          </span>
+        </button>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCreateNew(areaId);
-          }}
+          className="ml-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+          onClick={() => onCreateNew(areaId)}
           title={t("topicsContent.createTopicInV0", { v0: areaName })}
         >
           <Plus className="size-4" />
