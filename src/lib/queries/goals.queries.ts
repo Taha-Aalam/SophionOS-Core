@@ -49,84 +49,6 @@ async function hydrateGoalAreaLinks(
   }));
 }
 
-async function hydrateGoalRollupCounts(
-  supabase: SupabaseClient,
-  goals: GoalLike[],
-): Promise<Array<GoalLike & { noteCount: number; projectCount: number; resourceCount: number; taskCount: number }>> {
-  if (goals.length === 0) {
-    return [];
-  }
-
-  const goalIds = goals.map((goal) => goal.id);
-  const [projectLinks, taskLinks, noteLinks, resourceLinks] = await Promise.all([
-    supabase
-      .from("goal_projects")
-      .select("goal_id, project:projects(status, is_archived)")
-      .in("goal_id", goalIds)
-      .then((result) => result.data ?? []),
-    supabase
-      .from("goal_tasks")
-      .select("goal_id, task:tasks(is_completed, is_archived)")
-      .in("goal_id", goalIds)
-      .then((result) => result.data ?? []),
-    supabase
-      .from("goal_notes")
-      .select("goal_id, note:notes(status, is_archived)")
-      .in("goal_id", goalIds)
-      .then((result) => result.data ?? []),
-    supabase
-      .from("goal_resources")
-      .select("goal_id, resource:resources(status, is_archived)")
-      .in("goal_id", goalIds)
-      .then((result) => result.data ?? []),
-  ]);
-
-  const countFor = (
-    links: Array<{ goal_id: string } & Record<string, unknown>>,
-    goalId: string,
-    entityKey: string,
-    predicate: (entity: Record<string, unknown>) => boolean,
-  ) =>
-    links
-      .filter((link) => link.goal_id === goalId)
-      .map((link) => {
-        const entity = Array.isArray(link[entityKey])
-          ? (link[entityKey] as Record<string, unknown>[])[0]
-          : (link[entityKey] as Record<string, unknown> | undefined);
-        return entity;
-      })
-      .filter((entity): entity is Record<string, unknown> => Boolean(entity))
-      .filter(predicate).length;
-
-  return goals.map((goal) => ({
-    ...goal,
-    projectCount: countFor(
-      projectLinks as Array<{ goal_id: string } & Record<string, unknown>>,
-      goal.id,
-      "project",
-      (entity) => !entity.is_archived && entity.status !== "completed",
-    ),
-    taskCount: countFor(
-      taskLinks as Array<{ goal_id: string } & Record<string, unknown>>,
-      goal.id,
-      "task",
-      (entity) => !entity.is_archived && !entity.is_completed,
-    ),
-    noteCount: countFor(
-      noteLinks as Array<{ goal_id: string } & Record<string, unknown>>,
-      goal.id,
-      "note",
-      (entity) => !entity.is_archived && entity.status !== "archive" && entity.status !== "completed",
-    ),
-    resourceCount: countFor(
-      resourceLinks as Array<{ goal_id: string } & Record<string, unknown>>,
-      goal.id,
-      "resource",
-      (entity) => !entity.is_archived && entity.status !== "completed",
-    ),
-  }));
-}
-
 export async function serverFetchGoals(
   supabase: SupabaseClient,
   userId: string,
@@ -161,18 +83,17 @@ export async function serverFetchGoals(
 
   const rawGoals = (data ?? []) as GoalLike[];
 
-  const [goalsWithAreas, goalsWithProgress, goalsWithRollups] = await Promise.all([
+  const [goalsWithAreas, goalsWithProgress] = await Promise.all([
     hydrateGoalAreaLinks(supabase, rawGoals),
-    hydrateGoalProgress(rawGoals, supabase),
-    hydrateGoalRollupCounts(supabase, rawGoals),
+    hydrateGoalProgress(rawGoals, supabase, true),
   ]);
 
   return goalsWithAreas.map((goal, index) => ({
     ...goal,
     progress: goalsWithProgress[index]?.progress ?? goal.progress,
-    projectCount: goalsWithRollups[index]?.projectCount ?? 0,
-    taskCount: goalsWithRollups[index]?.taskCount ?? 0,
-    noteCount: goalsWithRollups[index]?.noteCount ?? 0,
-    resourceCount: goalsWithRollups[index]?.resourceCount ?? 0,
+    projectCount: goalsWithProgress[index]?.projectCount ?? 0,
+    taskCount: goalsWithProgress[index]?.taskCount ?? 0,
+    noteCount: goalsWithProgress[index]?.noteCount ?? 0,
+    resourceCount: goalsWithProgress[index]?.resourceCount ?? 0,
   }));
 }

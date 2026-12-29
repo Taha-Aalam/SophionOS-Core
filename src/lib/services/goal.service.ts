@@ -139,7 +139,11 @@ async function hydrateGoalAreaLinks(goals: Goal[], sb: SupabaseClient): Promise<
   }));
 }
 
-export async function hydrateGoalProgress<T extends Pick<Goal, "id" | "is_completed" | "progress">>(goals: T[], sb: SupabaseClient): Promise<T[]> {
+export async function hydrateGoalProgress<T extends Pick<Goal, "id" | "is_completed" | "progress">>(
+  goals: T[],
+  sb: SupabaseClient,
+  includeCounts = false,
+): Promise<Array<T & Pick<Goal, "projectCount" | "taskCount" | "noteCount" | "resourceCount">>> {
   if (goals.length === 0) {
     return goals;
   }
@@ -247,15 +251,23 @@ export async function hydrateGoalProgress<T extends Pick<Goal, "id" | "is_comple
 
   const items = await loadProjectItems(sb, allGoalProjectIds);
 
-  return goals.map(goal => ({
-    ...goal,
-    progress: goalProgress(
-      goal, items, projectsByGoalId.get(goal.id) ?? [],
-      tasksByGoalId.get(goal.id) ?? [],
-      notesByGoalId.get(goal.id) ?? [],
-      resourcesByGoalId.get(goal.id) ?? [],
-    ),
-  }));
+  return goals.map(goal => {
+    const projects = projectsByGoalId.get(goal.id) ?? [];
+    const tasks = tasksByGoalId.get(goal.id) ?? [];
+    const notes = notesByGoalId.get(goal.id) ?? [];
+    const resources = resourcesByGoalId.get(goal.id) ?? [];
+    return {
+      ...goal,
+      progress: goalProgress(goal, items, projects, tasks, notes, resources),
+      // Count direct links even when progress folds a child into its project.
+      ...(includeCounts && {
+        projectCount: projects.filter(p => !p.is_archived && p.status !== "completed").length,
+        taskCount: tasks.filter(t => !t.is_archived && !t.is_completed).length,
+        noteCount: notes.filter(n => !n.is_archived && n.status !== "archive" && n.status !== "completed").length,
+        resourceCount: resources.filter(r => !r.is_archived && r.status !== "completed").length,
+      }),
+    };
+  });
 }
 
 export interface GoalProgressSummaryRow {
