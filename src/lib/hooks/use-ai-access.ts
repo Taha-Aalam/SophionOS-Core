@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiAccessSettings } from "@/lib/api/ai-access-policy";
 import type { ApiKeyRecord } from "@/lib/api/api-key-service";
 
@@ -29,15 +29,18 @@ export function useAiAccess() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++latest.current;
+    setLoading(true);
     setError(null);
     try {
       const next = await apiFetch<AiAccessState>("/api/v1/user/ai-access");
-      setData(next);
+      if (request === latest.current) setData(next);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load AI access");
+      if (request === latest.current) setError(err instanceof Error ? err.message : "Failed to load AI access");
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, []);
 
@@ -46,6 +49,10 @@ export function useAiAccess() {
     void refresh();
   }, [refresh]);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  const setKeys = useCallback((update: (keys: ApiKeyRecord[]) => ApiKeyRecord[]) => {
+    setData((prev) => prev && { ...prev, keys: update(prev.keys) });
+  }, []);
 
   const patchSettings = useCallback(
     async (patch: Partial<AiAccessSettings>) => {
@@ -88,6 +95,7 @@ export function useAiAccess() {
     loading,
     error,
     refresh,
+    setKeys,
     patchSettings,
     disableAll,
   };

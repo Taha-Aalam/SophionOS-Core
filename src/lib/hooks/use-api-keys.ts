@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import type { ApiKeyRecord } from "@/lib/api/api-key-service";
 
 async function apiFetch<T>(input: string, init?: RequestInit): Promise<T> {
@@ -25,42 +25,20 @@ export interface CreateApiKeyPayload {
   expires_at?: string | null;
 }
 
-export function useApiKeys() {
-  const [keys, setKeys] = useState<ApiKeyRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    setError(null);
-    try {
-      const data = await apiFetch<ApiKeyRecord[]>("/api/v1/user/api-keys");
-      setKeys(data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load API keys");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- mount fetch */
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-
+export function useApiKeys(setKeys: (update: (keys: ApiKeyRecord[]) => ApiKeyRecord[]) => void) {
   const createKey = useCallback(async (payload: CreateApiKeyPayload) => {
     const data = await apiFetch<{ key: string; record: ApiKeyRecord }>(
       "/api/v1/user/api-keys",
-      { method: "POST", body: JSON.stringify(payload) },
+      { method: "POST", body: JSON.stringify(payload), signal: AbortSignal.timeout(30_000) },
     );
     setKeys((prev) => [data.record, ...prev.filter((k) => k.id !== data.record.id)]);
     return data;
-  }, []);
+  }, [setKeys]);
 
   const revokeKey = useCallback(async (id: string) => {
     await apiFetch(`/api/v1/user/api-keys/${id}`, { method: "DELETE" });
     setKeys((prev) => prev.filter((k) => k.id !== id));
-  }, []);
+  }, [setKeys]);
 
   const updateKey = useCallback(
     async (
@@ -79,14 +57,10 @@ export function useApiKeys() {
       setKeys((prev) => prev.map((k) => (k.id === id ? record : k)));
       return record;
     },
-    [],
+    [setKeys],
   );
 
   return {
-    keys,
-    loading,
-    error,
-    refresh,
     createKey,
     revokeKey,
     updateKey,

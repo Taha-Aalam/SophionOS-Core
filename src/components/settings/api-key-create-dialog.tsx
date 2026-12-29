@@ -42,18 +42,19 @@ export function ApiKeyCreateDialog({
   const [accessMode, setAccessMode] = useState<
     "read_only" | "write_limited" | "write_enabled"
   >("read_only");
-  const [creating, setCreating] = useState(false);
-  const [revealedKey, setRevealedKey] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [phase, setPhase] = useState<"editing" | "creating" | { key: string; copied: boolean }>("editing");
+  const creating = phase === "creating";
+  const revealedKey = typeof phase === "object" ? phase.key : null;
+  const copied = typeof phase === "object" && phase.copied;
 
-  function reset() {
+  function close() {
+    if (creating) return;
     setName("");
     setClientName("");
     setClientType("mcp");
     setAccessMode("read_only");
-    setRevealedKey(null);
-    setCopied(false);
-    setCreating(false);
+    setPhase("editing");
+    onOpenChange(false);
   }
 
   async function handleCreate() {
@@ -62,7 +63,7 @@ export function ApiKeyCreateDialog({
       toast.error(t("apiKeyCreateDialog.giveTheKeyALabelForExampleCursorOnMacbookP"));
       return;
     }
-    setCreating(true);
+    setPhase("creating");
     try {
       const result = await onCreated({
         name: label,
@@ -70,12 +71,11 @@ export function ApiKeyCreateDialog({
         client_name: clientName.trim() || undefined,
         access_mode: accessMode,
       });
-      setRevealedKey(result.key);
+      setPhase({ key: result.key, copied: false });
       toast.success(t("apiKeyCreateDialog.apiKeyCreatedCopyItNowItWontBeShownAgain"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("apiKeyCreateDialog.failedToCreateKey"));
-    } finally {
-      setCreating(false);
+      setPhase("editing");
     }
   }
 
@@ -83,7 +83,7 @@ export function ApiKeyCreateDialog({
     if (!revealedKey) return;
     try {
       await navigator.clipboard.writeText(revealedKey);
-      setCopied(true);
+      setPhase((current) => current === phase ? { key: revealedKey, copied: true } : current);
       toast.success(t("apiKeyCreateDialog.copiedToClipboard"));
     } catch {
       toast.error(t("apiKeyCreateDialog.couldNotCopySelectAndCopyManually"));
@@ -94,11 +94,10 @@ export function ApiKeyCreateDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
+        if (!next) close();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent showCloseButton={!creating} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {revealedKey ? t("apiKeyCreateDialog.copyYourApiKey") : t("apiKeyCreateDialog.createApiKey")}
@@ -128,7 +127,7 @@ export function ApiKeyCreateDialog({
             </Button>
           </div>
         ) : (
-          <div className="space-y-3">
+          <fieldset disabled={creating} className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="key-label">{t("apiKeyCreateDialog.label")}</Label>
               <Input
@@ -186,17 +185,14 @@ export function ApiKeyCreateDialog({
                 {t("apiKeyCreateDialog.readonlyCanQueryDataCreateupdateCannotArch")}
               </p>
             </div>
-          </div>
+          </fieldset>
         )}
 
         <DialogFooter>
           {revealedKey ? (
             <Button
               type="button"
-              onClick={() => {
-                reset();
-                onOpenChange(false);
-              }}
+              onClick={close}
             >
               {t("apiKeyCreateDialog.done")}
             </Button>
@@ -205,7 +201,8 @@ export function ApiKeyCreateDialog({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => onOpenChange(false)}
+                disabled={creating}
+                onClick={close}
               >
                 {t("action.cancel")}
               </Button>
