@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { noteService } from "@/lib/services/note.service";
@@ -39,93 +39,66 @@ export function InboxBackfillProvider({ children }: InboxBackfillProviderProps) 
   const { user } = useAuth();
   const userId = user?.id;
   const queryClient = useQueryClient();
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlightRef = useRef<Promise<unknown> | null>(null);
 
-  // Stable references so the mutation-cache subscription can read them
-  // without re-subscribing on every render. The refs themselves hold
-  // the latest snapshots; sync is done in effects (not in render) to
-  // satisfy `react-hooks/refs`. `useEffectEvent` then gives effect
-  // bodies a stable identity that always reads the freshest value.
-  const userIdRef = useRef<string | undefined>(userId);
-  const queryClientRef = useRef(queryClient);
   useEffect(() => {
-    userIdRef.current = userId;
-  }, [userId]);
-  useEffect(() => {
-    queryClientRef.current = queryClient;
-  }, [queryClient]);
+    if (!userId) return;
+    const uid = userId;
+    const flag = SESSION_FLAG + ":" + uid;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let phase: "idle" | "running" | "queued" | "disposed" = "idle";
 
-  // `useEffectEvent` wraps `runBackfill` so it can be called from
-  // effect bodies (and event handlers in effects) without re-firing
-  // those effects when `runBackfill` would otherwise be a fresh
-  // closure on every render.
-  const runBackfill = useEffectEvent(async () => {
-    const uid = userIdRef.current;
-    if (!uid) return;
-    if (inFlightRef.current) return inFlightRef.current;
+    async function run() {
+      if (phase === "disposed") return;
+      if (phase !== "idle") {
+        phase = "queued";
+        return;
+      }
+      phase = "running";
+      const results = await Promise.allSettled([
+        taskService.backfillStaleStatuses(uid),
+        projectService.backfillStaleStatuses(uid),
+        noteService.backfillStaleStatuses(uid),
+        resourceService.backfillStaleStatuses(uid),
+      ]);
+      finish(results);
+    }
 
-    inFlightRef.current = Promise.all([
-      taskService.backfillStaleStatuses(uid),
-      projectService.backfillStaleStatuses(uid),
-      noteService.backfillStaleStatuses(uid),
-      resourceService.backfillStaleStatuses(uid),
-    ])
-      .then((counts) => {
-        const total = counts.reduce((sum, c) => sum + c, 0);
-        if (total > 0) {
-          for (const key of ENTITY_QUERY_KEYS) {
-            queryClientRef.current.invalidateQueries({ queryKey: [key] });
-          }
+    function finish(results: PromiseSettledResult<number>[]) {
+      if (phase === "disposed") return;
+      if (results.some(r => r.status === "fulfilled" && r.value > 0)) {
+        for (const key of ENTITY_QUERY_KEYS) {
+          void queryClient.invalidateQueries({ queryKey: [key] });
         }
-      })
-      .finally(() => {
-        inFlightRef.current = null;
-      });
+      }
+      try {
+        if (results.some(r => r.status === "rejected")) window.sessionStorage.removeItem(flag);
+        else window.sessionStorage.setItem(flag, "1");
+      } catch {
+        // A blocked cache must not prevent the queued pass.
+      }
 
-    return inFlightRef.current;
-  });
+      const queued = phase === "queued";
+      phase = "idle";
+      if (queued) void run();
+    }
 
-  // ── On mount: one-shot per session.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!userId) return;
-    if (window.sessionStorage.getItem(SESSION_FLAG)) return;
-    window.sessionStorage.setItem(SESSION_FLAG, "1");
-    void runBackfill().catch(() => {
-      window.sessionStorage.removeItem(SESSION_FLAG);
-    });
-    // We intentionally omit `runBackfill` from deps; it is stable
-    // because it is a `useEffectEvent` callback.
-  }, [userId]);
-
-  // ── Subscribe to the mutation cache: run on any successful mutation.
-  useEffect(() => {
-    if (!userId) return;
-    const cache = queryClient.getMutationCache();
-    const unsubscribe = cache.subscribe((event) => {
-      if (event.type !== "updated") return;
-      const mutation = event.mutation;
-      // Only react to fully-settled successes.
-      if (mutation.state.status !== "success") return;
-      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = setTimeout(() => {
-        void runBackfill().catch(() => {
-          // Best-effort: a failed mutation-triggered pass is retried on
-          // the next mutation. No session-flag reset because the on-mount
-          // sweep already ran (or is queued).
-        });
-      }, MUTATION_DEBOUNCE_MS);
+    let cached = false;
+    try {
+      cached = !!window.sessionStorage.getItem(flag);
+    } catch {
+      // Storage is optional. Run on each mount if it is unavailable.
+    }
+    if (!cached) void run();
+    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      clearTimeout(timer);
+      timer = setTimeout(run, MUTATION_DEBOUNCE_MS);
     });
     return () => {
+      phase = "disposed";
       unsubscribe();
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-        debounceTimerRef.current = null;
-      }
+      clearTimeout(timer);
     };
-    // `runBackfill` is stable (useEffectEvent), so it is safe to omit
-    // from deps.
   }, [userId, queryClient]);
 
   return <>{children}</>;
