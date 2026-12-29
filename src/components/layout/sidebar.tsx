@@ -107,7 +107,9 @@ function NavLink({
 export function Sidebar() {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
-  const { isDesktopSidebarOpen, toggleDesktopSidebar, openCommandPalette } = useUIStore();
+  const isDesktopSidebarOpen = useUIStore((s) => s.isDesktopSidebarOpen);
+  const toggleDesktopSidebar = useUIStore((s) => s.toggleDesktopSidebar);
+  const openCommandPalette = useUIStore((s) => s.openCommandPalette);
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
 
@@ -145,8 +147,9 @@ export function Sidebar() {
     const el = navRef.current;
     if (!el) return;
     const maxScrollTop = el.scrollHeight - el.clientHeight;
-    const canScrollUp = el.scrollTop > 1;
-    const canScrollDown = maxScrollTop - el.scrollTop > 1;
+    const top = el.scrollTop;
+    const canScrollUp = top > 1;
+    const canScrollDown = maxScrollTop - top > 1;
     setNavScroll((prev) =>
       prev.canScrollUp === canScrollUp && prev.canScrollDown === canScrollDown
         ? prev
@@ -155,6 +158,7 @@ export function Sidebar() {
   }, []);
 
   useEffect(() => {
+    if (isDesktopSidebarOpen) return;
     const el = navRef.current;
     if (!el) return;
     // Re-measure after layout, and whenever the rail flips between expanded /
@@ -343,7 +347,7 @@ export function Sidebar() {
         <nav
           ref={navRef}
           data-slot="sidebar-nav"
-          onScroll={syncNavScroll}
+          onScroll={isDesktopSidebarOpen ? undefined : syncNavScroll}
           onFocus={handleNavFocus}
           className={cn(
             "flex-1 overflow-y-auto overscroll-contain px-2 py-3",

@@ -10,7 +10,8 @@ class ResizeObserverMock {
 // @ts-expect-error - jsdom global stub
 globalThis.ResizeObserver = ResizeObserverMock;
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -257,4 +258,23 @@ describe("collapsed rail — keyboard reachability", () => {
     expect(nav.contains(contacts)).toBe(true);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
   });
+});
+
+it("skips layout reads while expanded and ignores unrelated store updates", () => {
+  useUIStore.setState({ isDesktopSidebarOpen: true, commandPaletteOpen: false });
+  const commits = vi.fn();
+  render(<Profiler id="sidebar" onRender={commits}><Sidebar /></Profiler>);
+  commits.mockClear();
+  const nav = getNav();
+  const height = vi.spyOn(nav, "scrollHeight", "get").mockReturnValue(900);
+  for (let i = 0; i < 10; i++) {
+    fireEvent.scroll(nav);
+    act(() => useUIStore.getState().toggleCommandPalette());
+  }
+  expect(height).not.toHaveBeenCalled();
+  expect(commits).not.toHaveBeenCalled();
+
+  act(() => useUIStore.getState().toggleDesktopSidebar());
+  fireEvent.scroll(nav);
+  expect(screen.getByRole("button", { name: "More options" })).toBeInTheDocument();
 });
