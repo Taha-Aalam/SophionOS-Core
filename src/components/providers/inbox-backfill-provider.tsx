@@ -65,13 +65,15 @@ export function InboxBackfillProvider({ children }: InboxBackfillProviderProps) 
 
     function finish(results: PromiseSettledResult<number>[]) {
       if (phase === "disposed") return;
-      if (results.some(r => r.status === "fulfilled" && r.value > 0)) {
+      // A failed service may have committed an earlier batch.
+      const failed = results.some(r => r.status === "rejected");
+      if (failed || results.some(r => r.status === "fulfilled" && r.value > 0)) {
         for (const key of ENTITY_QUERY_KEYS) {
           void queryClient.invalidateQueries({ queryKey: [key] });
         }
       }
       try {
-        if (results.some(r => r.status === "rejected")) window.sessionStorage.removeItem(flag);
+        if (failed) window.sessionStorage.removeItem(flag);
         else window.sessionStorage.setItem(flag, "1");
       } catch {
         // A blocked cache must not prevent the queued pass.
@@ -91,6 +93,7 @@ export function InboxBackfillProvider({ children }: InboxBackfillProviderProps) 
     if (!cached) void run();
     const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
       if (event.type !== "updated" || event.action.type !== "success") return;
+      if (phase === "queued") return;
       clearTimeout(timer);
       timer = setTimeout(run, MUTATION_DEBOUNCE_MS);
     });

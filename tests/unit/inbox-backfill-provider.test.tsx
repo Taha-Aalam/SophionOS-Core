@@ -95,9 +95,12 @@ it("queues a trailing sweep for writes during a slow run and refreshes partial s
     await client.getMutationCache().build(client, { mutationFn: async () => 1 }).execute(undefined);
     await vi.advanceTimersByTimeAsync(1000);
     expect(taskBackfill).toHaveBeenCalledTimes(1);
-    pending.resolve(1);
+    // A second write before the queued pass starts needs no third pass.
+    await client.getMutationCache().build(client, { mutationFn: async () => 2 }).execute(undefined);
+    // A rejected service can have committed earlier batches.
+    pending.resolve(0);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(taskBackfill).toHaveBeenCalledTimes(2);
+    expect.soft(taskBackfill).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tasks"] });
   } finally {
     view.unmount();
