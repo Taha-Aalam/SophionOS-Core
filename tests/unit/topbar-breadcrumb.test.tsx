@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { QueryProvider } from "@/components/providers/query-provider";
 import { Topbar } from "@/components/layout/topbar";
+import { QueryProvider } from "@/components/providers/query-provider";
 
 const mockUsePathname = vi.fn();
 const mockUseGoalsData = vi.fn();
