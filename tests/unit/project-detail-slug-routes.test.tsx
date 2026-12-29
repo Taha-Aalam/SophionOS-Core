@@ -11,10 +11,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-vi.mock("@/lib/stores/ui.store", () => ({
-  useUIStore: () => ({ setPageTitle: vi.fn() }),
-}));
-
 vi.mock("@/lib/hooks/use-projects", () => ({
   useProject: (id: string) => {
     capturedHookArgs["useProject"] = [id];

@@ -17,7 +17,7 @@ const isUUID = (value: string) => UUID_RE.test(value);
 function Breadcrumb() {
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
-  const { pageTitle } = useUIStore();
+  const pageTitle = useUIStore((s) => s.pageTitle);
   const { t } = useI18n();
 
   return (
@@ -79,7 +79,7 @@ export function Topbar({
 }: {
   initialSubscription?: SubscriptionSummary | null;
 }) {
-  const { openMobileNav } = useUIStore();
+  const openMobileNav = useUIStore((s) => s.openMobileNav);
   const { t } = useI18n();
 
   return (

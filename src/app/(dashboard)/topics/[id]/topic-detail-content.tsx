@@ -64,7 +64,7 @@ export function TopicDetailContent() {
   const params = useParams();
   const router = useRouter();
   const topicId = params.id as string;
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
 
   const [isPropertiesOpen, setIsPropertiesOpen] = useState(false);
   const [noteTab, setNoteTab] = useState("all");
@@ -108,11 +108,11 @@ export function TopicDetailContent() {
   useEscapeBack(backHref);
 
   useEffect(() => {
-    if (topic) {
+    if (topic?.name != null) {
       setPageTitle(topic.name);
     }
     return () => setPageTitle("");
-  }, [topic, setPageTitle]);
+  }, [topic?.name, setPageTitle]);
 
   const handleToggleFavorite = () => {
     if (!topic) return;

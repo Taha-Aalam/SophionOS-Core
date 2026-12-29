@@ -96,7 +96,7 @@ export function NoteDetailContent() {
   const params = useParams();
   const router = useRouter();
   const noteId = params.id as string;
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
 
   const searchParams = useSearchParams();
   const noteBackHref = popReturnToHref(searchParams, "/notes");

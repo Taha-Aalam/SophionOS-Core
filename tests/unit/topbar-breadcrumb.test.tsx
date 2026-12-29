@@ -24,8 +24,7 @@ vi.mock("@/components/providers/auth-provider", () => ({
 }));
 
 vi.mock("@/lib/stores/ui.store", () => ({
-  useUIStore: () => ({
-    openMobileNav: vi.fn(),
+  useUIStore: (select: (state: { pageTitle: string | null }) => unknown) => select({
     pageTitle: mockUseUIStorePageTitle(),
   }),
 }));

@@ -174,7 +174,7 @@ export function GoalDetailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const goalId = params.id as string;
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
   const currentPagePath = `/goals/${goalId}`;
 
   // UI state
@@ -433,11 +433,11 @@ export function GoalDetailContent() {
 
   // Sync page title with goal name
   useEffect(() => {
-    if (goal) {
+    if (goal?.name != null) {
       setPageTitle(goal.name);
     }
     return () => setPageTitle("");
-  }, [goal, setPageTitle]);
+  }, [goal?.name, setPageTitle]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

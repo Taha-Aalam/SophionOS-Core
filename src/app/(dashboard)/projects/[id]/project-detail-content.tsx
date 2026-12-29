@@ -125,7 +125,7 @@ export function ProjectDetailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const projectIdentifier = params.id as string;
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
   const backHref = popReturnToHref(searchParams, "/projects");
   useEscapeBack(backHref);
   const returnToChain = buildReturnToChain(searchParams);
@@ -218,12 +218,12 @@ export function ProjectDetailContent() {
   const permanentDeleteTask = usePermanentDeleteTask();
 
   useEffect(() => {
-    if (project) {
+    if (project?.name != null) {
       setPageTitle(project.name);
     }
 
     return () => setPageTitle("");
-  }, [project, setPageTitle]);
+  }, [project?.name, setPageTitle]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
