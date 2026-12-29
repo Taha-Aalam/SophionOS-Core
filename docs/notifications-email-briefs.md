@@ -69,7 +69,9 @@ WHERE jobname = 'sophionos-brief-email-dispatch'
 ```
 
 If there is exactly one matching hourly job and no notification settings,
-the operator can pause it after review. This leaves existing history intact.
+record its `jobid` for both operations. Replace `NULL` in each statement with
+that same numeric ID after review. Leaving it unset changes nothing. The pause
+preserves existing history.
 
 ```sql
 SELECT cron.alter_job(jobid, active := false)
@@ -77,6 +79,7 @@ FROM cron.job
 WHERE jobname = 'sophionos-brief-email-dispatch'
   AND database = current_database()
   AND command = 'SELECT public.invoke_brief_email_cron();'
+  AND jobid = NULL::bigint  -- replace NULL with the reviewed job ID
   AND schedule = '0 * * * *' AND active
   AND NOT EXISTS (SELECT 1 FROM public.user_settings WHERE key = 'notifications');
 ```
@@ -92,6 +95,7 @@ FROM cron.job
 WHERE jobname = 'sophionos-brief-email-dispatch'
   AND database = current_database()
   AND command = 'SELECT public.invoke_brief_email_cron();'
+  AND jobid = NULL::bigint  -- replace NULL with the reviewed job ID
   AND schedule = '0 * * * *' AND NOT active;
 ```
 
