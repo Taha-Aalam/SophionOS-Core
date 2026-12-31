@@ -28,7 +28,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@hello-pangea/dnd": "^18.0.1",
     "@supabase/supabase-js": "^2.121.0",
-    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-query": "^5.109.0",
     "@tiptap/extension-link": "^3.35.3",
     "@tiptap/extension-placeholder": "^3.35.3",
     "@tiptap/react": "^3.35.3",
@@ -38,7 +38,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
@@ -46,13 +46,13 @@
     "react-day-picker": "^10.0.3",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.94.0",
-    "resend": "^6.50.0",
+    "resend": "^6.51.2",
     "shadcn": "^4.24.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tw-animate-css": "^1.5.0",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@next/bundle-analyzer": "^16.5.2",
