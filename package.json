@@ -69,7 +69,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
-    "supabase": "^3.6.0",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4",
     "tsx": "4.23.16",
     "typescript": "^6",
