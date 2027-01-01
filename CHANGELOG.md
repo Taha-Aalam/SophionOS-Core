@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Raised the `ws` and `minimatch` override floors again to clear a new batch of
+  audit findings, all dev-only: `ws` ≥8.23.4 (GHSA-rx28-c24h-x234,
+  GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 — via
+  `@next/bundle-analyzer` > webpack-bundle-analyzer) and `minimatch` ≥11.0.25
+  (GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g, GHSA-x3pc-7mcg-p4r2,
+  GHSA-49wm-jrhm-7jr8, GHSA-2mvf-44v5-7m6v — via eslint and shadcn's
+  ts-morph). Bumping minimatch also lifts its
+  `@isaacs/nonrecursive-glob-match` dependency to 1.1.15 (patched in 1.1.11),
+  and collapses the three previously coexisting minimatch versions into one.
+  Both overrides remain bounded at the major lines already validated in the
+  tree. `pnpm audit` is clean.
+
 - Raised two transitive-dependency override floors to clear the remaining audit
   findings: `minimatch` ≥11.0.8 (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4,
   GHSA-hqmv-qgp3-jx75 — dev-only, via eslint and shadcn's ts-morph) and `ws`
