@@ -11,6 +11,12 @@ vi.mock('../../src/lib/supabase/client', () => {
   };
 });
 
+function futureDate(daysAhead: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysAhead);
+  return date.toISOString().slice(0, 10);
+}
+
 describe('taskService', () => {
   const userId = 'user-123';
   const taskId = 'task-123';
@@ -180,11 +186,12 @@ describe('taskService', () => {
   });
 
   it('creates a task and links selected goals', async () => {
+    const dueDate = futureDate(30);
     const input = {
       name: 'Task with goals',
       priority: PRIORITY.HIGH,
       goal_ids: [goalA, goalB],
-      due_date: '2026-12-31',
+      due_date: dueDate,
     };
     const createdTask = { id: taskId, name: input.name, user_id: userId };
 
@@ -457,10 +464,11 @@ describe('taskService', () => {
       .mockImplementationOnce(() => touchClient);
 
     vi.spyOn(taskService, "getById").mockResolvedValueOnce({ ...updatedTask, status: TASK_STATUS.INBOX } as never);
+    const dueDate = futureDate(30);
     const result = await taskService.update(userId, taskId, {
       name: 'Retargeted task',
       goal_ids: [goalB, goalC],
-      due_date: '2026-12-31',
+      due_date: dueDate,
     } as never);
 
     expect(result).toEqual(updatedTask);
@@ -472,7 +480,7 @@ describe('taskService', () => {
     expect(updateClient.update).toHaveBeenCalledWith({
       name: 'Retargeted task',
       status: TASK_STATUS.TODO,
-      due_date: '2026-12-31',
+      due_date: dueDate,
     });
     expect(goalSb.insert).toHaveBeenCalledWith([{ goal_id: goalC, task_id: taskId }]);
     expect(relationDeleteClient.in).toHaveBeenCalledWith('goal_id', [goalA]);
