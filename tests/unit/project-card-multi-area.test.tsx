@@ -9,6 +9,15 @@ vi.mock("next/navigation", () => ({
 import { ProjectCard } from "@/components/entities/project-card";
 import type { Project } from "@/lib/types/domain.types";
 
+function localDateFromToday(daysAhead: number): string {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + daysAhead);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
+}
+
 function createProject(overrides: Partial<Project> = {}): Project {
   const now = new Date().toISOString();
   return {
@@ -88,9 +97,10 @@ describe("ProjectCard metadata layout", () => {
   });
 
   it("shows due date on separate row from relationship counts", () => {
+    const daysLeft = 7;
     const html = renderToStaticMarkup(
       <ProjectCard
-        project={createProject({ due_date: "2026-12-31" })}
+        project={createProject({ due_date: localDateFromToday(daysLeft) })}
         rollups={{
           goalCount: 1,
           taskCount: 2,
@@ -101,7 +111,7 @@ describe("ProjectCard metadata layout", () => {
     );
     expect(html).toContain("<svg");
     expect(html).toContain("1");
-    expect(html).toContain("d left");
+    expect(html).toContain(`${daysLeft}d left`);
   });
 
 it("shows all relationship counts even when some are zero", () => {

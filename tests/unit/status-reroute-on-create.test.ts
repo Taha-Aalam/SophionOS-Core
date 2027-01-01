@@ -16,6 +16,12 @@ import {
 
 vi.mock("../../src/lib/supabase/client", () => ({ createClient: vi.fn() }));
 
+function futureDate(daysAhead: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysAhead);
+  return date.toISOString().slice(0, 10);
+}
+
 function makeClient() {
   const calls: Array<{ method: string; args: unknown[] }> = [];
   let listResult: unknown[] | null = null;
@@ -247,7 +253,7 @@ describe("create should override stale status when context empty", () => {
       area_ids: [],
       goal_ids: [],
       project_ids: [],
-      due_date: "2026-12-31",
+      due_date: futureDate(30),
       status: TASK_STATUS.TODO,
       priority: "medium",
       is_archived: false,
@@ -293,7 +299,7 @@ describe("create should override stale status when context empty", () => {
       area_ids: [],
       goal_ids: [],
       project_ids: ["11111111-1111-4111-8111-111111111111"],
-      due_date: "2026-12-31",
+      due_date: futureDate(30),
       status: TASK_STATUS.INBOX,
       priority: "medium",
       is_archived: false,

@@ -55,6 +55,12 @@ const taskId = "22222222-2222-4222-8222-222222222222";
 const noteId = "33333333-3333-4333-8333-333333333333";
 const resourceId = "44444444-4444-4444-8444-444444444444";
 
+function futureDate(daysAhead: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysAhead);
+  return date.toISOString().slice(0, 10);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(createClient).mockReset();
@@ -262,7 +268,7 @@ describe("taskService.create status routing (bug #3, #4, create manual-status)",
       name: "Tidy desk",
       status: TASK_STATUS.TODO,
       area_ids: [areaA],
-      due_date: "2026-12-31",
+      due_date: futureDate(30),
     } as any);
 
     // Has area + due_date => todo is correct, derivation agrees with caller
