@@ -7,7 +7,9 @@
 // next successful fetch. The hook now shares one session-cached value, and a
 // failed fetch never wipes a previously known value.
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useSubscription } from "@/lib/hooks/use-subscription";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -25,9 +27,21 @@ const json = (cohortMember: boolean) =>
     json: async () => ({ data: { tier: "pro", isPaid: true, cohortMember } }),
   }) as Response;
 
-async function freshHook() {
-  vi.resetModules();
-  return (await import("@/lib/hooks/use-subscription")).useSubscription;
+let account: string | null;
+vi.mock("@/components/providers/auth-provider", () => ({
+  useAuth: () => ({ user: account ? { id: account } : null }),
+}));
+
+let client: QueryClient;
+beforeEach(() => {
+  account = "a";
+  client = new QueryClient();
+});
+
+function mount() {
+  return renderHook(useSubscription, {
+    wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
 }
 
 afterEach(() => {
@@ -38,8 +52,22 @@ afterEach(() => {
 
 describe("useSubscription session cache", () => {
 
+  it("never displays a previous account while the next request is pending", async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json(true)).mockReturnValueOnce(pending.promise));
+    const view = mount();
+    await waitFor(() => expect(view.result.current.data?.cohortMember).toBe(true));
+    account = "b";
+    view.rerender();
+    expect(view.result.current.data).toBeNull();
+    await act(async () => pending.resolve(json(false)));
+    await waitFor(() => expect(view.result.current.data?.cohortMember).toBe(false));
+    account = null;
+    view.rerender();
+    expect(view.result.current.data).toBeNull();
+  });
+
   it("keeps the last known value when a later mount's refetch fails", async () => {
-    const useSubscription = await freshHook();
     vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
@@ -49,28 +77,27 @@ describe("useSubscription session cache", () => {
         .mockRejectedValueOnce(new Error("network down")),
     );
 
-    const first = renderHook(() => useSubscription());
-    await act(async () => {});
+    const first = mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(first.result.current.data?.cohortMember).toBe(true);
 
     // TTL expires, then a navigation remounts the hook and the refetch fails.
     vi.advanceTimersByTime(61_000);
     cleanup();
-    const second = renderHook(() => useSubscription());
-    await act(async () => {});
+    const second = mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
     // The failure must not wipe the previously displayed value.
     expect(second.result.current.data?.cohortMember).toBe(true);
   });
 
   it("shares one in-flight request across concurrent mounts", async () => {
-    const useSubscription = await freshHook();
     const pending = deferred<Response>();
     const fetchMock = vi.fn().mockReturnValueOnce(pending.promise);
     vi.stubGlobal("fetch", fetchMock);
 
-    const a = renderHook(() => useSubscription());
-    const b = renderHook(() => useSubscription());
+    const a = mount();
+    const b = mount();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     await act(async () => pending.resolve(json(true)));
@@ -81,7 +108,6 @@ describe("useSubscription session cache", () => {
   });
 
   it("serves cached values within the TTL and refetches after expiry", async () => {
-    const useSubscription = await freshHook();
     vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
@@ -91,32 +117,32 @@ describe("useSubscription session cache", () => {
         .mockResolvedValueOnce(json(false)),
     );
 
-    const first = renderHook(() => useSubscription());
-    await act(async () => {});
+    const first = mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(first.result.current.data?.cohortMember).toBe(true);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
 
     // Remount inside the TTL: cached value, no request.
     cleanup();
-    const second = renderHook(() => useSubscription());
+    const second = mount();
     expect(second.result.current.data?.cohortMember).toBe(true);
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1);
 
     // After the TTL (matches the server-side 60s summary cache): refetch.
     vi.advanceTimersByTime(61_000);
     cleanup();
-    const third = renderHook(() => useSubscription());
+    const third = mount();
     expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
-    await act(async () => {});
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(third.result.current.data?.cohortMember).toBe(false);
   });
 
   it("fails closed to null when the first fetch fails and nothing is known", async () => {
-    const useSubscription = await freshHook();
+    vi.useFakeTimers();
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
 
-    const { result } = renderHook(() => useSubscription());
-    await act(async () => {});
+    const { result } = mount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
     expect(result.current.data).toBeNull();
   });
 });

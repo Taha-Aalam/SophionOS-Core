@@ -60,7 +60,7 @@ export function ProfileDropdown({
   initialSubscription?: SubscriptionSummary | null;
 }) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const { signOut } = useAuth();
+  const { signOut, isInitialUser } = useAuth();
   const { data: liveSubscription } = useSubscription();
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useI18n();
@@ -71,7 +71,7 @@ export function ProfileDropdown({
   // server seed is only the first-paint fallback. Seed-first would pin a
   // stale seed — e.g. one computed during a marketing-site blip — for the
   // whole session even after the client fetch resolves correctly.
-  const subscription = liveSubscription ?? initialSubscription;
+  const subscription = liveSubscription ?? (isInitialUser ? initialSubscription : null);
 
   const tierLabel = subscription ? (TIER_LABELS[subscription.tier] ?? subscription.tier) : undefined;
   const billingEnabled = isFeatureEnabled("sop_cloud");
@@ -126,7 +126,7 @@ export function ProfileDropdown({
                     <span className="truncate text-sm font-medium tracking-tight text-foreground">
                       {displayName}
                     </span>
-                    <CohortMemberBadge variant="pill" seed={initialSubscription} />
+                    <CohortMemberBadge variant="pill" seed={subscription} />
                   </span>
                   {email ? (
                     <span className="max-w-[16rem] truncate text-xs tracking-tight text-muted-foreground">
