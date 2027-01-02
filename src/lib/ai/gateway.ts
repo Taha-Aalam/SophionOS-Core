@@ -135,7 +135,7 @@ export async function generateCompletion(
         await providerCredentialsService.markCredentialInvalid(
           input.userId,
           credential.provider,
-          { supabase },
+          { supabase, id: credential.id, updatedAt: credential.updatedAt },
         );
       } catch {
         // ignored deliberately

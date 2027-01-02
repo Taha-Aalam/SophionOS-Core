@@ -34,6 +34,8 @@ export interface ProviderCredentialMeta {
 }
 
 export interface ActiveCredential {
+  id: string;
+  updatedAt: string;
   provider: ProviderId;
   apiKey: string;
   baseUrl: string | null;
@@ -203,13 +205,16 @@ export const providerCredentialsService = {
   async markCredentialInvalid(
     userId: string,
     provider: ProviderId,
-    options: Pick<ServiceOptions, "supabase">,
+    options: Pick<ServiceOptions, "supabase"> & Pick<ActiveCredential, "id" | "updatedAt">,
   ): Promise<void> {
     const { error } = await options.supabase
       .from("provider_credentials")
       .update({ status: "invalid", updated_at: new Date().toISOString() })
       .eq("user_id", userId)
-      .eq("provider", provider);
+      .eq("provider", provider)
+      // A late auth error belongs only to the version used for this request.
+      .eq("id", options.id)
+      .eq("updated_at", options.updatedAt);
 
     if (error) throw new DatabaseError(error.message);
   },
@@ -221,7 +226,7 @@ export const providerCredentialsService = {
   ): Promise<ActiveCredential | null> {
     let query = options.supabase
       .from("provider_credentials")
-      .select("provider, encrypted_secret, base_url, model")
+      .select("id, updated_at, provider, encrypted_secret, base_url, model")
       .eq("user_id", userId)
       .eq("status", "active");
 
@@ -233,8 +238,10 @@ export const providerCredentialsService = {
 
     if (error) throw new DatabaseError(error.message);
     if (!data) return null;
-    const row = data as CredentialRow;
+    const row = data as CredentialRow & { id: string; updated_at: string };
     return {
+      id: row.id,
+      updatedAt: row.updated_at,
       provider: row.provider as ProviderId,
       apiKey: decryptSecret(row.encrypted_secret ?? ""),
       baseUrl: row.base_url,
