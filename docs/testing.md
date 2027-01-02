@@ -4,7 +4,7 @@
 
 - **Vitest** unit/component tests (`pnpm test`)
 - **ESLint** (`pnpm lint`)
-- **TypeScript** (`pnpm exec tsc --noEmit`)
+- **TypeScript** for the app and MCP server (`pnpm typecheck`)
 - **Next build** (`pnpm build`) in CI
 
 ## Layout

@@ -103,7 +103,7 @@ npx supabase db reset
 ```bash
 pnpm test
 pnpm lint
-pnpm exec tsc --noEmit
+pnpm typecheck
 pnpm build
 ```
 
