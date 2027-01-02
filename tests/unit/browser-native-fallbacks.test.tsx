@@ -3,12 +3,9 @@ import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ProgressRing, { resolveProgressRingOffset } from "@/components/charts/progress-ring";
+import ProgressRing from "@/components/charts/progress-ring";
 import { formatPickerLabel, toIsoString } from "@/components/ui/date-picker";
-import {
-  supportsScrollDrivenAnimations,
-  supportsStartingStyle,
-} from "@/lib/utils/native-features";
+import { supportsScrollDrivenAnimations } from "@/lib/utils/native-features";
 
 const src = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), "utf8");
@@ -95,46 +92,22 @@ describe("C6 — sidebar scroll cues (scrollytelling)", () => {
   });
 });
 
-describe("C7 — progress ring entry (@starting-style)", () => {
-  it("resolves the fallback to today's circumference -> target transition", () => {
-    const circumference = 2 * Math.PI * 28;
-    const target = circumference * 0.75;
-    expect(resolveProgressRingOffset(false, false, target, circumference)).toBe(circumference);
-    expect(resolveProgressRingOffset(false, true, target, circumference)).toBe(target);
+describe("C7 — progress ring entry", () => {
+  it.each([[-1, 100], [75, 25], [123, 0]])("renders the final arc for %i before hydration", (percentage, offset) => {
+    const html = renderToStaticMarkup(<ProgressRing percentage={percentage} size={48} strokeWidth={4} />);
+    expect(html).toContain('pathLength="100"');
+    expect(html).toContain('stroke-dasharray="100"');
+    expect(html).toContain(`stroke-dashoffset="${offset}"`);
+    expect(html).toContain(`>${100 - offset}%</span>`);
   });
 
-  it("hands the initial offset to CSS in the native path", () => {
-    expect(resolveProgressRingOffset(true, false, 10, 100)).toBeUndefined();
-    expect(resolveProgressRingOffset(true, true, 10, 100)).toBeUndefined();
-
-    const html = renderToStaticMarkup(<ProgressRingHarness />);
-    expect(html).toContain("progress-ring__progress");
-    expect(html).toContain("--ring-start-offset");
-    expect(html).toContain("--ring-target-offset");
-
-    // SSR is the fallback path: the initial offset MUST be inline, otherwise
-    // the unconditional CSS rule would paint the final offset (parity bug).
-    const circumference = 2 * Math.PI * 28;
-    const inline = html.match(/stroke-dashoffset:([0-9.]+)/);
-    expect(inline).not.toBeNull();
-    expect(Number(inline?.[1])).toBeCloseTo(circumference, 6);
-  });
-
-  it("feature-detects the at-rule without relying on CSS.supports at-rule syntax", () => {
-    expect(supportsStartingStyle()).toBe(false); // node: no document
+  it("draws from empty on entry and transitions subsequent updates", () => {
     const css = globals();
-    expect(css).toContain("@starting-style");
-    expect(css).toContain("stroke-dashoffset: var(--ring-start-offset)");
-    expect(src("src/lib/utils/native-features.ts")).toContain(
-      '"@starting-style { .__starting-style-probe { opacity: 0; } }"',
-    );
+    expect(css).toContain("from { stroke-dashoffset: 100; }");
+    expect(css).toContain("animation: progress-ring-draw 700ms");
+    expect(css).toContain("transition: stroke-dashoffset 700ms");
   });
 });
-
-// Small harness keeps the SSR assertion independent of the component's default props.
-function ProgressRingHarness() {
-  return <ProgressRing percentage={75} />;
-}
 
 describe("C9 — convertible disclosure/button sites", () => {
   it("converts the two non-heading triggers to native buttons", () => {
