@@ -24,7 +24,13 @@
 pnpm test
 pnpm test:isolation
 pnpm check:migrations
-pnpm test -- tests/unit/personal-data-export.test.ts
+```
+
+To run one file, pass its path directly. With this version of pnpm, an extra
+`--` reaches Vitest and the full suite runs.
+
+```bash
+pnpm test tests/unit/personal-data-export.test.ts
 ```
 
 CI sets `RATE_LIMIT_STORE=memory` and `NODE_ENV=test`.
