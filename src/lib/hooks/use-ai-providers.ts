@@ -24,24 +24,36 @@ export interface ConnectProviderPayload {
   label?: string | null;
 }
 
+type ProviderState = {
+  providers: ProviderCredentialMeta[];
+} & (
+  | { request: symbol; error: null }
+  | { request: null; error: string | null }
+);
+
 export function useAiProviders() {
-  const [providers, setProviders] = useState<ProviderCredentialMeta[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<ProviderState>({
+    providers: [],
+    request: Symbol(),
+    error: null,
+  });
 
   const refresh = useCallback(async () => {
-    setError(null);
+    // Only the still-current load may publish its result.
+    const request = Symbol();
+    setState((prev) => ({ ...prev, request, error: null }));
     try {
       const data = await apiFetch<ProviderCredentialMeta[]>(
         "/api/v1/user/ai-providers",
       );
-      setProviders(data ?? []);
+      setState((prev) => prev.request === request
+        ? { providers: data ?? [], request: null, error: null }
+        : prev);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load AI providers",
-      );
-    } finally {
-      setLoading(false);
+      const error = err instanceof Error ? err.message : "Failed to load AI providers";
+      setState((prev) => prev.request === request
+        ? { ...prev, request: null, error }
+        : prev);
     }
   }, []);
 
@@ -56,10 +68,11 @@ export function useAiProviders() {
       "/api/v1/user/ai-providers",
       { method: "PUT", body: JSON.stringify(payload) },
     );
-    setProviders((prev) => [
-      meta,
-      ...prev.filter((p) => p.provider !== meta.provider),
-    ]);
+    setState((prev) => ({
+      providers: [meta, ...prev.providers.filter((p) => p.provider !== meta.provider)],
+      request: null,
+      error: null,
+    }));
     return meta;
   }, []);
 
@@ -67,8 +80,19 @@ export function useAiProviders() {
     await apiFetch(`/api/v1/user/ai-providers?provider=${provider}`, {
       method: "DELETE",
     });
-    setProviders((prev) => prev.filter((p) => p.provider !== provider));
+    setState((prev) => ({
+      providers: prev.providers.filter((p) => p.provider !== provider),
+      request: null,
+      error: null,
+    }));
   }, []);
 
-  return { providers, loading, error, refresh, connect, disconnect };
+  return {
+    providers: state.providers,
+    loading: state.request !== null,
+    error: state.error,
+    refresh,
+    connect,
+    disconnect,
+  };
 }
