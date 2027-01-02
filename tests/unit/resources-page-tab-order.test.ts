@@ -12,9 +12,9 @@ const fullSrc = readFileSync(
   "utf-8",
 );
 
-// Scope the search to the TabsList block so import names don't produce false matches.
-const tabsStart = fullSrc.indexOf("<TabsList");
-const tabsEnd = fullSrc.indexOf("</TabsList>") + "</TabsList>".length;
+// Scope the search to the ViewTabsList block so import names don't produce false matches.
+const tabsStart = fullSrc.indexOf("<ViewTabsList");
+const tabsEnd = fullSrc.indexOf("</ViewTabsList>") + "</ViewTabsList>".length;
 const src = fullSrc.slice(tabsStart, tabsEnd);
 
 describe("resources page tab order", () => {

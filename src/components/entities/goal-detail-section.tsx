@@ -7,7 +7,8 @@ import { FileText, Link as LinkIcon, LucideIcon, Plus } from "lucide-react";
 import { EmptyState } from "@/components/views/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { cn } from "@/lib/utils";
 
 const ACCENT_COLORS: Record<string, string> = {
@@ -135,13 +136,13 @@ export function GoalDetailSection({
       </div>
 
       <Tabs value={activeTab} onValueChange={onTabChange}>
-        <TabsList className="h-9 w-full flex-nowrap justify-start overflow-x-auto overflow-y-hidden bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={activeTab} onViewChange={onTabChange}>
           {tabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="text-sm px-3">
               {tab.label}
             </TabsTrigger>
           ))}
-        </TabsList>
+        </ViewTabsList>
 
         <TabsContent value={activeTab} className="mt-4">
           {isLoading ? (

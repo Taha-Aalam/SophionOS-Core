@@ -15,7 +15,8 @@ import { ContactsFollowUpView } from "@/components/views/contacts-follow-up-view
 import { EmptyState } from "@/components/views/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { useAreas } from "@/lib/hooks/use-areas";
 import { useContacts, useContactsByArea, useContactsByGoal, useContactsByProject, useCreateContact, useDeleteContact, useToggleContactFavorite, useUpdateContact, useArchiveContact } from "@/lib/hooks/use-contacts";
 import { useGoals } from "@/lib/hooks/use-goals";
@@ -189,7 +190,7 @@ export function ContactsContent() {
       </div>
 
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)}>
-        <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={activeTab} onViewChange={(v) => setActiveTab(v as typeof activeTab)}>
           <TabsTrigger value="all">
             <LayoutGrid className="mr-1.5 size-3.5" />
             {t("notes.tabs.all")}
@@ -222,7 +223,7 @@ export function ContactsContent() {
             <Archive className="mr-1.5 size-3.5" />
             {t("action.archive")}
           </TabsTrigger>
-        </TabsList>
+        </ViewTabsList>
 
         <TabsContent value="all" className="mt-4">
           {allContacts.length === 0 ? (

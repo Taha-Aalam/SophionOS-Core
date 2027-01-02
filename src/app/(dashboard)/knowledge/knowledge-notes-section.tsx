@@ -20,10 +20,10 @@ import {
 } from "lucide-react";
 
 import { EmptyState } from "@/components/views/empty-state";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { NoteRow } from "@/components/entities/note-row";
 import { NotesByGroupView, type NoteGroup } from "@/components/views/notes-by-group-view";
-import { NOTES_TABS_LIST_CLASS_NAME } from "@/lib/utils/note-page-display";
 import { encodeReturnTo } from "@/lib/utils/return-to";
 import {
   NOTE_VIEW,
@@ -225,7 +225,7 @@ export function KnowledgeNotesSection({
           value={notesTab}
           onValueChange={(v) => { setNotesTab(v as NoteView); }}
         >
-          <TabsList className={NOTES_TABS_LIST_CLASS_NAME}>
+          <ViewTabsList value={notesTab} onViewChange={(v) => { setNotesTab(v as NoteView); }}>
             <TabsTrigger value={NOTE_VIEW.ALL} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none">{t("notes.tabs.all")}</TabsTrigger>
             <TabsTrigger value={NOTE_VIEW.INBOX} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"><InboxIcon className="mr-1 size-3" />{t("nav.inbox")}</TabsTrigger>
             <TabsTrigger value={NOTE_VIEW.TO_REVIEW} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"><Clock className="mr-1 size-3" />{t("notes.tabs.toReview")}</TabsTrigger>
@@ -239,7 +239,7 @@ export function KnowledgeNotesSection({
             <TabsTrigger value={NOTE_VIEW.BY_NOTEBOOK} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"><BookOpen className="mr-1 size-3" />{t("notes.tabs.byNotebook")}</TabsTrigger>
             <TabsTrigger value={NOTE_VIEW.COMPLETED} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"><Bookmark className="mr-1 size-3" />{t("tasks.tabs.completed")}</TabsTrigger>
             <TabsTrigger value={NOTE_VIEW.ARCHIVED} className="rounded-none border-b-2 border-transparent px-2.5 py-1.5 text-xs leading-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"><Archive className="mr-1 size-3" />{t("areas.tabs.archived")}</TabsTrigger>
-          </TabsList>
+          </ViewTabsList>
 
           {([
             NOTE_VIEW.ALL,

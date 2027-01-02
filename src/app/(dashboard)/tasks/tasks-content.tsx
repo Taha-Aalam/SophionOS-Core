@@ -24,7 +24,8 @@ import { TaskDialog } from "@/components/entities/task-dialog";
 import { TaskList } from "@/components/entities/task-list";
 import { TasksFilterBar } from "@/components/filters/tasks-filter-bar";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { CalendarView } from "@/components/views/calendar-view";
 import { EmptyState } from "@/components/views/empty-state";
 import { ErrorState } from "@/components/views/error-state";
@@ -445,7 +446,7 @@ export function TasksContent() {
         onValueChange={(value) => setActiveTab(value as TaskView)}
         className="flex flex-1 flex-col"
       >
-        <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={activeTab} onViewChange={(value) => setActiveTab(value as TaskView)}>
           <TabsTrigger className="text-xs" value={TASK_VIEW.ALL}>
             <LayoutGrid className="mr-1.5 size-3.5" />
             {t("tasks.tabs.all")}
@@ -494,7 +495,7 @@ export function TasksContent() {
             <Archive className="mr-1.5 size-3.5" />
             {t("tasks.tabs.archive")}
           </TabsTrigger>
-          </TabsList>
+          </ViewTabsList>
 
         <TasksFilterBar
           search={search}

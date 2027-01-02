@@ -9,7 +9,8 @@ import { EmptyState } from "@/components/views/empty-state";
 import { ErrorState } from "@/components/views/error-state";
 import { ResourcesByGroupView, type ResourceGroup } from "@/components/views/resources-by-group-view";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { ResourceDialog } from "@/components/entities/resource-dialog";
 import { ResourceRow } from "@/components/entities/resource-row";
 import { ResourcesFilterBar } from "@/components/filters/resources-filter-bar";
@@ -388,7 +389,7 @@ export function ResourcesContent() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col">
-        <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ViewTabsList value={tab} onViewChange={setTab}>
           <TabsTrigger value={RESOURCE_VIEW.ALL}>
               <LayoutGrid className="mr-1.5 size-3.5" />
               {t("notes.tabs.all")}
@@ -433,7 +434,7 @@ export function ResourcesContent() {
               <Archive className="mr-1.5 size-3.5" />
               {t("areas.tabs.archived")}
             </TabsTrigger>
-          </TabsList>
+          </ViewTabsList>
 
         <ResourcesFilterBar
           search={search}

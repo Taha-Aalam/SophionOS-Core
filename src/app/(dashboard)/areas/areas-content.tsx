@@ -10,7 +10,8 @@ import { AreaCard } from "@/components/entities/area-card";
 import { AreaDialog } from "@/components/entities/area-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { ViewTabsList } from "@/components/views/view-tabs-list";
 import { GalleryGrid } from "@/components/views/gallery-grid";
 import { EmptyState } from "@/components/views/empty-state";
 import { ErrorState } from "@/components/views/error-state";
@@ -46,6 +47,7 @@ export function AreasContent() {
   const { user } = useAuth();
   const userId = user?.id;
 
+  const [areaView, setAreaView] = useState("active");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingArea, setEditingArea] = useState<Area | undefined>();
   const [defaultType, setDefaultType] = useState<string | undefined>();
@@ -181,8 +183,8 @@ export function AreasContent() {
         </Button>
       </div>
 
-      <Tabs defaultValue="active" className="w-full">
-        <TabsList className="mb-6 w-full justify-start overflow-x-auto bg-muted/50 p-1 max-[1023px]:snap-x max-[1023px]:snap-mandatory max-[1023px]:touch-pan-x max-[1023px]:overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <Tabs value={areaView} onValueChange={setAreaView} className="w-full">
+        <ViewTabsList value={areaView} onViewChange={setAreaView}>
           <TabsTrigger value="active">
             <Activity className="mr-1.5 size-3.5" />
             {t("areas.tabs.active")}
@@ -203,7 +205,7 @@ export function AreasContent() {
             <Archive className="mr-1.5 size-3.5" />
             {t("areas.tabs.archived")}
           </TabsTrigger>
-        </TabsList>
+        </ViewTabsList>
 
         <TabsContent value="active">
           {isLoading || !mounted ? (
