@@ -68,6 +68,7 @@ export function NoteEditor({
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
+        link: false, // Configured separately below.
         heading: { levels: [1, 2, 3] },
         codeBlock: { languageClassPrefix: "language-" },
       }),

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -421,7 +422,7 @@ export function NotesContent() {
         >
           {selecting ? t("action.cancel") : t("page.selectNotes")}
         </Button>
-        <Button onClick={() => router.push("/notes/new")}>
+        <Button nativeButton={false} render={<Link href="/notes/new" />}>
           <Plus className="size-4" />
           {t("action.newNote")}
         </Button>

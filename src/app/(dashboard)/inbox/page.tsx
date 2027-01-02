@@ -361,7 +361,7 @@ interface InboxProjectRowProps {
     linkedAreaIds?: string[];
   }[];
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -402,7 +402,7 @@ function InboxProjectRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -432,7 +432,7 @@ interface InboxTaskRowProps {
   }[];
   projectOptions: { id: string; name: string }[];
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -474,7 +474,7 @@ function InboxTaskRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -510,7 +510,7 @@ interface InboxNoteRowProps {
   projectGoalIdsMap: Map<string, string[]>;
   taskGoalIdsMap: Map<string, string[]>;
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -560,7 +560,7 @@ function InboxNoteRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -600,7 +600,7 @@ interface InboxResourceRowProps {
   projectGoalIdsMap: Map<string, string[]>;
   taskGoalIdsMap: Map<string, string[]>;
   expanded: boolean;
-  onExpand: () => void;
+  onExpand?: () => void;
   onCollapse: () => void;
 }
 
@@ -650,7 +650,7 @@ function InboxResourceRow({
               <X className="size-3.5" />
             </button>
           ) : (
-            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand}>
+            <Button size="sm" variant="outline" className="h-9 text-xs sm:h-7" onClick={onExpand} disabled={!onExpand}>
               {t("inboxTaskProcessForm.process")}
             </Button>
           )}
@@ -694,12 +694,26 @@ export default function InboxPage() {
   const { data: inboxTasks, isLoading: tasksLoading, isError: tasksError, refetch: refetchTasks } = useInboxTasks();
   const { data: inboxNotes = [], isLoading: notesLoading, isError: notesError, refetch: refetchNotes } = useInboxNotes();
   const { data: inboxResources = [], isLoading: resourcesLoading, isError: resourcesError, refetch: refetchResources } = useInboxResources();
-  const { data: allAreas } = useAreas();
-  const { data: allProjects } = useProjects({ status: "all" });
-  const { data: allTopics } = useTopics();
-  const { data: allGoals = [] } = useGoals({ status: "all" });
-  const { data: allTasks = [] } = useTasks();
-  const { data: allNotebooks = [] } = useNotebooks();
+  const areas = useAreas();
+  const goals = useGoals({ status: "all" });
+  const projects = useProjects({ status: "all" });
+  const topics = useTopics();
+  const tasks = useTasks();
+  const notebooks = useNotebooks();
+  const { data: allAreas } = areas;
+  const { data: allGoals = [] } = goals;
+  const { data: allProjects } = projects;
+  const { data: allTopics } = topics;
+  const { data: allTasks = [] } = tasks;
+  const { data: allNotebooks = [] } = notebooks;
+
+  // Process forms validate selected IDs against their options. Missing
+  // options would silently drop existing relationships on save.
+  const projectReady = !!(areas.data && goals.data);
+  const taskReady = projectReady && !!projects.data;
+  const linksReady = taskReady && !!tasks.data;
+  const noteReady = linksReady && !!notebooks.data;
+  const resourceReady = linksReady && !!topics.data;
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -793,21 +807,19 @@ export default function InboxPage() {
   // again (debounced) after every successful mutation. No page-level
   // backfill trigger is needed here.
 
-  if (projectsError || tasksError || notesError || resourcesError) {
-    return (
-      <div className="flex flex-col items-center justify-center px-4 py-16">
-        <ErrorState
-          message="Failed to load inbox."
-          onRetry={() => {
-            if (projectsError) refetchProjects();
-            if (tasksError) refetchTasks();
-            if (notesError) refetchNotes();
-            if (resourcesError) refetchResources();
-          }}
-        />
-      </div>
-    );
-  }
+  const failedOptions = [
+    { label: t("nav.areas"), query: areas },
+    { label: t("nav.goals"), query: goals },
+    { label: t("nav.projects"), query: projects },
+    { label: t("nav.topics"), query: topics },
+    { label: t("noteMetadataPanel.notebooks"), query: notebooks },
+  ].filter(({ query }) => query.isError && !query.data);
+  const failed = [
+    { label: t("nav.projects"), error: projectsError, retry: refetchProjects },
+    { label: t("nav.tasks"), error: tasksError, retry: refetchTasks },
+    { label: t("nav.notes"), error: notesError, retry: refetchNotes },
+    { label: t("nav.resources"), error: resourcesError, retry: refetchResources },
+  ].filter((section) => section.error);
 
   return (
     <div className={cn("content-fade-in reveal-stagger flex flex-col", contentColumnGrid, sectionGap)}>
@@ -818,141 +830,152 @@ export default function InboxPage() {
             <h1 className="text-2xl font-semibold tracking-tight">{t("nav.inbox")}</h1>
             <p className="text-sm text-muted-foreground">
               {isLoading
-                ? "Loading…"
-                : totalCount === 0
-                  ? t("page.inboxZeroEverythingProcessed")
-                  : `${totalCount} item${totalCount !== 1 ? "s" : ""} to process`}
+                ? t("action.loading")
+                : failed.length > 0
+                  ? t("error.title")
+                  : totalCount === 0
+                    ? t("page.inboxZeroEverythingProcessed")
+                    : `${totalCount} item${totalCount !== 1 ? "s" : ""} to process`}
             </p>
           </div>
         </div>
       </div>
 
       <div className="flex flex-col gap-6 py-6">
-        {isLoading ? (
-          <div className="flex flex-col gap-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <InboxItemSkeleton key={i} />
-            ))}
+        {failed.length > 0 && (
+          <ErrorState
+            message={[t("error.message"), failed.map((section) => section.label).join(", ")].join(" ")}
+            onRetry={() => failed.forEach((section) => void section.retry())}
+          />
+        )}
+        {totalCount > 0 && failedOptions.length > 0 && (
+          <div role="alert" className="text-sm">
+            {t("error.title")} · {failedOptions.map(({ label }) => label).join(", ")}{" "}
+            <Button variant="outline" size="sm" onClick={() => failedOptions.forEach(({ query }) => void query.refetch())}>
+              {t("action.retry")}
+            </Button>
           </div>
-        ) : totalCount === 0 ? (
+        )}
+        {!isLoading && failed.length === 0 && totalCount === 0 && (
           <EmptyState
             icon={InboxIcon}
             title={t("page.inboxZero")}
             description={t("page.allItemsHaveBeenProcessedCaptureNewTasksAn")}
           />
-        ) : (
-          <>
-            {inboxProjects.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                  <PROJECT_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {t("nav.projects")}
-                  <span className="ml-0.5 font-normal">({inboxProjects.length})</span>
-                </h2>
-                <div className="flex flex-col gap-2">
-                  {inboxProjects.map((project) => (
-                    <InboxProjectRow
-                      key={project.id}
-                      project={project}
-                      areaOptions={areaOptions}
-                      goalOptions={goalOptions}
-                      expanded={expandedId === project.id}
-                      onExpand={() => setExpandedId(project.id)}
-                      onCollapse={() => setExpandedId(null)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+        )}
+        {projectsLoading && <InboxItemSkeleton />}
+        {inboxProjects.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <PROJECT_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              {t("nav.projects")}
+              <span className="ml-0.5 font-normal">({inboxProjects.length})</span>
+            </h2>
+            <div className="flex flex-col gap-2">
+              {inboxProjects.map((project) => (
+                <InboxProjectRow
+                  key={project.id}
+                  project={project}
+                  areaOptions={areaOptions}
+                  goalOptions={goalOptions}
+                  expanded={expandedId === project.id}
+                  onExpand={projectReady ? () => setExpandedId(project.id) : undefined}
+                  onCollapse={() => setExpandedId(null)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-            {inboxTasks.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                  <TASK_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {t("nav.tasks")}
-                  <span className="ml-0.5 font-normal">({inboxTasks.length})</span>
-                </h2>
-                <div className="flex flex-col gap-2">
-                  {inboxTasks.map((task) => (
-                    <InboxTaskRow
-                      key={task.id}
-                      task={task}
-                      areaOptions={areaOptions}
-                      goalOptions={goalOptions}
-                      projectOptions={projectOptions}
-                      expanded={expandedId === task.id}
-                      onExpand={() => setExpandedId(task.id)}
-                      onCollapse={() => setExpandedId(null)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+        {tasksLoading && <InboxItemSkeleton />}
+        {inboxTasks.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <TASK_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              {t("nav.tasks")}
+              <span className="ml-0.5 font-normal">({inboxTasks.length})</span>
+            </h2>
+            <div className="flex flex-col gap-2">
+              {inboxTasks.map((task) => (
+                <InboxTaskRow
+                  key={task.id}
+                  task={task}
+                  areaOptions={areaOptions}
+                  goalOptions={goalOptions}
+                  projectOptions={projectOptions}
+                  expanded={expandedId === task.id}
+                  onExpand={taskReady ? () => setExpandedId(task.id) : undefined}
+                  onCollapse={() => setExpandedId(null)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-            {inboxNotes.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                  <NOTE_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {t("nav.notes")}
-                  <span className="ml-0.5 font-normal">({inboxNotes.length})</span>
-                </h2>
-                <div className="flex flex-col gap-2">
-                  {inboxNotes.map((note) => (
-                    <InboxNoteRow
-                      key={note.id}
-                      note={note}
-                      areaName={getNoteLinkedAreaIds(note)
-                        .map((id) => areaMap.get(id))
-                        .filter((n): n is string => Boolean(n))
-                        .join(", ") || undefined}
-                      areaOptions={areaOptions}
-                      goalOptions={goalOptions}
-                      projectOptions={projectOptions}
-                      taskOptions={taskOptions}
-                      notebookOptions={allNotebooks}
-                      projectGoalIdsMap={projectGoalIdsMap}
-                      taskGoalIdsMap={taskGoalIdsMap}
-                      expanded={expandedId === note.id}
-                      onExpand={() => setExpandedId(note.id)}
-                      onCollapse={() => setExpandedId(null)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+        {notesLoading && <InboxItemSkeleton />}
+        {inboxNotes.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <NOTE_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              {t("nav.notes")}
+              <span className="ml-0.5 font-normal">({inboxNotes.length})</span>
+            </h2>
+            <div className="flex flex-col gap-2">
+              {inboxNotes.map((note) => (
+                <InboxNoteRow
+                  key={note.id}
+                  note={note}
+                  areaName={getNoteLinkedAreaIds(note)
+                    .map((id) => areaMap.get(id))
+                    .filter((n): n is string => Boolean(n))
+                    .join(", ") || undefined}
+                  areaOptions={areaOptions}
+                  goalOptions={goalOptions}
+                  projectOptions={projectOptions}
+                  taskOptions={taskOptions}
+                  notebookOptions={allNotebooks}
+                  projectGoalIdsMap={projectGoalIdsMap}
+                  taskGoalIdsMap={taskGoalIdsMap}
+                  expanded={expandedId === note.id}
+                  onExpand={noteReady ? () => setExpandedId(note.id) : undefined}
+                  onCollapse={() => setExpandedId(null)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-            {inboxResources.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-                  <RESOURCE_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                  {t("nav.resources")}
-                  <span className="ml-0.5 font-normal">({inboxResources.length})</span>
-                </h2>
-                <div className="flex flex-col gap-2">
-                  {inboxResources.map((resource) => (
-                    <InboxResourceRow
-                      key={resource.id}
-                      resource={resource}
-                      areaName={getResourceLinkedAreaIds(resource)
-                        .map((id) => areaMap.get(id))
-                        .filter((n): n is string => Boolean(n))
-                        .join(", ") || undefined}
-                      areaOptions={areaOptions}
-                      goalOptions={goalOptions}
-                      projectOptions={projectOptions}
-                      taskOptions={taskOptions}
-                      topicOptions={topicOptions}
-                      projectGoalIdsMap={projectGoalIdsMap}
-                      taskGoalIdsMap={taskGoalIdsMap}
-                      expanded={expandedId === resource.id}
-                      onExpand={() => setExpandedId(resource.id)}
-                      onCollapse={() => setExpandedId(null)}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
+        {resourcesLoading && <InboxItemSkeleton />}
+        {inboxResources.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <RESOURCE_ICON size={12} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+              {t("nav.resources")}
+              <span className="ml-0.5 font-normal">({inboxResources.length})</span>
+            </h2>
+            <div className="flex flex-col gap-2">
+              {inboxResources.map((resource) => (
+                <InboxResourceRow
+                  key={resource.id}
+                  resource={resource}
+                  areaName={getResourceLinkedAreaIds(resource)
+                    .map((id) => areaMap.get(id))
+                    .filter((n): n is string => Boolean(n))
+                    .join(", ") || undefined}
+                  areaOptions={areaOptions}
+                  goalOptions={goalOptions}
+                  projectOptions={projectOptions}
+                  taskOptions={taskOptions}
+                  topicOptions={topicOptions}
+                  projectGoalIdsMap={projectGoalIdsMap}
+                  taskGoalIdsMap={taskGoalIdsMap}
+                  expanded={expandedId === resource.id}
+                  onExpand={resourceReady ? () => setExpandedId(resource.id) : undefined}
+                  onCollapse={() => setExpandedId(null)}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </div>

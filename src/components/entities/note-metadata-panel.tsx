@@ -85,6 +85,12 @@ interface NoteMetadataPanelProps {
   onFavoriteChange: (favorite: boolean) => void;
   onPinChange: (pin: boolean) => void;
 
+  pendingAreas?: boolean;
+  pendingGoals?: boolean;
+  pendingProjects?: boolean;
+  pendingTasks?: boolean;
+  pendingTypes?: boolean;
+  pendingNotebooks?: boolean;
   disabled?: boolean;
 }
 
@@ -116,6 +122,12 @@ export function NoteMetadataPanel({
   onTaskIdsChange,
   onFavoriteChange,
   onPinChange,
+  pendingAreas,
+  pendingGoals,
+  pendingProjects,
+  pendingTasks,
+  pendingTypes,
+  pendingNotebooks,
   disabled,
 }: NoteMetadataPanelProps) {
   const { t } = useI18n();
@@ -345,7 +357,7 @@ export function NoteMetadataPanel({
           value={type}
           options={noteTypes}
           onChange={onTypeChange}
-          disabled={disabled}
+          disabled={disabled || pendingTypes}
         />
       </div>
 
@@ -383,7 +395,7 @@ export function NoteMetadataPanel({
           options={notebookOptions}
           selected={notebooks}
           onChange={onNotebooksChange}
-          disabled={disabled}
+          disabled={disabled || pendingNotebooks}
         />
         {notebooks.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -414,7 +426,7 @@ export function NoteMetadataPanel({
           areas={filteredAreas}
           selectedIds={areaIds}
           onToggle={toggleArea}
-          disabled={disabled}
+          disabled={disabled || pendingAreas}
         />
         {selectedAreaLabels.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -445,7 +457,7 @@ export function NoteMetadataPanel({
           goals={filteredGoals}
           selectedIds={goalIds}
           onToggle={toggleGoal}
-          disabled={disabled}
+          disabled={disabled || pendingGoals}
         />
         {selectedGoalLabels.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -472,7 +484,7 @@ export function NoteMetadataPanel({
           projects={filteredProjects}
           selectedIds={projectIds}
           onToggle={toggleProject}
-          disabled={disabled}
+          disabled={disabled || pendingProjects}
         />
         {selectedProjectLabels.length > 0 && (
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -499,7 +511,7 @@ export function NoteMetadataPanel({
           tasks={filteredTasks}
           selectedIds={taskIds}
           onChange={onTaskIdsChange}
-          disabled={disabled}
+          disabled={disabled || pendingTasks}
         />
       </div>
 

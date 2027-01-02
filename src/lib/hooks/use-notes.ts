@@ -350,7 +350,7 @@ export function useCreateNote() {
 
   return useMutation({
     mutationFn: (input: CreateNoteInput) => noteService.create(user!.id, input),
-    onSuccess: async (note: Note) => {
+    onSuccess: (note: Note) => {
       const projectIds = note.linkedProjectIds ?? [];
       for (const projectId of projectIds) {
         queryClient.setQueriesData<Note[]>(
@@ -362,8 +362,8 @@ export function useCreateNote() {
           },
         );
       }
-      await invalidateNoteGraph(queryClient);
-      queryClient.invalidateQueries({ queryKey: ["goal-detail"] });
+      // The write has returned its slug. Refresh related views without delaying navigation.
+      void invalidateNoteGraph(queryClient);
       toast.success("Note created");
     },
     onError: (error: Error) => {
@@ -379,8 +379,8 @@ export function useCreateNoteWithGoal(goalId: string) {
   return useMutation({
     mutationFn: (input: CreateNoteInput) =>
       noteService.create(user!.id, { ...input, goal_ids: [goalId] }),
-    onSuccess: async () => {
-      await invalidateNoteGraph(queryClient);
+    onSuccess: () => {
+      void invalidateNoteGraph(queryClient);
       toast.success("Note created");
     },
     onError: (error: Error) => {

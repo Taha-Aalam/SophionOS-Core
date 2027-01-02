@@ -1,17 +1,15 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Save } from "lucide-react";
 
 import { NoteMetadataPanel } from "@/components/entities/note-metadata-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NewNoteSkeleton } from "@/components/entities/new-note-skeleton";
 
 // TipTap (StarterKit + ProseMirror) is heavy (~150KB+ gz). Defer it out of the
 // notes route bundle; the editor mounts client-side once the page renders.
@@ -24,13 +22,16 @@ const NoteEditor = dynamic(
 );
 import { useAreas } from "@/lib/hooks/use-areas";
 import { useGoals } from "@/lib/hooks/use-goals";
-import { NOTES_QUERY_KEY, useCreateNote, useNotebooks, useNoteTypes } from "@/lib/hooks/use-notes";
-import { PROJECTS_QUERY_KEY, useProjects } from "@/lib/hooks/use-projects";
+import { useCreateNote, useNotebooks, useNoteTypes } from "@/lib/hooks/use-notes";
+import { useProjects } from "@/lib/hooks/use-projects";
 import { useTasks } from "@/lib/hooks/use-tasks";
 import { useTopics } from "@/lib/hooks/use-topics";
 import { NOTE_STATUS, NOTE_TYPE, type NoteStatus } from "@/lib/utils/constants";
 import { decodeReturnTo, popReturnToHref } from "@/lib/utils/return-to";
 import { useEscapeBack } from "@/lib/hooks/use-escape-back";
+
+const Metadata = memo(NoteMetadataPanel);
+const EMPTY_OPTIONS: never[] = [];
 
 function parseMultiValue(param: string | null): string[] {
   if (!param) return [];
@@ -41,7 +42,7 @@ export default function NewNotePage() {
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const queryClient = useQueryClient();
+  const [navigating, startTransition] = useTransition();
   const createNote = useCreateNote();
 
   const prefilledAreaId = searchParams.get("areaId");
@@ -55,13 +56,25 @@ export default function NewNotePage() {
   const noteBackHref = popReturnToHref(searchParams, "/notes");
   useEscapeBack(noteBackHref);
 
-  const { data: areas = [], isLoading: areasLoading } = useAreas();
-  const { data: goals = [], isLoading: goalsLoading } = useGoals({ status: "all" });
-  const { data: projects = [], isLoading: projectsLoading } = useProjects({ status: "all" });
-  const { data: tasks = [], isLoading: tasksLoading } = useTasks();
-  const { data: noteTypes = [], isLoading: typesLoading } = useNoteTypes();
-  const { data: topics = [], isLoading: topicsLoading } = useTopics();
-  const { data: notebookOptions = [] } = useNotebooks();
+  const areas = useAreas();
+  const goals = useGoals({ status: "all" });
+  const projects = useProjects({ status: "all" });
+  const tasks = useTasks();
+  const noteTypes = useNoteTypes();
+  const topics = useTopics();
+  const notebookOptions = useNotebooks();
+  const lookups = [
+    { label: t("nav.areas"), query: areas },
+    { label: t("nav.goals"), query: goals },
+    { label: t("nav.projects"), query: projects },
+    { label: t("nav.tasks"), query: tasks },
+    { label: t("noteMetadataPanel.type"), query: noteTypes },
+    { label: t("nav.topics"), query: topics },
+    { label: t("noteMetadataPanel.notebooks"), query: notebookOptions },
+  ];
+  const loading = lookups.filter(({ query }) => query.isLoading);
+  const failed = lookups.filter(({ query }) => query.isError);
+  const saving = createNote.isPending || navigating;
 
   const [name, setName] = useState("");
   const [content, setContent] = useState("");
@@ -131,10 +144,10 @@ export default function NewNotePage() {
     }
   }, [prefilledAreaId, prefilledGoalId, prefilledAreaIds, prefilledGoalIds, prefilledProjectId, prefilledTopicId, prefilledNotebook]);
 
-  const isLoading = areasLoading || goalsLoading || projectsLoading || tasksLoading || typesLoading || topicsLoading;
+  const changeTopic = useCallback((id: string | null) => setTopicId(id ?? ""), []);
 
-  const handleSave = async () => {
-    const note = await createNote.mutateAsync({
+  const handleSave = () => {
+    createNote.mutate({
       name: name.trim() || t("page.untitledNote"),
       content: content || null,
       status,
@@ -147,22 +160,15 @@ export default function NewNotePage() {
       favorite,
       pin,
       topic_id: topicId || null,
+    }, {
+      onSuccess: (note) => {
+        const href = `/notes/${note.slug ?? note.id}`;
+        startTransition(() => {
+          router.push(noteReturnTo ? `${href}?returnTo=${encodeURIComponent(noteReturnTo)}` : href);
+        });
+      },
     });
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: [NOTES_QUERY_KEY] }),
-      queryClient.invalidateQueries({ queryKey: [PROJECTS_QUERY_KEY] }),
-    ]);
-    const noteUrl = `/notes/${note.slug ?? note.id}`;
-    if (noteReturnTo) {
-      router.push(`${noteUrl}?returnTo=${encodeURIComponent(noteReturnTo)}`);
-    } else {
-      router.push(noteUrl);
-    }
   };
-
-  if (isLoading) {
-    return <NewNoteSkeleton />;
-  }
 
   return (
     <div className="flex flex-col gap-6 p-6 content-column-grid mx-auto w-full">
@@ -173,7 +179,7 @@ export default function NewNotePage() {
           </Button>
           <h1 className="text-xl font-bold tracking-tight font-heading">{t("action.newNote")}</h1>
         </div>
-        <Button onClick={handleSave} disabled={createNote.isPending} className="gap-2">
+        <Button onClick={handleSave} disabled={saving} className="gap-2">
           <Save className="size-4" />
           {t("page.saveNote")}
         </Button>
@@ -183,11 +189,13 @@ export default function NewNotePage() {
         <div className="flex flex-col gap-4 lg:col-span-2">
           <Input
             value={name}
+            readOnly={saving}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("page.noteTitle")}
             className="h-10 text-lg font-semibold"
           />
           <NoteEditor
+            readOnly={saving}
             content={content}
             onChange={setContent}
             placeholder={t("page.startWritingYourNote")}
@@ -196,19 +204,38 @@ export default function NewNotePage() {
         </div>
 
         <aside className="rounded-lg border p-4">
-          <NoteMetadataPanel
-            areas={areas}
-            goals={goals}
-            projects={projects}
-            tasks={tasks}
-            noteTypes={noteTypes}
-            topics={topics}
+          {failed.length > 0 && (
+            <div role="alert" className="mb-3 text-sm text-destructive">
+              {t("error.title")} · {failed.map(({ label }) => label).join(", ")}{" "}
+              <Button size="sm" variant="outline" onClick={() => failed.forEach(({ query }) => void query.refetch())}>
+                {t("action.retry")}
+              </Button>
+            </div>
+          )}
+          {loading.length > 0 && (
+            <p role="status" className="mb-3 text-sm text-muted-foreground">
+              {t("action.loading")} {loading.map(({ label }) => label).join(", ")}
+            </p>
+          )}
+          <Metadata
+            pendingAreas={!areas.data}
+            pendingGoals={!goals.data}
+            pendingProjects={!projects.data}
+            pendingTasks={!tasks.data}
+            pendingTypes={!noteTypes.data}
+            pendingNotebooks={!notebookOptions.data}
+            areas={areas.data ?? EMPTY_OPTIONS}
+            goals={goals.data ?? EMPTY_OPTIONS}
+            projects={projects.data ?? EMPTY_OPTIONS}
+            tasks={tasks.data ?? EMPTY_OPTIONS}
+            noteTypes={noteTypes.data ?? EMPTY_OPTIONS}
+            topics={topics.data ?? EMPTY_OPTIONS}
             topicId={topicId}
-            onTopicIdChange={(id) => setTopicId(id ?? "")}
+            onTopicIdChange={changeTopic}
             status={status}
             type={type}
             notebooks={notebooks}
-            notebookOptions={notebookOptions}
+            notebookOptions={notebookOptions.data ?? EMPTY_OPTIONS}
             areaIds={areaIds}
             goalIds={goalIds}
             projectIds={projectIds}
@@ -224,7 +251,7 @@ export default function NewNotePage() {
             onTaskIdsChange={setTaskIds}
             onFavoriteChange={setFavorite}
             onPinChange={setPin}
-            disabled={createNote.isPending}
+            disabled={saving}
           />
         </aside>
       </div>

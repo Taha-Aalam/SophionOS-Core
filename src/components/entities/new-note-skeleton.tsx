@@ -13,8 +13,7 @@ import { cn } from "@/lib/utils";
  * boundary moved into `notes/(list)/`) or the dashboard skeleton (after).
  * Neither matches the composer, so it owns its own boundary.
  *
- * Rendered from two places that must stay identical: `notes/new/loading.tsx`
- * (route fallback) and the `isLoading` branch of `notes/new/page.tsx`.
+ * Used only for route loading. Reference data loads alongside the editor.
  */
 export function NewNoteSkeleton() {
   const { t } = useI18n();
