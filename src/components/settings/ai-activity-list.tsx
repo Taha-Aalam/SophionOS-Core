@@ -1,9 +1,10 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/components/providers/auth-provider";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -27,8 +28,8 @@ type ActivityEvent = {
   metadata: Record<string, unknown>;
 };
 
-async function apiFetch<T>(input: string): Promise<T> {
-  const res = await fetch(input);
+async function apiFetch<T>(input: string, signal: AbortSignal): Promise<T> {
+  const res = await fetch(input, { signal });
   const json = await res.json();
   if (!res.ok) {
     throw new Error(json?.error?.message ?? `Request failed (${res.status})`);
@@ -38,38 +39,26 @@ async function apiFetch<T>(input: string): Promise<T> {
 
 export function AiActivityList() {
   const { t } = useI18n();
-  const [events, setEvents] = useState<ActivityEvent[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const [eventType, setEventType] = useState("");
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams({
-        page: String(page),
-        pageSize: "20",
-      });
+  const activity = useQuery({
+    queryKey: ["ai-activity", user?.id, eventType, page],
+    enabled: !!user,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => {
+      const qs = new URLSearchParams({ page: String(page), pageSize: "20" });
       if (eventType) qs.set("eventType", eventType);
-      const data = await apiFetch<{
+      return apiFetch<{
         events: ActivityEvent[];
         pagination: { totalPages: number };
-      }>(`/api/v1/user/ai-activity?${qs.toString()}`);
-      setEvents(data.events ?? []);
-      setTotalPages(data.pagination?.totalPages ?? 1);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("aiActivityList.failedToLoadActivity"));
-    } finally {
-      setLoading(false);
-    }
-  }, [page, eventType, t]);
-
-  /* eslint-disable react-hooks/set-state-in-effect -- page/filter fetch */
-  useEffect(() => {
-    void load();
-  }, [load]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+      }>(`/api/v1/user/ai-activity?${qs}`, signal);
+    },
+  });
+  const events = activity.data?.events ?? [];
+  const totalPages = activity.data?.pagination.totalPages ?? page;
 
   return (
     <Card>
@@ -102,9 +91,16 @@ export function AiActivityList() {
           </select>
         </div>
 
-        {loading ? (
+        {activity.isPending ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" /> {t("action.loading")}
+          </div>
+        ) : activity.isError ? (
+          <div role="alert">
+            <p>{t("aiActivityList.failedToLoadActivity")}</p>
+            <Button variant="outline" onClick={() => void activity.refetch()}>
+              {t("action.retry")}
+            </Button>
           </div>
         ) : events.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("aiActivityList.noActivityYet")}</p>
