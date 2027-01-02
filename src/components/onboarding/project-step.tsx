@@ -21,8 +21,6 @@ import {
   type ProjectStatus,
 } from "@/lib/utils/constants";
 
-const EMPTY = "__none__";
-
 export interface ProjectStepValue {
   name: string;
   description: string;
@@ -114,10 +112,11 @@ export function ProjectStep({ value, onChange, createdGoal }: ProjectStepProps) 
       <div className="space-y-2">
         <Label>{t("projectStep.status")} <span className="text-muted-foreground">{t("projectStep.optional2")}</span></Label>
         <Select
-          value={value.status || EMPTY}
-          onValueChange={(v) => patch({ status: v === EMPTY ? "" : (v as ProjectStatus) })}
+          items={STATUS_LABELS}
+          value={value.status || null}
+          onValueChange={(v) => patch({ status: v == null ? "" : (v as ProjectStatus) })}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label={t("projectStep.status")} className="w-full">
             <SelectValue placeholder={t("projectStep.selectStatus")} />
           </SelectTrigger>
           <SelectContent>
@@ -134,10 +133,11 @@ export function ProjectStep({ value, onChange, createdGoal }: ProjectStepProps) 
       <div className="space-y-2">
         <Label>{t("projectStep.priority")} <span className="text-muted-foreground">{t("projectStep.optional3")}</span></Label>
         <Select
-          value={value.priority || EMPTY}
-          onValueChange={(v) => patch({ priority: v === EMPTY ? "" : (v as Priority) })}
+          items={PRIORITY_LABELS}
+          value={value.priority || null}
+          onValueChange={(v) => patch({ priority: v == null ? "" : (v as Priority) })}
         >
-          <SelectTrigger className="w-full">
+          <SelectTrigger aria-label={t("projectStep.priority")} className="w-full">
             <SelectValue placeholder={t("projectStep.selectPriority")} />
           </SelectTrigger>
           <SelectContent>

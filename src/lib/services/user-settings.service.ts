@@ -40,6 +40,10 @@ export const ONBOARDING_STEPS = [
   "goal",
   "project",
   "tasks",
+] as const;
+
+// Saved progress from before the guided tour moved into the app.
+export const LEGACY_TOUR_STEPS = [
   "my_day",
   "inbox",
   "knowledge",
@@ -52,7 +56,7 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 
 export interface OnboardingState {
   completed: boolean;
-  current_step: OnboardingStep;
+  current_step: OnboardingStep | (typeof LEGACY_TOUR_STEPS)[number];
   draft?: Record<string, unknown>;
   completed_at?: string | null;
 }

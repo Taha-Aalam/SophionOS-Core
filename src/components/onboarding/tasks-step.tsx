@@ -16,8 +16,6 @@ import {
 import { DatePicker } from "@/components/ui/date-picker";
 import { type Priority, type TaskStatus } from "@/lib/utils/constants";
 
-const EMPTY = "__none__";
-
 export interface TaskItemValue {
   id: string;
   name: string;
@@ -72,6 +70,7 @@ export function TasksStep({ value, onChange, limit = 3 }: TasksStepProps) {
         <div key={task.id} className="space-y-2 rounded-lg border border-border/60 p-3">
           <div className="flex items-center gap-2">
             <Input
+              aria-label={t("tasksStep.taskV0Name", { v0: i + 1 })}
               placeholder={t("tasksStep.taskV0Name", { v0: i + 1 })}
               value={task.name}
               onChange={(e) => patch(i, { name: e.target.value })}
@@ -95,11 +94,12 @@ export function TasksStep({ value, onChange, limit = 3 }: TasksStepProps) {
             <div className="space-y-1.5">
               <Label className="text-xs">{t("tasksStep.status")}</Label>
               <Select
-                value={task.status || EMPTY}
-                onValueChange={(v) => patch(i, { status: v === EMPTY ? "" : (v as TaskStatus) })}
+                items={TASK_STATUS_LABELS}
+                value={task.status || null}
+                onValueChange={(v) => patch(i, { status: v == null ? "" : (v as TaskStatus) })}
               >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue placeholder={t("tasksStep.todo")} />
+                <SelectTrigger aria-label={t("tasksStep.status")} className="h-8 text-xs">
+                  <SelectValue placeholder={t("stepShell.automatic")} />
                 </SelectTrigger>
                 <SelectContent>
                   {Object.entries(TASK_STATUS_LABELS).map(([key, label]) => (
@@ -114,10 +114,11 @@ export function TasksStep({ value, onChange, limit = 3 }: TasksStepProps) {
             <div className="space-y-1.5">
               <Label className="text-xs">{t("tasksStep.priority")}</Label>
               <Select
-                value={task.priority || EMPTY}
-                onValueChange={(v) => patch(i, { priority: v === EMPTY ? "" : (v as Priority) })}
+                items={PRIORITY_LABELS}
+                value={task.priority || null}
+                onValueChange={(v) => patch(i, { priority: v == null ? "" : (v as Priority) })}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger aria-label={t("tasksStep.priority")} className="h-8 text-xs">
                   <SelectValue placeholder={t("tasksStep.medium")} />
                 </SelectTrigger>
                 <SelectContent>
