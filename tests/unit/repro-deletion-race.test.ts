@@ -32,7 +32,7 @@ function createMockAdmin() {
           const apply = () => {
             const matches = Object.entries(where).every(([k, v]) => mockRow[k] === v);
             if (matches) Object.assign(mockRow, patch);
-            return { data: matches ? { ...mockRow } : null, error: null };
+            return { count: matches ? 1 : 0, data: matches ? { ...mockRow } : null, error: null };
           };
           return {
             eq(col: string, val: string) { where[col] = val; return this; },

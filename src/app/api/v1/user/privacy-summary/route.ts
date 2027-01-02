@@ -32,29 +32,18 @@ async function handleGet(request: NextRequest) {
     const supabase = await createDataClient(authResult);
     const summary = await buildPrivacySummary(userId, supabase);
     const deletion = await getAccountDeletionRequest(userId);
-    const scheduled = deletion && deletion.status === "scheduled";
-    const graceElapsed =
-      !!scheduled && isAccountDeletionDue(deletion!.scheduled_for);
-
     return success({
       ...summary,
-      deletion_request: scheduled
+      deletion_request: deletion && deletion.status !== "cancelled"
         ? {
-            status: deletion!.status,
-            scheduled_for: deletion!.scheduled_for,
-            requested_at: deletion!.requested_at,
-            grace_elapsed: graceElapsed,
+            status: deletion.status,
+            scheduled_for: deletion.scheduled_for,
+            requested_at: deletion.requested_at,
+            completed_at: deletion.completed_at,
+            grace_elapsed: isAccountDeletionDue(deletion.scheduled_for),
           }
-        : deletion?.status === "completed"
-          ? {
-              status: deletion.status,
-              scheduled_for: deletion.scheduled_for,
-              requested_at: deletion.requested_at,
-              completed_at: deletion.completed_at,
-              grace_elapsed: true,
-            }
-          : null,
-      deletion_just_processed: dueProcess.processed,
+        : null,
+      deletion_just_processed: dueProcess.processed && deletion?.status === "completed",
     });
   } catch (err) {
     return error(err);

@@ -1,7 +1,7 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Download, Loader2, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,7 +40,7 @@ type Summary = {
   retention_note: string;
   deletion_just_processed?: boolean;
   deletion_request: {
-    status: string;
+    status: "scheduled" | "processing" | "failed" | "completed";
     scheduled_for: string;
     requested_at: string;
     grace_elapsed?: boolean;
@@ -57,9 +57,12 @@ export function PrivacyCenter() {
   const [earlyConfirm, setEarlyConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
 
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++latest.current;
     try {
       const data = await apiFetch<Summary>("/api/v1/user/privacy-summary");
+      if (request !== latest.current) return;
       setSummary(data);
       if (data.deletion_just_processed) {
         toast.success(
@@ -67,9 +70,11 @@ export function PrivacyCenter() {
         );
       }
     } catch (err) {
+      if (request !== latest.current) return;
+      setSummary(null);
       toast.error(err instanceof Error ? err.message : t("privacyCenter.failedToLoadPrivacySummary"));
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, [t]);
 
@@ -150,10 +155,10 @@ export function PrivacyCenter() {
           : t("privacyCenter.deletionCompletedProductDataForThisAccount"),
       );
       setEarlyConfirm("");
-      await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("privacyCenter.couldNotCompleteDeletion"));
     } finally {
+      await refresh();
       setDeleting(false);
     }
   }
@@ -166,7 +171,16 @@ export function PrivacyCenter() {
     );
   }
 
-  const counts = summary?.counts ?? {};
+  if (!summary) {
+    return (
+      <div role="alert">
+        <p>{t("privacyCenter.failedToLoadPrivacySummary")}</p>
+        <Button onClick={() => void refresh()}>{t("action.retry")}</Button>
+      </div>
+    );
+  }
+
+  const counts = summary.counts;
 
   return (
     <div className="space-y-6">
@@ -263,7 +277,15 @@ export function PrivacyCenter() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {summary?.deletion_request?.status === "completed" ? (
+          {summary?.deletion_request?.status === "failed" && (
+            <p role="alert">{t("privacyCenter.partialDeletion")}</p>
+          )}
+          {summary?.deletion_request?.status === "processing" ? (
+            <div role="status">
+              <p>{t("privacyCenter.processingDeletion")}</p>
+              <Button variant="outline" onClick={() => void refresh()}>{t("action.retry")}</Button>
+            </div>
+          ) : summary?.deletion_request?.status === "completed" ? (
             <div className="rounded-md border p-3 text-sm space-y-1">
               <p className="font-medium">{t("privacyCenter.deletionCompleted")}</p>
               <p className="text-muted-foreground">

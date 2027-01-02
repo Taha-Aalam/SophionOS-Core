@@ -139,7 +139,7 @@ import { POST as dataExport } from "@/app/api/v1/user/data-export/route";
 import { GET as aiActivity } from "@/app/api/v1/user/ai-activity/route";
 import { POST as requestDeletion } from "@/app/api/v1/user/account-deletion/route";
 import { exportPersonalDataForUser } from "@/lib/export/personal-data-export";
-import { requestAccountDeletion } from "@/lib/privacy/account-deletion";
+import { requestAccountDeletion, processDueAccountDeletion, getAccountDeletionRequest } from "@/lib/privacy/account-deletion";
 import { listAuditEventsForUser } from "@/lib/audit/audit-service";
 
 const mockRequireAuth = vi.mocked(requireAuth);
@@ -152,6 +152,16 @@ beforeEach(() => {
 });
 
 describe("privacy routes", () => {
+  it.each(["processing", "failed"] as const)("shows %s without a purge success signal", async (status) => {
+    vi.mocked(processDueAccountDeletion).mockResolvedValueOnce({ processed: status === "failed" });
+    vi.mocked(getAccountDeletionRequest).mockResolvedValueOnce({ status } as never);
+    const res = await privacySummary(new NextRequest("http://localhost/api/v1/user/privacy-summary"));
+    expect((await res.json()).data).toMatchObject({
+      deletion_request: { status },
+      deletion_just_processed: false,
+    });
+  });
+
   it("GET privacy-summary returns user-scoped counts", async () => {
     const res = await privacySummary(
       new NextRequest("http://localhost/api/v1/user/privacy-summary"),

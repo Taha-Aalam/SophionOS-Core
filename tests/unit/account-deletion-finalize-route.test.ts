@@ -55,6 +55,16 @@ describe("POST /api/v1/user/account-deletion/finalize", () => {
     expect(mockFinalize).not.toHaveBeenCalled();
   });
 
+  it("does not report completion after a partial purge", async () => {
+    mockGet.mockResolvedValue({ id: "d1", status: "scheduled", scheduled_for: "2020-01-01" });
+    mockFinalize.mockResolvedValueOnce({ cleared: ["tasks"], failed: ["notes"] });
+    const res = await finalizeRoute(new NextRequest("http://localhost/api/v1/user/account-deletion/finalize", {
+      method: "POST",
+    }));
+    expect(res.ok).toBe(false);
+    expect((await res.json()).error.code).toBe("PARTIAL_PURGE");
+  });
+
   it("finalizes when grace elapsed", async () => {
     mockGet.mockResolvedValue({
       id: "d1",
