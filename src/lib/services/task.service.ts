@@ -622,6 +622,10 @@ export const taskService = {
   async complete(userId: string, id: string, options?: ServiceOptions): Promise<CompleteTaskResult> {
     const current = await this.getById(userId, id, options);
 
+    if (current.is_completed && current.status === TASK_STATUS.COMPLETED && current.completed_at) {
+      return { completedTask: current };
+    }
+
     // Non-recurring tasks use the existing direct update path. This keeps
     // the legacy contract (returning just the task) for callers that don't
     // need to know about spawning.
@@ -754,6 +758,9 @@ export const taskService = {
       if (error) {
         throw new DatabaseError(error.message);
       }
+      // The RPC already restored and cleared previous_status. Reopening
+      // again would replace that workflow choice with the context default.
+      return this.getById(userId, completedTaskId, options);
     }
 
     return this.uncomplete(userId, completedTaskId, options);
@@ -822,12 +829,14 @@ export const taskService = {
   async uncomplete(userId: string, id: string, options?: ServiceOptions, requestedStatus?: TaskStatus): Promise<Task> {
     const current = await this.getById(userId, id, options);
 
+    if (!current.is_completed && current.status !== TASK_STATUS.COMPLETED && !requestedStatus) return current;
+
     // Recurring-aware cleanup: if this row has a live spawned child, the
     // cleanup RPC deletes the child and its join rows atomically before we
     // uncomplete the parent. The RPC's own guard (matching the
     // `recurrence_source_task_id` pointer) protects against a wrong id.
     if (current.is_recurring && current.repeat_every && current.repeat_cycle) {
-      const { data: child } = await (options?.supabase ?? createClient())
+      const { data: child, error: lookupError } = await (options?.supabase ?? createClient())
         .from("tasks")
         .select("id")
         .eq("user_id", userId)
@@ -837,15 +846,10 @@ export const taskService = {
         .limit(1)
         .maybeSingle();
 
+      if (lookupError) throw new DatabaseError(lookupError.message);
       if (child?.id) {
-        const { error } = await (options?.supabase ?? createClient()).rpc("undo_complete_recurring_task", {
-          p_completed_task_id: id,
-          p_spawned_task_id: child.id,
-        });
-
-        if (error) {
-          throw new DatabaseError(error.message);
-        }
+        const restored = await this.undoComplete(userId, id, child.id, options);
+        if (!requestedStatus || requestedStatus === restored.status) return restored;
       }
     }
 
