@@ -37,9 +37,9 @@ function accessModeLabel(mode: string | undefined): string {
 
 export function AiAccessCard() {
   const { t } = useI18n();
-  const { data, loading, error, refresh, patchSettings, disableAll } =
+  const { data, loading, error, refresh, setKeys, patchSettings, disableAll } =
     useAiAccess();
-  const { createKey, revokeKey, updateKey } = useApiKeys();
+  const { createKey, revokeKey, updateKey } = useApiKeys(setKeys);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [disableOpen, setDisableOpen] = useState(false);
@@ -67,7 +67,6 @@ export function AiAccessCard() {
           ? t("aiAccessCard.aiapiAccessEnabled")
           : t("aiAccessCard.aiapiAccessDisabledExistingKeysStillListed"),
       );
-      await refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("aiAccessCard.failedToUpdate"));
     } finally {
@@ -103,7 +102,10 @@ export function AiAccessCard() {
   if (error) {
     return (
       <Card>
-        <CardContent className="pt-6 text-sm text-destructive">{error}</CardContent>
+        <CardContent className="pt-6 text-sm text-destructive">
+          <p role="alert">{error}</p>
+          <Button variant="outline" onClick={() => void refresh()}>{t("action.retry")}</Button>
+        </CardContent>
       </Card>
     );
   }
@@ -142,6 +144,7 @@ export function AiAccessCard() {
               type="button"
               size="sm"
               variant="destructive"
+              disabled={toggling}
               onClick={() => setDisableOpen(true)}
             >
               {t("aiAccessCard.disableAllAiAccess")}
@@ -266,11 +269,7 @@ export function AiAccessCard() {
       <ApiKeyCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onCreated={async (payload) => {
-          const result = await createKey(payload);
-          await refresh();
-          return result;
-        }}
+        onCreated={createKey}
       />
       <ApiKeyPermissionDialog
         open={!!permKey}
@@ -282,7 +281,6 @@ export function AiAccessCard() {
         currentMode={permKey?.mode ?? "read_only"}
         onSave={async (id, accessMode) => {
           await updateKey(id, { access_mode: accessMode });
-          await refresh();
         }}
       />
       <RevokeKeyDialog
@@ -292,19 +290,12 @@ export function AiAccessCard() {
         }}
         keyId={revokeTarget?.id ?? null}
         keyName={revokeTarget?.name ?? ""}
-        onConfirm={async (id) => {
-          await revokeKey(id);
-          await refresh();
-        }}
+        onConfirm={revokeKey}
       />
       <DisableAllAiDialog
         open={disableOpen}
         onOpenChange={setDisableOpen}
-        onConfirm={async () => {
-          const result = await disableAll();
-          await refresh();
-          return result;
-        }}
+        onConfirm={disableAll}
       />
     </div>
   );
