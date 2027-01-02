@@ -8,14 +8,14 @@ export interface DashboardAnalyticsInput {
   /** IANA timezone for "today" calculations. When omitted, falls back to
    *  server-local (previous behaviour — correct for browser callers). */
   timeZone?: string;
-  areas: Area[];
+  areas: Pick<Area, "id" | "name" | "archive">[];
   goals: Goal[];
   projects: Project[];
   tasks: Task[];
-  notes: Note[];
-  resources: Resource[];
-  topics: Topic[];
-  contacts: Contact[];
+  notes: Pick<Note, "status" | "is_archived" | "topic_id" | "created_at">[];
+  resources: Pick<Resource, "status" | "is_archived" | "topic_id" | "created_at">[];
+  topics: Pick<Topic, "id" | "name">[];
+  contacts: Pick<Contact, "id" | "name" | "archive" | "follow_up_interval_days" | "last_interaction_at" | "created_at" | "linkedProjectIds">[];
 }
 
 export interface DashboardAnalytics {
@@ -437,8 +437,8 @@ function weekdayInTZ(date: Date, timeZone?: string): number {
 
 function buildHeatmap(
   tasks: Task[],
-  notes: Note[],
-  resources: Resource[],
+  notes: DashboardAnalyticsInput["notes"],
+  resources: DashboardAnalyticsInput["resources"],
   now: Date,
   timeZone?: string,
 ): DashboardAnalytics["heatmap"] {
@@ -509,7 +509,7 @@ function buildHeatmap(
 }
 
 function buildContextNetwork(
-  areas: Area[],
+  areas: DashboardAnalyticsInput["areas"],
   goals: Goal[],
   projects: Project[],
   tasks: Task[],

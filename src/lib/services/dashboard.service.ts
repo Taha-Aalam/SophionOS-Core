@@ -3,14 +3,10 @@ import { createClient } from "../supabase/client";
 import { serverFetchDashboardToday, serverFetchRecentActivity } from "../queries/dashboard.queries";
 import { buildDashboardAnalytics } from "../analytics/dashboard-analytics";
 import type { DashboardAnalytics } from "../analytics/dashboard-analytics";
-import { serverFetchAreas } from "../queries/areas.queries";
 import { serverFetchGoals } from "../queries/goals.queries";
-import { serverFetchProjects } from "../queries/projects.queries";
+import { serverFetchLinkedProjects } from "../queries/projects.queries";
 import { serverFetchTasks } from "../queries/tasks.queries";
-import { serverFetchNotes } from "../queries/notes.queries";
-import { serverFetchResources } from "../queries/resources.queries";
-import { serverFetchTopics } from "../queries/topics.queries";
-import { serverFetchContacts } from "../queries/contacts.queries";
+import { LIST_SAFETY_CAP } from "../utils/constants";
 import { userSettingsService } from "./user-settings.service";
 
 type ServiceOptions = { supabase?: SupabaseClient };
@@ -100,31 +96,40 @@ export const dashboardService = {
       .catch(() => null);
     const timeZone = prefs?.timezone;
 
-    // Same entity fetch set as the dashboard page prefetch. allSettled so a
-    // single failing source degrades to empty arrays instead of failing the
-    // whole analytics payload.
+    // The API returns aggregates only. Keep list ordering and archive filters
+    // aligned with the dashboard, without hydrating unused content or links.
+    const knowledgeFields = "status, is_archived, topic_id, created_at";
     const [areas, goals, projects, tasks, notes, resources, topics, contacts] =
       await Promise.allSettled([
-        serverFetchAreas(supabase, userId),
+        supabase.from("areas").select("id, name, archive").eq("user_id", userId)
+          .order("created_at", { ascending: false }),
         serverFetchGoals(supabase, userId, { status: "all" }),
-        serverFetchProjects(supabase, userId, { status: "all" }),
+        serverFetchLinkedProjects(supabase, userId, { status: "all" }),
         serverFetchTasks(supabase, userId),
-        serverFetchNotes(supabase, userId, { includeArchived: true }),
-        serverFetchResources(supabase, userId),
-        serverFetchTopics(supabase, userId),
-        serverFetchContacts(supabase, userId),
+        supabase.from("notes").select(knowledgeFields).eq("user_id", userId)
+          .order("updated_at", { ascending: false }),
+        supabase.from("resources").select(knowledgeFields).eq("user_id", userId)
+          .eq("is_archived", false).order("created_at", { ascending: false }),
+        supabase.from("topics").select("id, name").eq("user_id", userId)
+          .eq("is_archived", false).order("name").limit(LIST_SAFETY_CAP),
+        supabase.from("contacts")
+          .select("id, name, archive, follow_up_interval_days, last_interaction_at, created_at, contact_projects(project_id)")
+          .eq("user_id", userId).eq("archive", false).order("created_at", { ascending: false }),
       ]);
 
     return buildDashboardAnalytics({
       timeZone,
-      areas: areas.status === "fulfilled" ? (areas.value as never) : [],
+      areas: areas.status === "fulfilled" ? areas.value.data ?? [] : [],
       goals: goals.status === "fulfilled" ? (goals.value as never) : [],
       projects: projects.status === "fulfilled" ? (projects.value as never) : [],
       tasks: tasks.status === "fulfilled" ? (tasks.value as never) : [],
-      notes: notes.status === "fulfilled" ? (notes.value as never) : [],
-      resources: resources.status === "fulfilled" ? (resources.value as never) : [],
-      topics: topics.status === "fulfilled" ? (topics.value as never) : [],
-      contacts: contacts.status === "fulfilled" ? (contacts.value as never) : [],
+      notes: notes.status === "fulfilled" ? notes.value.data ?? [] : [],
+      resources: resources.status === "fulfilled" ? resources.value.data ?? [] : [],
+      topics: topics.status === "fulfilled" ? topics.value.data ?? [] : [],
+      contacts: contacts.status === "fulfilled" ? (contacts.value.data ?? []).map(contact => ({
+        ...contact,
+        linkedProjectIds: (contact.contact_projects ?? []).map((link: { project_id: string }) => link.project_id),
+      })) : [],
     });
   },
 };

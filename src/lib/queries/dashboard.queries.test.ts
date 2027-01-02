@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import type { SupabaseClient } from "@supabase/supabase-js"
+import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { dashboardService } from "../services/dashboard.service"
 import { serverFetchDashboardToday } from "./dashboard.queries"
@@ -121,4 +121,40 @@ describe("serverFetchDashboardToday partial-failure degradation", () => {
     })
     expect(typeof result.greeting).toBe("string")
   })
+})
+
+it("builds analytics without fetching knowledge bodies, child counts or project rollups", async () => {
+  const reads: URL[] = []
+  const supabase = createClient("http://localhost", "fixture", { global: {
+    fetch: async request => {
+      const url = new URL(String(request))
+      reads.push(url)
+      const table = url.pathname.split("/").pop()
+      if (table === "contacts") return Response.json([{
+        id: "c", name: "Contact", follow_up_interval_days: 7, created_at: "2020-01-01",
+        contact_projects: [{ project_id: "p" }, { project_id: "unlisted" }],
+      }])
+      if (table === "projects") return Response.json([{ id: "p", status: "active" }])
+      if (table === "goal_projects") return Response.json([{ project_id: "p", goal_id: "g" }])
+      if (table === "notes") return Response.json([{ is_archived: true, topic_id: "a" }])
+      if (table === "resources") return Response.json([{ status: "inbox", topic_id: "a" }])
+      if (table === "topics") return Response.json([{ id: "a", name: "Topic" }])
+      return Response.json([])
+    },
+  } })
+  const result = await dashboardService.getAnalytics("u", { supabase })
+  expect(result.knowledgePipeline).toMatchObject({
+    archived: 1, waitingReview: 1, mostActiveTopics: [{ id: "a", name: "Topic", count: 2 }],
+  })
+  expect(result.contextNetwork.densityScore).toBe(100)
+  expect(result.relationshipRisk.contacts[0]?.activeProjectCount).toBe(1)
+  expect(reads.find(url => url.pathname.endsWith("/contacts"))?.searchParams.get("select"))
+    .toContain("contact_projects(project_id)")
+  expect(reads).toHaveLength(11)
+  for (const table of ["notes", "resources", "topics"]) {
+    const query = reads.find(url => url.pathname.endsWith("/" + table))!.searchParams
+    expect(query.get("user_id")).toBe("eq.u")
+    expect(query.get("is_archived")).toBe(table === "notes" ? null : "eq.false")
+    expect(query.get("select")).toBe(table === "topics" ? "id,name" : "status,is_archived,topic_id,created_at")
+  }
 })
