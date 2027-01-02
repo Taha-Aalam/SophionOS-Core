@@ -41,24 +41,19 @@ const TopicCardComponent = ({
   const router = useRouter();
   const linkedAreas = topic.linkedAreaIds ?? [];
 
+  const base = `/topics/${topic.slug ?? topic.id}`;
+  const href = returnTo
+    ? `${base}?returnTo=${encodeReturnTo(returnTo)}`
+    : base;
+
   return (
     <Card
       className={cn(
         "group cursor-pointer hover-lift",
         topic.inactive && "opacity-60"
       )}
-      onClick={() => {
-        const href = returnTo
-          ? `/topics/${topic.slug ?? topic.id}?returnTo=${encodeReturnTo(returnTo)}`
-          : `/topics/${topic.slug ?? topic.id}`;
-        router.push(href);
-      }}
-      {...useClickableProps(() => {
-        const href = returnTo
-          ? `/topics/${topic.slug ?? topic.id}?returnTo=${encodeReturnTo(returnTo)}`
-          : `/topics/${topic.slug ?? topic.id}`;
-        router.push(href);
-      })}
+      onClick={() => router.push(href)}
+      {...useClickableProps(() => router.push(href), () => router.prefetch(href))}
     >
       <CardContent className={cn("p-[var(--card-padding-sm)] sm:p-[var(--card-padding)]", compact && "p-4")}>
         <div className="flex items-start justify-between gap-2">

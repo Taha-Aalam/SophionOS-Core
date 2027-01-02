@@ -112,7 +112,7 @@ export function ProjectCard({
       onClick={() => {
         router.push(projectHref);
       }}
-      {...useClickableProps(() => router.push(projectHref))}
+      {...useClickableProps(() => router.push(projectHref), () => router.prefetch(projectHref))}
     >
       <CardContent className="p-[var(--card-padding-sm)] sm:p-[var(--card-padding)]">
         <div className="flex items-start justify-between gap-4">

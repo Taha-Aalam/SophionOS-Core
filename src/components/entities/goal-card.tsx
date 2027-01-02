@@ -34,6 +34,7 @@ interface GoalCardProps {
    */
   areaNames?: string[];
   areaIcons?: (string | null)[];
+  onIntent?: () => void;
   onEdit?: (goal: Goal) => void;
   onRestore?: (goal: Goal) => void;
   onArchive?: (goal: Goal) => void;
@@ -89,7 +90,7 @@ function calculateDueState(targetDate: string | null): { text: string; isOverdue
   };
 }
 
-export function GoalCard({ goal, areaName, areaNames, areaIcons, onEdit, onRestore, onArchive, onDelete, isDeleting, duplicateIndex, rollups }: GoalCardProps) {
+export function GoalCard({ goal, areaName, areaNames, areaIcons, onIntent, onEdit, onRestore, onArchive, onDelete, isDeleting, duplicateIndex, rollups }: GoalCardProps) {
   const { t } = useI18n();
   const dueState = calculateDueState(goal.target_date);
   const resolvedAreaNames = (() => {
@@ -101,7 +102,7 @@ export function GoalCard({ goal, areaName, areaNames, areaIcons, onEdit, onResto
   })();
   const isInteractive = typeof onEdit === 'function';
   const handleActivate = () => onEdit?.(goal);
-  const clickableProps = useClickableProps(handleActivate);
+  const clickableProps = useClickableProps(handleActivate, onIntent);
 
   const showDuplicateBadge = duplicateIndex != null && duplicateIndex > 1;
 
