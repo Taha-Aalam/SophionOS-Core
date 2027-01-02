@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -216,6 +216,20 @@ describe("dictionary parity", () => {
       }
     }
   });
+});
+
+it("settings routes using the translation hook declare a client boundary", () => {
+  const settings = join(SRC, "app", "(dashboard)", "settings");
+  const entries = readdirSync(settings, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith("page.tsx"))
+    .map((file) => join(settings, file));
+  entries.push(join(SRC, "components", "settings", "feature-disabled.tsx"));
+  for (const file of entries) {
+    const source = readFileSync(file, "utf8");
+    if (source.includes("useI18n(")) {
+      expect(source, file).toMatch(/^["']use client["']/);
+    }
+  }
 });
 
 describe("navigation display-label guard", () => {

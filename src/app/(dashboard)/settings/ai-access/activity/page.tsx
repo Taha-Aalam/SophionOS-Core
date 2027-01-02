@@ -1,3 +1,5 @@
+"use client";
+
 import { useI18n } from "@/components/providers/i18n-provider";
 import Link from "next/link";
 import { AiActivityList } from "@/components/settings/ai-activity-list";

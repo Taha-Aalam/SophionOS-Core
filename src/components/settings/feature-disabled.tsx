@@ -1,3 +1,5 @@
+"use client";
+
 import { useI18n } from "@/components/providers/i18n-provider";
 import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
@@ -18,8 +20,7 @@ interface FeatureDisabledProps {
 /**
  * Rendered in place of a feature's content when its feature flag is OFF.
  * Keeps the route reachable by URL but makes clear the feature is turned off,
- * with a link back to the settings landing page. This is a Server Component
- * (no client hooks) so it can be rendered directly from a server `page.tsx`.
+ * with a link back to the settings landing page.
  */
 export function FeatureDisabled({ feature }: FeatureDisabledProps) {
   const { t } = useI18n();

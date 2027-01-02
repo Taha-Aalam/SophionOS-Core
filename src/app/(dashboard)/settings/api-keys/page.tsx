@@ -1,3 +1,5 @@
+"use client";
+
 import { useI18n } from "@/components/providers/i18n-provider";
 import { ApiKeyManager } from "@/components/settings/api-key-manager";
 import { SettingsDetailHeader } from "@/components/settings/settings-detail-header";
