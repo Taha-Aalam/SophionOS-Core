@@ -2,6 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const rows = { areas: [] as { id: string; name: string; icon: string }[], tasks: [] as object[] };
 const mockPush = vi.fn();
 const capturedHookArgs: Record<string, unknown[]> = {};
 
@@ -61,7 +62,7 @@ vi.mock("@/lib/hooks/use-goals", () => ({
 }));
 
 vi.mock("@/lib/hooks/use-areas", () => ({
-  useAreas: () => ({ data: [] }),
+  useAreas: () => ({ data: rows.areas }),
 }));
 
 vi.mock("@tanstack/react-query", () => ({
@@ -70,7 +71,7 @@ vi.mock("@tanstack/react-query", () => ({
 }));
 
 vi.mock("@/lib/hooks/use-tasks", () => ({
-  useTasks: () => ({ data: [], isLoading: false }),
+  useTasks: () => ({ data: rows.tasks, isLoading: false }),
   useArchivedTasks: () => ({ data: [], isLoading: false }),
   useCompleteTask: () => ({ mutateAsync: vi.fn() }),
   useUncompleteTask: () => ({ mutateAsync: vi.fn() }),
@@ -173,6 +174,8 @@ import { ProjectDetailContent as ProjectDetailPage } from "@/app/(dashboard)/pro
 describe("ProjectDetailPage slug route UUID resolution", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    rows.areas = [];
+    rows.tasks = [];
     Object.keys(capturedHookArgs).forEach((k) => delete capturedHookArgs[k]);
   });
 
@@ -187,4 +190,21 @@ describe("ProjectDetailPage slug route UUID resolution", () => {
     expect(capturedHookArgs["useNotesByProject"]).toEqual(["resolved-uuid-123"]);
     expect(capturedHookArgs["useContactByProject"]).toEqual(["resolved-uuid-123"]);
   });
+});
+
+it("resolves task badges without scanning every area for each row", () => {
+  const readId = vi.fn((i: number) => String(i));
+  rows.areas = Array.from({ length: 100 }, (_, i) => ({
+    get id() { return readId(i); },
+    name: `Area ${i}`,
+    icon: "⭐",
+  }));
+  rows.tasks = Array.from({ length: 50 }, (_, i) => ({
+    id: String(i), name: `Task ${i}`, status: "todo", priority: "medium",
+    project_id: "resolved-uuid-123", area_id: "99",
+  }));
+  const html = renderToStaticMarkup(<ProjectDetailPage />);
+  expect(html).toContain("Area 99");
+  expect(html).toContain("⭐");
+  expect(readId.mock.calls.length).toBeLessThan(1000);
 });

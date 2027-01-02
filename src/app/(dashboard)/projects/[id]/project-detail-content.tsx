@@ -234,12 +234,13 @@ export function ProjectDetailContent() {
     () => getProjectLinkedAreaIds(project ?? { area_id: null }),
     [project],
   );
+  const areasById = useMemo(() => new Map(areas.map((area) => [area.id, area])), [areas]);
   const linkedAreas = useMemo(
     () =>
       projectLinkedAreaIds
-        .map((id) => areas.find((area) => area.id === id))
+        .map((id) => areasById.get(id))
         .filter((area): area is NonNullable<typeof area> => Boolean(area)),
-    [projectLinkedAreaIds, areas],
+    [projectLinkedAreaIds, areasById],
   );
   const linkedGoalIds = useMemo(() => new Set(relations?.goal_ids ?? []), [relations?.goal_ids]);
   const linkedGoalIdsArray = useMemo(() => Array.from(linkedGoalIds), [linkedGoalIds]);
@@ -254,17 +255,13 @@ export function ProjectDetailContent() {
       ),
     [areas, projectLinkedAreaIds],
   );
-  const unlinkedGoals = useMemo(() => {
-    const activeUnlinkedGoals = goals.filter((goal) => !goal.is_archived && !linkedGoalIds.has(goal.id));
-    return filterCandidatesByAreaScope(
-      activeUnlinkedGoals,
-      projectLinkedAreaIds,
-      getGoalLinkedAreaIds,
-    );
-  }, [goals, linkedGoalIds, projectLinkedAreaIds]);
-  const totalActiveUnlinkedGoals = useMemo(
+  const activeUnlinkedGoals = useMemo(
     () => goals.filter((goal) => !goal.is_archived && !linkedGoalIds.has(goal.id)),
     [goals, linkedGoalIds],
+  );
+  const unlinkedGoals = useMemo(
+    () => filterCandidatesByAreaScope(activeUnlinkedGoals, projectLinkedAreaIds, getGoalLinkedAreaIds),
+    [activeUnlinkedGoals, projectLinkedAreaIds],
   );
   const linkedTasks = useMemo(
     () => [
@@ -355,13 +352,7 @@ export function ProjectDetailContent() {
     [project?.due_date],
   );
 
-  const areaNamesMap = useMemo(() => new Map(areas.map((a) => [a.id, a.name])), [areas]);
-  const areaIconsMap = useMemo(() => new Map(areas.map((a) => [a.id, a.icon ?? null])), [areas]);
-  const goalNamesMap = useMemo(() => {
-    const map = new Map(goals.map((g) => [g.id, g.name]));
-    for (const g of relations?.goals ?? []) map.set(g.id, g.name);
-    return map;
-  }, [goals, relations?.goals]);
+  const goalNamesMap = useMemo(() => new Map(goals.map((g) => [g.id, g.name])), [goals]);
   const taskNamesMap = useMemo(() => new Map(tasks.map((t) => [t.id, t.name])), [tasks]);
   const topicNamesMap = useMemo(() => new Map(topics.map((t) => [t.id, t.name])), [topics]);
   const allProjectNamesMap = useMemo(
@@ -498,12 +489,7 @@ export function ProjectDetailContent() {
     }
   }, [activeLinkedTasks, linkedTasks, taskTab]);
 
-  const taskGroupAreaMap = useMemo(() => {
-    const map = new Map<string, { name: string; icon?: string | null }>();
-    for (const a of areas) map.set(a.id, { name: a.name, icon: a.icon ?? null });
-    return map;
-  }, [areas]);
-  const taskGroupGoalMap = useMemo(() => {
+  const goalsWithRelations = useMemo(() => {
     const map = new Map<string, { name: string }>();
     for (const g of goals) map.set(g.id, { name: g.name });
     for (const g of relations?.goals ?? []) map.set(g.id, { name: g.name });
@@ -535,10 +521,10 @@ export function ProjectDetailContent() {
     return Array.from(grouped.entries()).map(([areaId, groupTasks]) => ({
       groupId: areaId,
       groupName:
-        areaId === "unassigned" ? t("common.noArea") : (taskGroupAreaMap.get(areaId)?.name ?? areaId),
+        areaId === "unassigned" ? t("common.noArea") : (areasById.get(areaId)?.name ?? areaId),
       tasks: groupTasks,
     }));
-  }, [filteredTasks, taskGroupAreaMap, t]);
+  }, [filteredTasks, areasById, t]);
 
   const taskGroupsByGoal = useMemo<TaskGroup[]>(() => {
     const grouped = new Map<string, Task[]>();
@@ -559,37 +545,19 @@ export function ProjectDetailContent() {
     return Array.from(grouped.entries()).map(([goalId, groupTasks]) => ({
       groupId: goalId,
       groupName:
-        goalId === "unassigned" ? t("common.noGoal") : (taskGroupGoalMap.get(goalId)?.name ?? goalId),
+        goalId === "unassigned" ? t("common.noGoal") : (goalsWithRelations.get(goalId)?.name ?? goalId),
       tasks: groupTasks,
     }));
-  }, [filteredTasks, taskGroupGoalMap, t]);
+  }, [filteredTasks, goalsWithRelations, t]);
 
-  const getTaskLinkedAreaNames = useCallback(
-    (task: Task) =>
-      getTaskLinkedAreaIds(task)
-        .map((id) => areaNamesMap.get(id))
-        .filter((n): n is string => Boolean(n)),
-    [areaNamesMap],
-  );
-  const getTaskLinkedAreaIcons = useCallback(
-    (task: Task) =>
-      getTaskLinkedAreaIds(task).map((id) => areaIconsMap.get(id) ?? null),
-    [areaIconsMap],
-  );
-  const getTaskLinkedGoalNames = useCallback(
-    (task: Task) =>
-      getTaskLinkedGoalIds(task)
-        .map((id) => goalNamesMap.get(id))
-        .filter((n): n is string => Boolean(n)),
-    [goalNamesMap],
-  );
-  const getTaskLinkedProjectNames = useCallback(
-    (task: Task) =>
-      task.linkedProjectIds
-        ?.map((id) => allProjects.find((p) => p.id === id)?.name)
-        .filter((n): n is string => Boolean(n)) ?? [],
-    [allProjects],
-  );
+  const getTaskLinkedAreaNames = (task: Task) =>
+    getTaskLinkedAreaIds(task).map((id) => areasById.get(id)?.name).filter((n): n is string => Boolean(n));
+  const getTaskLinkedAreaIcons = (task: Task) =>
+    getTaskLinkedAreaIds(task).map((id) => areasById.get(id)?.icon ?? null);
+  const getTaskLinkedGoalNames = (task: Task) =>
+    getTaskLinkedGoalIds(task).map((id) => goalsWithRelations.get(id)?.name).filter((n): n is string => Boolean(n));
+  const getTaskLinkedProjectNames = (task: Task) =>
+    getTaskLinkedProjectIds(task).map((id) => allProjectNamesMap.get(id)).filter((n): n is string => Boolean(n));
 
   const noteTabs = useMemo(
     () => {
@@ -641,10 +609,10 @@ export function ProjectDetailContent() {
     }
     return Array.from(grouped.entries()).map(([areaId, notes]) => ({
       groupId: areaId,
-      groupName: areaId === "unassigned" ? t("common.noArea") : (areaNamesMap.get(areaId) ?? areaId),
+      groupName: areaId === "unassigned" ? t("common.noArea") : (areasById.get(areaId)?.name ?? areaId),
       notes,
     }));
-  }, [filteredNotes, areaNamesMap, t]);
+  }, [filteredNotes, areasById, t]);
 
   const noteGroupsByGoal = useMemo<NoteGroup[]>(() => {
     const grouped = new Map<string, typeof filteredNotes>();
@@ -659,10 +627,10 @@ export function ProjectDetailContent() {
     }
     return Array.from(grouped.entries()).map(([goalId, notes]) => ({
       groupId: goalId,
-      groupName: goalId === "unassigned" ? t("common.noGoal") : (goalNamesMap.get(goalId) ?? goalId),
+      groupName: goalId === "unassigned" ? t("common.noGoal") : (goalsWithRelations.get(goalId)?.name ?? goalId),
       notes,
     }));
-  }, [filteredNotes, goalNamesMap, t]);
+  }, [filteredNotes, goalsWithRelations, t]);
 
   const contactTabs = useMemo(
     () => [
@@ -779,10 +747,10 @@ export function ProjectDetailContent() {
     }
     return Array.from(grouped.entries()).map(([areaId, resources]) => ({
       groupId: areaId,
-      groupName: areaId === "unassigned" ? t("common.noArea") : (areaNamesMap.get(areaId) ?? areaId),
+      groupName: areaId === "unassigned" ? t("common.noArea") : (areasById.get(areaId)?.name ?? areaId),
       resources,
     }));
-  }, [filteredResources, areaNamesMap, t]);
+  }, [filteredResources, areasById, t]);
 
   const resourceGroupsByGoal = useMemo<ResourceGroup[]>(() => {
     const grouped = new Map<string, typeof filteredResources>();
@@ -797,10 +765,10 @@ export function ProjectDetailContent() {
     }
     return Array.from(grouped.entries()).map(([goalId, resources]) => ({
       groupId: goalId,
-      groupName: goalId === "unassigned" ? t("common.noGoal") : (goalNamesMap.get(goalId) ?? goalId),
+      groupName: goalId === "unassigned" ? t("common.noGoal") : (goalsWithRelations.get(goalId)?.name ?? goalId),
       resources,
     }));
-  }, [filteredResources, goalNamesMap, t]);
+  }, [filteredResources, goalsWithRelations, t]);
 
   const scrollToSection = useCallback((id: string) => {
     const element = document.getElementById(id);
@@ -1489,10 +1457,10 @@ export function ProjectDetailContent() {
               {filteredGoals.map((goal) => {
                 const goalAreaIds = getGoalLinkedAreaIds(goal);
                 const goalAreaNames = goalAreaIds
-                  .map((id) => areas.find((a) => a.id === id)?.name)
+                  .map((id) => areasById.get(id)?.name)
                   .filter((name): name is string => Boolean(name));
                 const goalAreaIcons = goalAreaIds.map(
-                  (id) => areas.find((a) => a.id === id)?.icon ?? null,
+                  (id) => areasById.get(id)?.icon ?? null,
                 );
                 return (
                   <GoalCard
@@ -1534,8 +1502,8 @@ export function ProjectDetailContent() {
           {taskTab === "by_area" ? (
             <TasksByGroupView
               groups={taskGroupsByArea}
-              areaMap={taskGroupAreaMap}
-              goalMap={taskGroupGoalMap}
+              areaMap={areasById}
+              goalMap={goalsWithRelations}
               projectMap={taskGroupProjectMap}
               onCompletionToggle={handleTaskCompletion}
               onFocusToggle={handleTaskFocus}
@@ -1557,8 +1525,8 @@ export function ProjectDetailContent() {
           ) : taskTab === "by_goal" ? (
             <TasksByGroupView
               groups={taskGroupsByGoal}
-              areaMap={taskGroupAreaMap}
-              goalMap={taskGroupGoalMap}
+              areaMap={areasById}
+              goalMap={goalsWithRelations}
               projectMap={taskGroupProjectMap}
               onCompletionToggle={handleTaskCompletion}
               onFocusToggle={handleTaskFocus}
@@ -1583,11 +1551,11 @@ export function ProjectDetailContent() {
                 <TaskListItem
                   key={task.id}
                   task={task}
-                  linkedAreaNames={getTaskLinkedAreaIds(task).map((id) => areas.find((a) => a.id === id)?.name).filter((n): n is string => Boolean(n))}
-                  linkedAreaIcons={getTaskLinkedAreaIds(task).map((id) => areas.find((a) => a.id === id)?.icon ?? null)}
-                  linkedGoalNames={getTaskLinkedGoalIds(task).map((id) => goals.find((g) => g.id === id)?.name).filter((n): n is string => Boolean(n))}
+                  linkedAreaNames={getTaskLinkedAreaNames(task)}
+                  linkedAreaIcons={getTaskLinkedAreaIcons(task)}
+                  linkedGoalNames={getTaskLinkedGoalIds(task).map((id) => goalNamesMap.get(id)).filter((n): n is string => Boolean(n))}
                   projectName={project?.name}
-                  linkedProjectNames={getTaskLinkedProjectIds(task).map((id) => allProjects.find((p) => p.id === id)?.name).filter((n): n is string => Boolean(n))}
+                  linkedProjectNames={getTaskLinkedProjectNames(task)}
                   onCompletionToggle={handleTaskCompletion}
                   onFocusToggle={handleTaskFocus}
                   onNameSave={handleTaskNameSave}
@@ -1631,9 +1599,9 @@ export function ProjectDetailContent() {
               renderNote={(note) => {
                 const noteReturnTo = `/projects/${project?.slug ?? project?.id}`;
                 const noteAreas = getNoteLinkedAreaIds(note)
-                  .map((id) => { const name = areaNamesMap.get(id); return name ? { name, icon: areaIconsMap.get(id) ?? null } : null; })
+                  .map((id) => { const area = areasById.get(id); return area?.name ? { name: area.name, icon: area.icon ?? null } : null; })
                   .filter((a): a is { name: string; icon: string | null } => Boolean(a));
-                const noteGoalNames = getNoteLinkedGoalIds(note).map((id) => goalNamesMap.get(id)).filter((n): n is string => Boolean(n));
+                const noteGoalNames = getNoteLinkedGoalIds(note).map((id) => goalsWithRelations.get(id)?.name).filter((n): n is string => Boolean(n));
                 const noteProjectNames = project?.name ? [project.name] : [];
                 const noteTaskNames = getNoteLinkedTaskIds(note).map((id) => taskNamesMap.get(id)).filter((n): n is string => Boolean(n));
                 return (
@@ -1674,9 +1642,9 @@ export function ProjectDetailContent() {
               {filteredNotes.map((note) => {
                 const noteReturnTo = `/projects/${project?.slug ?? project?.id}`;
                 const noteAreas = getNoteLinkedAreaIds(note)
-                  .map((id) => { const name = areaNamesMap.get(id); return name ? { name, icon: areaIconsMap.get(id) ?? null } : null; })
+                  .map((id) => { const area = areasById.get(id); return area?.name ? { name: area.name, icon: area.icon ?? null } : null; })
                   .filter((a): a is { name: string; icon: string | null } => Boolean(a));
-                const noteGoalNames = getNoteLinkedGoalIds(note).map((id) => goalNamesMap.get(id)).filter((n): n is string => Boolean(n));
+                const noteGoalNames = getNoteLinkedGoalIds(note).map((id) => goalsWithRelations.get(id)?.name).filter((n): n is string => Boolean(n));
                 const noteProjectNames = project?.name ? [project.name] : [];
                 const noteTaskNames = getNoteLinkedTaskIds(note).map((id) => taskNamesMap.get(id)).filter((n): n is string => Boolean(n));
                 return (
@@ -1726,10 +1694,10 @@ export function ProjectDetailContent() {
                   ? resource.linkedAreaIds
                   : (resource.area_id ? [resource.area_id] : []);
                 return ids
-                  .map((id) => ({ name: areaNamesMap.get(id), icon: areaIconsMap.get(id) ?? null }))
+                  .map((id) => ({ name: areasById.get(id)?.name, icon: areasById.get(id)?.icon ?? null }))
                   .filter((e): e is { name: string; icon: string | null } => Boolean(e.name));
               }}
-              getGoalNames={(resource) => (resource.linkedGoalIds ?? []).map((id) => goalNamesMap.get(id)).filter((n): n is string => Boolean(n))}
+              getGoalNames={(resource) => (resource.linkedGoalIds ?? []).map((id) => goalsWithRelations.get(id)?.name).filter((n): n is string => Boolean(n))}
               getProjectNames={() => project?.name ? [project.name] : []}
               getTaskNames={(resource) => (resource.linkedTaskIds ?? []).map((id) => taskNamesMap.get(id)).filter((n): n is string => Boolean(n))}
               getTopicName={(resource) => resource.topic_id ? topicNamesMap.get(resource.topic_id) : undefined}
@@ -1753,10 +1721,10 @@ export function ProjectDetailContent() {
                   ? resource.linkedAreaIds
                   : (resource.area_id ? [resource.area_id] : []);
                 const resourceAreas = resourceAreaIds
-                  .map((id) => ({ name: areaNamesMap.get(id), icon: areaIconsMap.get(id) ?? null }))
+                  .map((id) => ({ name: areasById.get(id)?.name, icon: areasById.get(id)?.icon ?? null }))
                   .filter((e): e is { name: string; icon: string | null } => Boolean(e.name));
                 const resourceGoalNames = (resource.linkedGoalIds ?? [])
-                  .map((id) => goalNamesMap.get(id))
+                  .map((id) => goalsWithRelations.get(id)?.name)
                   .filter((name): name is string => Boolean(name));
                 const resourceProjectNames = getResourceLinkedProjectIds(resource)
                   .map((id) => allProjectNamesMap.get(id))
@@ -1889,7 +1857,7 @@ export function ProjectDetailContent() {
             <DialogDescription>{t("projectDetailContent.attachAnExistingGoalToThisProject")}</DialogDescription>
           </DialogHeader>
           {unlinkedGoals.length === 0 ? (
-            totalActiveUnlinkedGoals.length === 0 ? (
+            activeUnlinkedGoals.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {t("projectDetailContent.allActiveGoalsAreAlreadyLinkedToThisProjec")}
               </p>
