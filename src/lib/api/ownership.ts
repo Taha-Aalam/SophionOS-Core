@@ -65,3 +65,24 @@ export function mapJunctionWriteError(
   }
   return new DatabaseError(message || undefined);
 }
+
+const entityLabels = {
+  contacts: "Contact", goals: "Goal", notes: "Note",
+  projects: "Project", resources: "Resource", tasks: "Task",
+} as const;
+
+/** Check the parent even on the service-role path, without loading its relations. */
+export async function assertOwnedRow(
+  supabase: SupabaseClient,
+  table: keyof typeof entityLabels,
+  userId: string,
+  id: string,
+): Promise<void> {
+  const { data, error } = await supabase.from(table)
+    .select("id")
+    .eq("user_id", userId)
+    .eq("id", id)
+    .single();
+  if (error && error.code !== "PGRST116") throw new DatabaseError(error.message);
+  if (error || !data) throw new NotFoundError(entityLabels[table], id);
+}

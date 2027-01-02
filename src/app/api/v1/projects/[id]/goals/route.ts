@@ -1,3 +1,4 @@
+import { assertOwnedRow } from "@/lib/api/ownership";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -32,7 +33,7 @@ async function handleGet(
     const { id } = await params;
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate, matching the notes/resources/goals/contacts families.
-    await projectService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "projects", userId, id);
     const relations = await projectService.getWithRelations(userId, id, {
       supabase,
     });
@@ -70,7 +71,7 @@ async function handlePost(
     const { goal_id } = await validateBody(request, linkGoalSchema);
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate before the write (was previously only checked after).
-    await projectService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "projects", userId, id);
     await projectService.linkToGoal(userId, id, goal_id, { supabase, userId });
     const project = await projectService.getById(userId, id, { supabase, userId });
     return created(project);
@@ -102,7 +103,7 @@ async function handleDelete(
     }
     const supabase = await createDataClient(authResult);
     // Ownership pre-gate before the write (was previously only checked after).
-    await projectService.getById(userId, id, { supabase });
+    await assertOwnedRow(supabase, "projects", userId, id);
     await projectService.unlinkFromGoal(userId, id, goalId, { supabase, userId });
     const project = await projectService.getById(userId, id, { supabase, userId });
     return success(project);
