@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React, { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, NotebookPen, Plus } from "lucide-react";
+import { ChevronRightIcon, NotebookPen, Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/views/empty-state";
@@ -37,33 +37,20 @@ function CollapsibleNoteGroup({
 
   return (
     <div className="mb-6">
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setIsOpen(!isOpen);
-          }
-        }}
-        className="flex w-full cursor-pointer items-center gap-2 px-1 py-2"
+        onClick={() => setIsOpen((open) => !open)}
+        className="group/disclosure flex cursor-pointer items-center gap-2 text-start w-full px-1 py-2"
       >
-        <span className="text-muted-foreground">
-          {isOpen ? (
-            <ChevronDownIcon className="size-4" />
-          ) : (
-            <ChevronRightIcon className="size-4" />
-          )}
-        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
         <Badge variant="outline" className="text-xs font-medium">
           {group.groupName}
         </Badge>
         <span className="text-sm text-muted-foreground">
           {group.notes.length} {group.notes.length === 1 ? "note" : "notes"}
         </span>
-      </div>
+      </button>
 
       {isOpen && (
         <div className="rounded-lg border divide-y">

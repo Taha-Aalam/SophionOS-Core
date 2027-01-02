@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React, { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon, Plus } from "lucide-react";
+import { ChevronRightIcon, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -59,42 +59,28 @@ function CollapsibleGoalSection({
 
   return (
     <div className="mb-6">
-      <div
-        role="button"
-        tabIndex={0}
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(!isOpen)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setIsOpen(!isOpen);
-          }
-        }}
-        className="flex w-full cursor-pointer items-center gap-2 mb-3 group"
-      >
-        <span className="text-muted-foreground">
-          {isOpen ? (
-            <ChevronDownIcon className="size-4" />
-          ) : (
-            <ChevronRightIcon className="size-4" />
-          )}
-        </span>
-        <Badge variant="outline" className="text-xs font-medium">
-          {group.goalId === "unassigned" ? t("common.noGoal") : group.goalName}
-        </Badge>
-        <span className="text-sm text-muted-foreground">
-          ({group.projects.length} {group.projects.length === 1 ? "project" : "projects"})
-        </span>
+      <div className="group mb-3 flex w-full items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((open) => !open)}
+          className="group/disclosure flex cursor-pointer items-center gap-2 text-start min-w-0 flex-1"
+        >
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground group-aria-expanded/disclosure:rotate-90 rtl:group-aria-expanded/disclosure:-rotate-90" />
+          <Badge variant="outline" className="text-xs font-medium">
+            {group.goalId === "unassigned" ? t("common.noGoal") : group.goalName}
+          </Badge>
+          <span className="text-sm text-muted-foreground">
+            ({group.projects.length} {group.projects.length === 1 ? "project" : "projects"})
+          </span>
+        </button>
         {group.goalId !== "unassigned" && (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="ml-auto opacity-0 group-hover:opacity-100 transition-opacity"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCreateProject(group.goalId);
-            }}
+            className="ml-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            onClick={() => onCreateProject(group.goalId)}
             title={t("projectsByGoalView.createProjectUnderV0", { v0: group.goalName })}
           >
             <Plus className="size-4" />

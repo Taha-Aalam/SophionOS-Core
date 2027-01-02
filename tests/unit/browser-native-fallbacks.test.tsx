@@ -162,14 +162,19 @@ describe("C9 — convertible disclosure/button sites", () => {
     expect(upload).toContain("onDrop={handleDrop}");
   });
 
-  it("leaves all eight heading-bearing group headers untouched", () => {
+  it("uses native disclosure buttons across all grouped views", () => {
     const files = [
       "tasks-by-group-view", "notes-by-group-view", "resources-by-group-view",
       "areas-by-type-view", "projects-by-area-view", "projects-by-goal-view",
       "contacts-by-category-view", "contacts-follow-up-view",
     ];
-    for (const file of files) {
-      expect(src(`src/components/views/${file}.tsx`)).toContain('role="button"');
+    for (const path of [
+      ...files.map((file) => `src/components/views/${file}.tsx`),
+      "src/app/(dashboard)/knowledge/page.tsx",
+      "src/app/(dashboard)/knowledge/knowledge-topics-section.tsx",
+      "src/app/(dashboard)/topics/topics-content.tsx",
+    ]) {
+      expect(src(path)).toMatch(/<button\s+type="button"\s+aria-expanded=\{isOpen\}/);
     }
   });
 });
