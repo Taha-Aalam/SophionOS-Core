@@ -294,59 +294,34 @@ function parsePrefs(value: unknown): NotificationPrefs | null {
   return value as NotificationPrefs;
 }
 
-function parseTimezone(value: unknown): string {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return "UTC";
-  const tz = (value as { timezone?: unknown }).timezone;
-  return typeof tz === "string" && tz.trim() ? tz.trim() : "UTC";
-}
+type BriefCandidate = { userId: string; prefs: NotificationPrefs; timezone: string };
 
 export async function listNotificationCandidates(
   supabase: SupabaseClient,
-): Promise<
-  Array<{ userId: string; prefs: NotificationPrefs; timezone: string }>
-> {
-  const [{ data: notifRows, error: notifErr }, { data: prefRows, error: prefErr }] =
-    await Promise.all([
-      supabase
-        .from("user_settings")
-        .select("user_id, value")
-        .eq("key", "notifications")
-        .order("user_id"),
-      supabase
-        .from("user_settings")
-        .select("user_id, value")
-        .eq("key", "preferences"),
-    ]);
+): Promise<BriefCandidate[]> {
+  const candidates: BriefCandidate[] = [];
+  let cursor: string | undefined;
+  // Continue until empty even if PostgREST caps the response below our limit.
+  // Advance past malformed preferences too, so a bad row cannot stall a run.
+  for (;;) {
+    const query = supabase
+      .from("brief_candidates")
+      .select("user_id,prefs,timezone")
+      .order("user_id")
+      .limit(500);
+    if (cursor !== undefined) query.gt("user_id", cursor);
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data?.length) return candidates;
 
-  if (notifErr) throw notifErr;
-  if (prefErr) throw prefErr;
-
-  const tzByUser = new Map<string, string>();
-  for (const row of prefRows ?? []) {
-    if (row.user_id) {
-      tzByUser.set(row.user_id as string, parseTimezone(row.value));
+    for (const row of data) {
+      cursor = row.user_id;
+      const prefs = parsePrefs(row.prefs);
+      if (!row.user_id || !prefs) continue;
+      const timezone = typeof row.timezone === "string" ? row.timezone.trim() : "";
+      candidates.push({ userId: row.user_id, prefs, timezone: timezone || "UTC" });
     }
   }
-
-  const out: Array<{
-    userId: string;
-    prefs: NotificationPrefs;
-    timezone: string;
-  }> = [];
-
-  for (const row of notifRows ?? []) {
-    const userId = row.user_id as string | null;
-    if (!userId) continue;
-    const prefs = parsePrefs(row.value);
-    if (!prefs) continue;
-    out.push({
-      userId,
-      prefs,
-      timezone: tzByUser.get(userId) ?? "UTC",
-    });
-  }
-
-  return out;
 }
 
 export function createDefaultBriefDispatchDeps(
