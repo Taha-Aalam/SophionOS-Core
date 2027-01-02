@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { projectService } from "@/lib/services/project.service";
 import { goalService } from "@/lib/services/goal.service";
@@ -88,6 +88,30 @@ describe("server query hydration", () => {
     });
     const [topic] = await serverFetchTopics(supabase as never, "user-1");
     expect(topic).toMatchObject({ linkedAreaIds: ["one", "two"], notesCount: 1, resourcesCount: 1 });
+  });
+
+  it("reads each goal relation once for progress and open counts", async () => {
+    const client = createMockSupabase({
+      goals: [{ id: "g", user_id: "u" }, { id: "empty", user_id: "u" }],
+      goal_projects: [{ goal_id: "g", project: [{ id: "p", status: "active" }] }],
+      goal_tasks: [{ goal_id: "g", task: { id: "t", project_id: "p" } }],
+      goal_notes: [
+        { goal_id: "g", note: { id: "n", status: "active" } },
+        { goal_id: "g", note: { id: "a", status: "archive" } },
+        { goal_id: "g", note: null },
+      ],
+      goal_resources: [
+        { goal_id: "g", resource: { id: "r", status: "completed" } },
+        { goal_id: "g", resource: { id: "s", is_archived: true } },
+      ],
+    });
+    const reads = vi.spyOn(client, "from");
+    const [goal, empty] = await serverFetchGoals(client as never, "u");
+    expect(goal).toMatchObject({ projectCount: 1, taskCount: 1, noteCount: 1, resourceCount: 0 });
+    expect(empty).toMatchObject({ projectCount: 0, taskCount: 0, noteCount: 0, resourceCount: 0 });
+    expect(reads.mock.calls.flat().filter(table => table.startsWith("goal_")).sort()).toEqual([
+      "goal_areas", "goal_notes", "goal_projects", "goal_resources", "goal_tasks",
+    ]);
   });
 
   it("hydrates goals with linked area ids and recomputed progress", async () => {
