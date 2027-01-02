@@ -67,6 +67,7 @@ import {
   useRestoreNote,
   useUpdateNote,
 } from "@/lib/hooks/use-notes";
+import { useNoteDraft } from "@/lib/hooks/use-note-draft";
 import { useProjects } from "@/lib/hooks/use-projects";
 import { useTasks } from "@/lib/hooks/use-tasks";
 import { useEscapeBack } from "@/lib/hooks/use-escape-back";
@@ -88,8 +89,6 @@ const NoteEditor = dynamic(
     loading: () => <Skeleton className="min-h-[400px] w-full flex-1" />,
   },
 );
-
-const AUTOSAVE_DELAY_MS = 1000;
 
 export function NoteDetailContent() {
   const { t } = useI18n();
@@ -115,11 +114,13 @@ export function NoteDetailContent() {
   const [localProjectIds, setLocalProjectIds] = useState<string[]>([]);
   const [localTaskIds, setLocalTaskIds] = useState<string[]>([]);
 
-  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingContent = useRef<string | null>(null);
   const syncedNoteIdRef = useRef<string | null>(null);
 
   const { data: note, isLoading, isError: noteError, refetch: refetchNote } = useNoteByIdentifier(noteId);
+  const { draft, change, flush, discard } = useNoteDraft(note?.user_id, note?.id);
+  const displayState = draft?.state === "failed" ? "failed"
+    : draft?.state === "dirty" || draft?.state === "saving" || saveState === "saving" ? "saving"
+    : draft?.state ?? saveState;
   const { data: areas = [] } = useAreas();
   const { data: goals = [] } = useGoals({ status: "all" });
   const { data: projects = [] } = useProjects({ status: "all" });
@@ -180,20 +181,6 @@ export function NoteDetailContent() {
     [note, updateNote],
   );
 
-  const handleContentChange = useCallback(
-    (content: string) => {
-      pendingContent.current = content;
-      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = setTimeout(() => {
-        if (pendingContent.current !== null) {
-          save({ content: pendingContent.current });
-          pendingContent.current = null;
-        }
-      }, AUTOSAVE_DELAY_MS);
-    },
-    [save],
-  );
-
   const handleTitleBlur = () => {
     if (note && localTitle !== note.name && localTitle.trim()) {
       save({ name: localTitle.trim() });
@@ -229,6 +216,7 @@ export function NoteDetailContent() {
   const handleDelete = async () => {
     if (!note) return;
     await deleteNote.mutateAsync(note.id);
+    discard();
     router.push("/notes");
   };
 
@@ -252,11 +240,6 @@ export function NoteDetailContent() {
     }
   };
 
-  useEffect(() => {
-    return () => {
-      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-    };
-  }, []);
 
   if (noteError) {
     return (
@@ -367,8 +350,11 @@ export function NoteDetailContent() {
             <Pin className={cn("size-3.5", note.pin && "fill-current")} />
           </button>
 
-          {saveState === "saving" && <span className="text-xs" role="status" aria-live="polite">{t("preferences.saving")}</span>}
-          {saveState === "saved" && <span className="text-xs text-green-600 dark:text-green-400" role="status" aria-live="polite">{t("noteDetailContent.saved")}</span>}
+          {displayState === "failed" && (
+            <Button variant="outline" size="sm" onClick={() => void flush()}>{t("action.retry")}</Button>
+          )}
+          {displayState === "saving" && <span className="text-xs" role="status" aria-live="polite">{t("preferences.saving")}</span>}
+          {displayState === "saved" && <span className="text-xs text-green-600 dark:text-green-400" role="status" aria-live="polite">{t("noteDetailContent.saved")}</span>}
 
           {/* Mobile: edit icon opens bottom metadata. Desktop: panel toggle for side rail */}
           <Button
@@ -460,8 +446,9 @@ export function NoteDetailContent() {
             className="mb-4 w-full bg-transparent text-2xl font-bold tracking-tight font-heading outline-none placeholder:text-muted-foreground/50"
           />
           <NoteEditor
-            content={note.content}
-            onChange={handleContentChange}
+            key={note.id}
+            content={draft?.content ?? note.content}
+            onChange={change}
             placeholder={t("noteDetailContent.startWritingYourNote")}
             className="flex-1"
           />

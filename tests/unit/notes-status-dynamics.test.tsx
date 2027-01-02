@@ -184,6 +184,36 @@ describe("note status is dynamic across every rendered copy", () => {
     expect(toast.error).toHaveBeenCalledWith("save failed");
   });
 
+  it("keeps a concurrent pin when a content write fails", async () => {
+    const write = deferred<typeof baseNote>();
+    mockUpdate.mockReturnValueOnce(write.promise);
+    const { result } = renderHook(() => useUpdateNote(), { wrapper });
+    act(() => result.current.mutate({ id: NOTE_ID, input: { content: "draft" } }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    client.setQueryData(LIST_KEY, [{ ...listCache()[0], pin: true }]);
+    write.reject(new Error("offline"));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(listCache()[0]).toMatchObject({ pin: true, status: "inbox" });
+    expect(Reflect.get(listCache()[0], "content")).toBeUndefined();
+  });
+
+  it("preserves a slow first read and refreshes metadata when autosave finishes last", async () => {
+    const cold = deferred<typeof baseNote[]>();
+    const read = client.fetchQuery({ queryKey: ["notes", "cold"], queryFn: () => cold.promise });
+    const first = deferred<typeof baseNote>();
+    mockUpdate.mockReturnValueOnce(first.promise).mockResolvedValueOnce(baseNote);
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useUpdateNote(), { wrapper });
+    act(() => result.current.mutate({ id: NOTE_ID, input: { name: "New name" } }));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
+    act(() => result.current.mutate({ id: NOTE_ID, input: { content: "Draft" } }));
+    cold.resolve([baseNote]);
+    await expect(read).resolves.toEqual([baseNote]);
+    first.resolve(baseNote);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: ["dashboard"] }));
+  });
+
   it("ends at the final intent when reversed before the first request settles", async () => {
     const first = deferred<typeof baseNote>();
     const second = deferred<typeof baseNote>();

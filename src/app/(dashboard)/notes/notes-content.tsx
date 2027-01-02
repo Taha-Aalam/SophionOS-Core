@@ -23,6 +23,7 @@ import {
 import { SquarePenIcon } from "@/components/icons";
 import { useI18n } from "@/components/providers/i18n-provider";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NoteRow } from "@/components/entities/note-row";
@@ -34,8 +35,7 @@ import { useAreas } from "@/lib/hooks/use-areas";
 import { useGoals } from "@/lib/hooks/use-goals";
 import {
   useArchiveNote,
-  useBulkArchiveNotes,
-  useBulkDeleteNotes,
+  useNoteSelection,
   useDeleteNote,
   useNotes,
   useRestoreNote,
@@ -93,6 +93,7 @@ export function NotesContent() {
   const [filterProjectIds, setFilterProjectIds] = useState<string[]>([]);
   const [filterTaskIds, setFilterTaskIds] = useState<string[]>([]);
   const [filterNotebook, setFilterNotebook] = useState("");
+  const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const { data: allNotes = [], isLoading, isError, refetch } = useNotes({ includeArchived: true });
@@ -104,8 +105,7 @@ export function NotesContent() {
 
   const updateNote = useUpdateNote();
   const archiveNote = useArchiveNote();
-  const bulkArchive = useBulkArchiveNotes();
-  const bulkDelete = useBulkDeleteNotes();
+  const selection = useNoteSelection();
   const restoreNote = useRestoreNote();
   const deleteNote = useDeleteNote();
 
@@ -294,7 +294,8 @@ export function NotesContent() {
       return;
     }
 
-    const visibleNoteIds = new Set(visibleNotes.map((note) => note.id));
+    const selectable = activeTab.startsWith("by_") ? allNotes.filter((n) => !n.is_archived) : visibleNotes;
+    const visibleNoteIds = new Set(selectable.map((note) => note.id));
     const nextSelectedIds = new Set(
       Array.from(selectedIds).filter((id) => visibleNoteIds.has(id)),
     );
@@ -312,7 +313,7 @@ export function NotesContent() {
         cancelled = true;
       };
     }
-  }, [selectedIds, visibleNotes]);
+  }, [activeTab, allNotes, selectedIds, visibleNotes]);
 
   const activeAreas = useMemo(() => allAreas.filter((a) => !a.archive), [allAreas]);
   const activeGoals = useMemo(() => allGoals.filter((g) => !g.is_archived), [allGoals]);
@@ -322,26 +323,17 @@ export function NotesContent() {
   );
   const compactTabTriggerClassName = "snap-start";
 
-  const handleArchiveSelected = async () => {
-    if (selectedIds.size === 0) return;
-    await bulkArchive.mutateAsync(Array.from(selectedIds));
-    setSelectedIds(new Set());
-  };
+  function changeSelection(action: "archive" | "restore" | "delete") {
+    if (!selectedIds.size || selection.isPending) return;
+    if (action === "delete" && !window.confirm(`Permanently delete ${selectedIds.size} selected notes? This cannot be undone.`)) return;
+    selection.mutate({ ids: [...selectedIds], action }, {
+      onSuccess: (confirmed) => {
+        setSelectedIds((current) => new Set([...current].filter((id) => !confirmed.has(id))));
+      },
+    });
+  }
 
-  const handleDeleteSelected = async () => {
-    if (selectedIds.size === 0) return;
-    await bulkDelete.mutateAsync(Array.from(selectedIds));
-    setSelectedIds(new Set());
-  };
-
-  const handleRestoreSelected = async () => {
-    for (const id of selectedIds) {
-      await restoreNote.mutateAsync(id);
-    }
-    setSelectedIds(new Set());
-  };
-
-  // ── Note row renderer (shared by flat list and grouped views) ──────────────
+  // Note row renderer (shared by flat list and grouped views) ──────────────
 
   const renderNoteRow = (note: Note) => {
     const isSelected = selectedIds.has(note.id);
@@ -361,7 +353,7 @@ export function NotesContent() {
       .map((id) => taskMap.get(id)?.name)
       .filter((n): n is string => Boolean(n));
 
-    return (
+    const row = (
       <NoteRow
         key={note.id}
         note={note}
@@ -372,11 +364,28 @@ export function NotesContent() {
         isSelected={isSelected}
         onPinToggle={(id, pin) => updateNote.mutate({ id, input: { pin } })}
         onFavoriteToggle={(id, favorite) => updateNote.mutate({ id, input: { favorite } })}
-        onSaveStatusChange={(id, saved) => updateNote.mutate({ id, input: { status: saved ? "completed" : "inbox" } })}
+        onSaveStatusChange={selecting ? undefined : (id, saved) => updateNote.mutate({ id, input: { status: saved ? "completed" : "inbox" } })}
         onArchive={(id) => archiveNote.mutate(id)}
         onRestore={(id) => restoreNote.mutate(id)}
         onDelete={(id) => deleteNote.mutate(id)}
       />
+    );
+    if (!selecting) return row;
+    return (
+      <div key={note.id} className="flex items-center pl-4">
+        <Checkbox
+          aria-label={`Select ${note.name}`}
+          checked={isSelected}
+          disabled={selection.isPending}
+          onCheckedChange={(checked) => setSelectedIds((current) => {
+            const next = new Set(current);
+            if (checked) next.add(note.id);
+            else next.delete(note.id);
+            return next;
+          })}
+        />
+        <div className="min-w-0 flex-1">{row}</div>
+      </div>
     );
   };
 
@@ -400,6 +409,18 @@ export function NotesContent() {
             </p>
           </div>
         </div>
+        <Button
+          className="ml-auto mr-2"
+          variant="outline"
+          disabled={selection.isPending}
+          aria-pressed={selecting}
+          onClick={() => {
+            setSelecting(!selecting);
+            setSelectedIds(new Set());
+          }}
+        >
+          {selecting ? t("action.cancel") : t("page.selectNotes")}
+        </Button>
         <Button onClick={() => router.push("/notes/new")}>
           <Plus className="size-4" />
           {t("action.newNote")}
@@ -496,21 +517,23 @@ export function NotesContent() {
             <span className="text-sm font-medium">
               {t("notes.selected", { count: selectedIds.size })}
             </span>
-            <div className="ml-auto flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" onClick={handleArchiveSelected}>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 sm:h-8 text-xs"
+                disabled={selection.isPending}
+                onClick={() => changeSelection(activeTab === NOTE_VIEW.ARCHIVED ? "restore" : "archive")}
+              >
                 <Archive className="mr-1.5 size-3.5" />
-                {t("notes.bulk.archive")}
-              </Button>
-              <Button variant="outline" size="sm" className="h-10 sm:h-8 text-xs" onClick={handleRestoreSelected}>
-                <Archive className="mr-1.5 size-3.5" />
-                {t("notes.bulk.restore")}
+                {activeTab === NOTE_VIEW.ARCHIVED ? t("notes.bulk.restore") : t("notes.bulk.archive")}
               </Button>
               <Button
                 variant="destructive"
                 size="sm"
                 className="h-10 sm:h-8 text-xs"
-                onClick={handleDeleteSelected}
-                disabled={bulkDelete.isPending}
+                onClick={() => changeSelection("delete")}
+                disabled={selection.isPending}
               >
                 <Trash2 className="mr-1.5 size-3.5" />
                 {t("notes.bulk.delete")}
@@ -537,7 +560,7 @@ export function NotesContent() {
           NOTE_VIEW.FAVORITE,
           NOTE_VIEW.COMPLETED,
           NOTE_VIEW.ARCHIVED,
-        ] as NoteView[]).map((tab) => (
+        ] as NoteView[]).filter((tab) => tab === activeTab).map((tab) => (
           <TabsContent key={tab} value={tab} className="mt-0 flex-1">
             {isLoading ? (
               <div className="flex items-center justify-center py-16 text-sm text-muted-foreground">
