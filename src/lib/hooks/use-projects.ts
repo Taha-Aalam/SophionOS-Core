@@ -91,15 +91,48 @@ export function useProjectWithRelations(id: string) {
   });
 }
 
+type Client = ReturnType<typeof useQueryClient>;
+
+// Detail keys may contain either a slug or an ID. Match the loaded row,
+// leaving junction payloads and untouched list entries alone.
+function reconcileProject(client: Client, id: string, patch?: Partial<Project>, created = false) {
+  const merge = (rows: Project[]) => patch
+    ? rows.map((p) => p.id === id ? { ...p, ...patch } : p)
+    : rows.filter((p) => p.id !== id);
+
+  for (const [key, value] of client.getQueriesData<Project | Project[]>({ queryKey: [PROJECTS_QUERY_KEY] })) {
+    if (Array.isArray(value)) {
+      if (value.some((p) => p.id === id)) {
+        client.setQueryData(key, merge(value));
+      } else if (created && patch && key.length === 2 && typeof key[1] === "object" && key[1]) {
+        const filters = key[1] as Parameters<typeof useProjects>[0];
+        if (!patch.is_archived && (!filters.status || filters.status === "all" || filters.status === patch.status)
+          && !filters.term && !filters.areaId && !filters.priority) {
+          client.setQueryData(key, [patch, ...value]);
+        }
+      }
+    } else if (value?.id === id) {
+      if (patch) client.setQueryData(key, { ...value, ...patch });
+      else client.removeQueries({ queryKey: key, exact: true });
+    }
+  }
+  if (!patch) client.removeQueries({ queryKey: [PROJECTS_QUERY_KEY, "relations", id] });
+  for (const parent of [AREA_DETAIL_QUERY_KEY, GOAL_DETAIL_QUERY_KEY]) {
+    client.setQueriesData<{ projects?: Project[] }>({ queryKey: [parent] }, (data) =>
+      data?.projects?.some((p) => p.id === id) ? { ...data, projects: merge(data.projects) } : data,
+    );
+  }
+}
+
 export function useCreateProject() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
     mutationFn: (input: CreateProjectInput) => projectService.create(user!.id, input),
-    onSuccess: async () => {
-      await invalidateProjectGraph(queryClient);
-      queryClient.invalidateQueries({ queryKey: ["goal-detail"] });
+    onSuccess: (project) => {
+      reconcileProject(queryClient, project.id, project, true);
+      void invalidateProjectGraph(queryClient);
       toast.success("Project created successfully");
     },
     onError: (error: Error) => {
@@ -115,8 +148,9 @@ export function useUpdateProject() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateProjectInput }) =>
       projectService.update(user!.id, id, input),
-    onSuccess: async () => {
-      await invalidateProjectGraph(queryClient);
+    onSuccess: (project) => {
+      reconcileProject(queryClient, project.id, project);
+      void invalidateProjectGraph(queryClient);
       toast.success("Project updated successfully");
     },
     onError: (error: Error) => {
@@ -131,8 +165,9 @@ export function useDeleteProject() {
 
   return useMutation({
     mutationFn: (id: string) => projectService.delete(user!.id, id),
-    onSuccess: async () => {
-      await invalidateProjectGraph(queryClient);
+    onSuccess: (_, id) => {
+      reconcileProject(queryClient, id);
+      void invalidateProjectGraph(queryClient);
       toast.success("Project deleted successfully");
     },
     onError: (error: Error) => {
@@ -296,91 +331,66 @@ export function useRestoreProject() {
   });
 }
 
+function cachedStatus(client: Client, id: string) {
+  for (const [, value] of client.getQueriesData<Project[] | Project>({ queryKey: [PROJECTS_QUERY_KEY] })) {
+    const row = Array.isArray(value) ? value.find((p) => p.id === id) : value;
+    if (row?.id === id) return row.status;
+  }
+  for (const parent of [AREA_DETAIL_QUERY_KEY, GOAL_DETAIL_QUERY_KEY]) {
+    for (const [, data] of client.getQueriesData<{ projects?: Project[] }>({ queryKey: [parent] })) {
+      const row = data?.projects?.find((p) => p.id === id);
+      if (row) return row.status;
+    }
+  }
+}
+
+interface CardQueue {
+  tail: Promise<void>;
+  pending: number;
+  confirmed?: ProjectStatus;
+}
+
+const moves = new WeakMap<Client, Map<string, CardQueue>>();
+
 export function useUpdateProjectStatus() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   return useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ProjectStatus }) =>
-      projectService.update(user!.id, id, { status }),
-    onMutate: async ({ id, status }) => {
-      await Promise.all([
-        queryClient.cancelQueries({ queryKey: [PROJECTS_QUERY_KEY] }),
-        queryClient.cancelQueries({ queryKey: [AREA_DETAIL_QUERY_KEY] }),
-        queryClient.cancelQueries({ queryKey: [GOAL_DETAIL_QUERY_KEY] }),
-      ]);
-      const previousProjects = queryClient.getQueriesData<Project[]>({
-        queryKey: [PROJECTS_QUERY_KEY],
-      });
-      const previousProject = queryClient.getQueryData<Project>([PROJECTS_QUERY_KEY, id]);
-      const previousAreaDetails = queryClient.getQueriesData<{ projects?: Project[] }>({
-        queryKey: [AREA_DETAIL_QUERY_KEY],
-      });
-      const previousGoalDetails = queryClient.getQueriesData<{ projects?: Project[] }>({
-        queryKey: [GOAL_DETAIL_QUERY_KEY],
-      });
-
-      queryClient.setQueriesData<Project[]>({ queryKey: [PROJECTS_QUERY_KEY] }, (current) => {
-        if (!Array.isArray(current)) {
-          return current;
-        }
-
-        return current.map((project) => (project.id === id ? { ...project, status } : project));
-      });
-      queryClient.setQueryData<Project>([PROJECTS_QUERY_KEY, id], (current) =>
-        current ? { ...current, status } : current,
-      );
-      queryClient.setQueriesData<{ projects?: Project[] }>(
-        { queryKey: [AREA_DETAIL_QUERY_KEY] },
-        (current) => {
-          if (!current || !Array.isArray(current.projects)) {
-            return current;
-          }
-          return {
-            ...current,
-            projects: current.projects.map((project) =>
-              project.id === id ? { ...project, status } : project,
-            ),
-          };
-        },
-      );
-      queryClient.setQueriesData<{ projects?: Project[] }>(
-        { queryKey: [GOAL_DETAIL_QUERY_KEY] },
-        (current) => {
-          if (!current || !Array.isArray(current.projects)) {
-            return current;
-          }
-          return {
-            ...current,
-            projects: current.projects.map((project) =>
-              project.id === id ? { ...project, status } : project,
-            ),
-          };
-        },
-      );
-
-      return {
-        previousProject,
-        previousProjects,
-        previousAreaDetails,
-        previousGoalDetails,
-      };
+    mutationKey: ["project-status"],
+    onMutate: ({ id, status }: { id: string; status: ProjectStatus }) => {
+      for (const key of [PROJECTS_QUERY_KEY, AREA_DETAIL_QUERY_KEY, GOAL_DETAIL_QUERY_KEY]) {
+        void queryClient.cancelQueries({ queryKey: [key] });
+      }
+      let cards = moves.get(queryClient);
+      if (!cards) {
+        cards = new Map();
+        moves.set(queryClient, cards);
+      }
+      let card = cards.get(id);
+      if (!card) {
+        card = { tail: Promise.resolve(), pending: 0, confirmed: cachedStatus(queryClient, id) };
+        cards.set(id, card);
+      }
+      card.pending++;
+      reconcileProject(queryClient, id, { status });
+      return card;
     },
-    onError: (error: Error, variables, context) => {
-      context?.previousProjects.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      context?.previousAreaDetails.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      context?.previousGoalDetails.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      queryClient.setQueryData([PROJECTS_QUERY_KEY, variables.id], context?.previousProject);
+    mutationFn: ({ id, status }) => {
+      const card = moves.get(queryClient)!.get(id)!;
+      const write = card.tail.then(() => projectService.update(user!.id, id, { status }));
+      card.tail = write.then((project) => { card.confirmed = project.status; }, () => {});
+      return write;
+    },
+    onError: (error: Error) => {
       toast.error(error.message || "Failed to update project status");
     },
-    onSettled: async () => {
-      await invalidateProjectGraph(queryClient);
+    onSettled: (_, __, { id }, card) => {
+      if (!card || --card.pending) return;
+      if (card.confirmed) reconcileProject(queryClient, id, { status: card.confirmed });
+      const cards = moves.get(queryClient)!;
+      cards.delete(id);
+      if (!cards.size) void invalidateProjectGraph(queryClient);
     },
   });
 }

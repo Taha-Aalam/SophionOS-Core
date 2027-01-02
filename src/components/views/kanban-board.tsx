@@ -44,27 +44,12 @@ interface KanbanBoardProps {
 }
 
 export function KanbanBoard({ projects, areas, duplicateIndices, onProjectClick }: KanbanBoardProps) {
-  const { t, tp } = useI18n();
+  const { t } = useI18n();
   const updateStatus = useUpdateProjectStatus();
-  const [optimisticProjects, setOptimisticProjects] = React.useState<Project[]>(projects);
-
-  // Reset optimistic state when the upstream `projects` prop changes,
-  // unless a mutation is in flight (so a slow server doesn't snap the
-  // dragged card back to its old column). `setLastProjects` is the
-  // "Adjusting state on prop change" pattern — calling setState during
-  // render, not from inside an effect.
-  const [lastProjects, setLastProjects] = React.useState(projects);
-  if (projects !== lastProjects) {
-    setLastProjects(projects);
-    if (!updateStatus.isPending) {
-      setOptimisticProjects(projects);
-    }
-  }
-
   const areaMap = React.useMemo(() => new Map(areas.map((area) => [area.id, area])), [areas]);
-  const projectsByStatus = React.useMemo(() => groupProjectsByStatus(optimisticProjects), [optimisticProjects]);
+  const projectsByStatus = React.useMemo(() => groupProjectsByStatus(projects), [projects]);
 
-  if (optimisticProjects.length === 0) {
+  if (projects.length === 0) {
     return <EmptyState icon={FolderOpen} title={t("kanbanBoard.noProjects")} description={t("kanbanBoard.createAProjectToGetStarted")} />;
   }
 
@@ -75,29 +60,8 @@ export function KanbanBoard({ projects, areas, duplicateIndices, onProjectClick 
       return;
     }
 
-    if (
-      destination.droppableId === source.droppableId &&
-      destination.index === source.index
-    ) {
-      return;
-    }
-
-    const newStatus = destination.droppableId as ProjectStatus;
-
-    // Optimistic update: move the project to the new status immediately
-    setOptimisticProjects((prev) =>
-      prev.map((p) => (p.id === draggableId ? { ...p, status: newStatus } : p)),
-    );
-
-    updateStatus.mutate(
-      { id: draggableId, status: newStatus },
-      {
-        onError: () => {
-          // Revert on error
-          setOptimisticProjects(projects);
-        },
-      },
-    );
+    if (destination.droppableId === source.droppableId) return;
+    updateStatus.mutate({ id: draggableId, status: destination.droppableId as ProjectStatus });
   };
 
   return (

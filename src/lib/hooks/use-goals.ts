@@ -44,6 +44,8 @@ function invalidateGoalCoreGraph(
 }
 
 interface GoalMutationContext {
+  applied?: Partial<Goal>;
+  goalId: string;
   previousGoalDetails: Array<[readonly unknown[], GoalDetailData | undefined]>;
   previousGoals: Array<[readonly unknown[], Goal | Goal[] | undefined]>;
   previousAreaDetails: Array<[readonly unknown[], AreaDetailData | undefined]>;
@@ -131,6 +133,7 @@ async function optimisticallyPatchGoal(
 
   if (!currentGoal) {
     return {
+      goalId,
       previousGoalDetails,
       previousGoals,
       previousAreaDetails,
@@ -178,6 +181,8 @@ async function optimisticallyPatchGoal(
   });
 
   return {
+    goalId,
+    applied: nextPatch,
     previousGoalDetails,
     previousGoals,
     previousAreaDetails,
@@ -188,15 +193,47 @@ function restoreGoalCaches(
   queryClient: ReturnType<typeof useQueryClient>,
   context?: GoalMutationContext,
 ): void {
-  context?.previousGoals.forEach(([queryKey, data]) => {
-    queryClient.setQueryData(queryKey, data);
-  });
-  context?.previousGoalDetails.forEach(([queryKey, data]) => {
-    queryClient.setQueryData(queryKey, data);
-  });
-  context?.previousAreaDetails.forEach(([queryKey, data]) => {
-    queryClient.setQueryData(queryKey, data);
-  });
+  if (!context?.applied) return;
+  const id = context.goalId;
+  const fields = Object.entries(context.applied);
+  const undo = (current: Goal, previous: Goal) => {
+    const next = { ...current };
+    for (const [field, applied] of fields) {
+      const value = Reflect.get(current, field);
+      const matches = value === applied || (Array.isArray(value) && Array.isArray(applied) &&
+        value.length === applied.length && value.every((item, i) => item === applied[i]));
+      if (matches) Reflect.set(next, field, Reflect.get(previous, field));
+    }
+    return next;
+  };
+  const restoreRow = (current: Goal[], previous: Goal[]) => {
+    const old = previous.find((goal) => goal.id === id);
+    const row = current.find((goal) => goal.id === id);
+    if (row && old) return current.map((goal) => goal.id === id ? undo(goal, old) : goal);
+    const rows = current.filter((goal) => goal.id !== id);
+    if (old) rows.splice(previous.indexOf(old), 0, old);
+    return rows;
+  };
+  for (const [key, previous] of context.previousGoals) {
+    if (Array.isArray(previous)) {
+      queryClient.setQueryData<Goal[]>(key, (current) => current && restoreRow(current, previous));
+    } else if (previous?.id === id) {
+      queryClient.setQueryData<Goal>(key, (current) => current && undo(current, previous));
+    }
+  }
+  for (const [key, previous] of context.previousGoalDetails) {
+    if (previous?.goal.id === id) queryClient.setQueryData<GoalDetailData>(key, (current) =>
+      current && { ...current, goal: undo(current.goal, previous.goal) },
+    );
+  }
+  for (const [key, previous] of context.previousAreaDetails) {
+    if (!previous) continue;
+    queryClient.setQueryData<AreaDetailData>(key, (current) => current && {
+      ...current,
+      goals: restoreRow(current.goals, previous.goals),
+      allGoals: restoreRow(current.allGoals, previous.allGoals),
+    });
+  }
 }
 
 export interface GoalQueryFilters {
@@ -232,8 +269,9 @@ export function useCreateGoal() {
 
   return useMutation({
     mutationFn: (input: CreateGoalInput) => goalService.create(user!.id, input),
-    onSuccess: () => {
-      invalidateGoalGraph(queryClient);
+    onSuccess: (goal) => {
+      syncResolvedGoalCaches(queryClient, goal);
+      void invalidateGoalGraph(queryClient);
       toast.success("Goal created successfully");
     },
     onError: (error: Error) => {
@@ -258,8 +296,8 @@ export function useUpdateGoal() {
       restoreGoalCaches(queryClient, context);
       toast.error(error.message || "Failed to update goal");
     },
-    onSettled: async () => {
-      await invalidateGoalCoreGraph(queryClient);
+    onSettled: () => {
+      void invalidateGoalCoreGraph(queryClient);
     },
   });
 }
@@ -280,8 +318,8 @@ export function useArchiveGoal() {
       restoreGoalCaches(queryClient, context);
       toast.error(error.message || "Failed to archive goal");
     },
-    onSettled: async () => {
-      await invalidateGoalCoreGraph(queryClient);
+    onSettled: () => {
+      void invalidateGoalCoreGraph(queryClient);
     },
   });
 }
@@ -305,8 +343,8 @@ export function useCompleteGoal() {
       restoreGoalCaches(queryClient, context);
       toast.error(error.message || "Failed to complete goal");
     },
-    onSettled: async () => {
-      await invalidateGoalCoreGraph(queryClient);
+    onSettled: () => {
+      void invalidateGoalCoreGraph(queryClient);
     },
   });
 }
@@ -327,8 +365,8 @@ export function useRestoreGoal() {
       restoreGoalCaches(queryClient, context);
       toast.error(error.message || "Failed to restore goal");
     },
-    onSettled: async () => {
-      await invalidateGoalCoreGraph(queryClient);
+    onSettled: () => {
+      void invalidateGoalCoreGraph(queryClient);
     },
   });
 }
@@ -339,8 +377,23 @@ export function useDeleteGoal() {
 
   return useMutation({
     mutationFn: (id: string) => goalService.delete(user!.id, id),
-    onSuccess: async () => {
-      await invalidateGoalGraph(queryClient);
+    onSuccess: (_, id) => {
+      for (const [key, value] of queryClient.getQueriesData<Goal | Goal[]>({ queryKey: [GOALS_QUERY_KEY] })) {
+        if (Array.isArray(value)) queryClient.setQueryData(key, value.filter((g) => g.id !== id));
+        else if (value?.id === id) queryClient.removeQueries({ queryKey: key, exact: true });
+      }
+      queryClient.setQueriesData<AreaDetailData>({ queryKey: [AREA_DETAIL_QUERY_KEY] }, (area) =>
+        area && {
+          ...area,
+          goals: area.goals.filter((goal) => goal.id !== id),
+          allGoals: area.allGoals.filter((goal) => goal.id !== id),
+        },
+      );
+      queryClient.removeQueries({
+        queryKey: [GOAL_DETAIL_QUERY_KEY],
+        predicate: (q) => (q.state.data as GoalDetailData | undefined)?.goal?.id === id,
+      });
+      void invalidateGoalGraph(queryClient);
       toast.success("Goal deleted successfully");
     },
     onError: (error: Error) => {
