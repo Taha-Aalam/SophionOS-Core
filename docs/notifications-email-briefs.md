@@ -48,6 +48,57 @@ ALTER DATABASE postgres SET app.cron_secret = 'same-value-as-CRON_SECRET';
 The `invoke_brief_email_cron()` wrapper (created by the 2026-07-23 migration)
 fails soft with a WARNING if either GUC is unset.
 
+## Pause an unused hourly dispatcher
+
+For installations with pg_cron where briefs are intentionally off, the default
+schedule still starts 720 jobs per 30 days. Each skipped run can add a warning
+and a row to `cron.job_run_details`. A successful SQL job alone says nothing
+about delivery. Check the scheduler logs for the wrapper's skip warning and
+confirm the deployment is meant to have no subscribers. Fix missing settings
+instead if delivery is expected.
+
+Run this check as the job owner before and after any change.
+
+```sql
+SELECT jobid, schedule, active,
+       (SELECT count(*) FROM public.user_settings WHERE key = 'notifications') AS preference_rows
+FROM cron.job
+WHERE jobname = 'sophionos-brief-email-dispatch'
+  AND database = current_database()
+  AND command = 'SELECT public.invoke_brief_email_cron();';
+```
+
+If there is exactly one matching hourly job and no notification settings,
+record its `jobid` for both operations. Replace `NULL` in each statement with
+that same numeric ID after review. Leaving it unset changes nothing. The pause
+preserves existing history.
+
+```sql
+SELECT cron.alter_job(jobid, active := false)
+FROM cron.job
+WHERE jobname = 'sophionos-brief-email-dispatch'
+  AND database = current_database()
+  AND command = 'SELECT public.invoke_brief_email_cron();'
+  AND jobid = NULL::bigint  -- replace NULL with the reviewed job ID
+  AND schedule = '0 * * * *' AND active
+  AND NOT EXISTS (SELECT 1 FROM public.user_settings WHERE key = 'notifications');
+```
+
+**Resume before enabling signup for briefs.** Saving preferences does not
+restart the job. Configure both database settings, then run the following
+separate statement and verify `active` is true and the next scheduled run
+reaches the route. Missed days are not replayed.
+
+```sql
+SELECT cron.alter_job(jobid, active := true)
+FROM cron.job
+WHERE jobname = 'sophionos-brief-email-dispatch'
+  AND database = current_database()
+  AND command = 'SELECT public.invoke_brief_email_cron();'
+  AND jobid = NULL::bigint  -- replace NULL with the reviewed job ID
+  AND schedule = '0 * * * *' AND NOT active;
+```
+
 ## Verifying a deployment
 
 1. Check the job exists: `SELECT jobname, schedule, active FROM cron.job;`
