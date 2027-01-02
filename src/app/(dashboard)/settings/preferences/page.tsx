@@ -130,7 +130,7 @@ export default function PreferencesPage() {
                 onValueChange={(v) => setThemeSelect(v ?? undefined)}
                 disabled={isPending}
               >
-                <SelectTrigger className="w-full sm:w-48">
+                <SelectTrigger id="theme" className="w-full sm:w-48">
                   <SelectValue placeholder={t("preferences.theme.placeholder")}>
                     {(value) => {
                       const labelKey = THEMES.find((item) => item.value === value)?.labelKey;
@@ -162,7 +162,7 @@ export default function PreferencesPage() {
                 onValueChange={(v) => setLanguageSelect(v ?? undefined)}
                 disabled={isPending}
               >
-                <SelectTrigger className="w-full sm:w-48">
+                <SelectTrigger id="language" className="w-full sm:w-48">
                   <SelectValue placeholder={t("preferences.language.placeholder")}>
                     {(value) => AVAILABLE_LOCALES.find((item) => item.code === value)?.nativeName}
                   </SelectValue>
@@ -200,7 +200,7 @@ export default function PreferencesPage() {
                 onValueChange={(v) => setTimezoneSelect(v ?? undefined)}
                 disabled={isPending}
               >
-                <SelectTrigger className="w-full sm:w-64">
+                <SelectTrigger id="timezone" className="w-full sm:w-64">
                   <SelectValue placeholder={t("preferences.timezone.placeholder")} />
                 </SelectTrigger>
                 <SelectContent>

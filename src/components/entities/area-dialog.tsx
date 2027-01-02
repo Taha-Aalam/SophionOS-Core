@@ -40,9 +40,17 @@ interface AreaDialogProps {
 }
 
 const AREA_COLORS = [
-  "#EF4444", "#F97316", "#F59E0B", "#84CC16", "#22C55E",
-  "#14B8A6", "#06B6D4", "#3B82F6", "#8B5CF6", "#EC4899",
-];
+  { value: "#EF4444", label: "areaColor.red" },
+  { value: "#F97316", label: "areaColor.orange" },
+  { value: "#F59E0B", label: "areaColor.amber" },
+  { value: "#84CC16", label: "areaColor.lime" },
+  { value: "#22C55E", label: "areaColor.green" },
+  { value: "#14B8A6", label: "areaColor.teal" },
+  { value: "#06B6D4", label: "areaColor.cyan" },
+  { value: "#3B82F6", label: "areaColor.blue" },
+  { value: "#8B5CF6", label: "areaColor.violet" },
+  { value: "#EC4899", label: "areaColor.pink" },
+] as const;
 const DEFAULT_SUGGESTED_TYPES = ["Business", "Personal", "Studies"];
 type AreaFormValues = z.input<typeof createAreaSchema>;
 const areaResolver: Resolver<AreaFormValues> = async (values) => {
@@ -126,20 +134,25 @@ export function AreaDialog({
       color: area?.color || undefined,
       type: normalizedDefaultType,
     });
-  }, [area?.id, normalizedDefaultType, open, reset]);
+  }, [area?.id, area?.name, area?.description, area?.icon, area?.color, normalizedDefaultType, open, reset]);
 
   const selectedIcon = useWatch({ control, name: "icon" });
   const selectedColor = useWatch({ control, name: "color" });
 
   const onFormSubmit = async (data: AreaFormValues) => {
-    await onSubmit({
-      color: data.color,
-      description: data.description,
-      icon: data.icon,
-      name: data.name,
-      slug: data.slug,
-      type: normalizeAreaType(data.type),
-    });
+    try {
+      await onSubmit({
+        color: data.color,
+        description: data.description,
+        icon: data.icon,
+        name: data.name,
+        slug: data.slug,
+        type: normalizeAreaType(data.type),
+      });
+    } catch {
+      form.setError("root", { message: t("areaDialog.saveFailed") });
+      return;
+    }
     reset();
     onOpenChange(false);
   };
@@ -153,15 +166,15 @@ export function AreaDialog({
 
         <form onSubmit={handleSubmit(onFormSubmit as SubmitHandler<AreaFormValues>)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="name">{t("areaDialog.name")}</Label>
-            <Input id="name" placeholder={t("areaDialog.egCareerGrowth")} maxLength={100} {...register("name")} />
-            {errors.name && <p className="text-xs text-destructive">{String(errors.name.message)}</p>}
+            <Label htmlFor="name">{t("areaDialog.name")} <span aria-hidden className="text-destructive">*</span></Label>
+            <Input id="name" aria-required="true" aria-invalid={!!errors.name} aria-describedby={errors.name ? "area-name-error" : undefined} placeholder={t("areaDialog.egCareerGrowth")} maxLength={100} {...register("name")} />
+            {errors.name && <p id="area-name-error" role="alert" className="text-sm text-destructive">{String(errors.name.message)}</p>}
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="description">{t("areaDialog.description")}</Label>
-            <Textarea id="description" placeholder={t("areaDialog.describeThisArea")} rows={3} maxLength={500} {...register("description")} />
-            {errors.description && <p className="text-xs text-destructive">{String(errors.description.message)}</p>}
+            <Textarea id="description" aria-invalid={!!errors.description} aria-describedby={errors.description ? "area-description-error" : undefined} placeholder={t("areaDialog.describeThisArea")} rows={3} maxLength={500} {...register("description")} />
+            {errors.description && <p id="area-description-error" role="alert" className="text-sm text-destructive">{String(errors.description.message)}</p>}
           </div>
 
           <div className="space-y-2">
@@ -175,17 +188,29 @@ export function AreaDialog({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label>{t("areaDialog.color")}</Label>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">{t("areaDialog.color")}</legend>
             <div className="flex flex-wrap gap-2">
-              {AREA_COLORS.map((color) => (
-                <button key={color} type="button" onClick={() => setValue("color", color)}
-                  className={cn("w-8 h-8 rounded-full transition-colors",
-                    selectedColor === color && "ring-2 ring-offset-2 ring-primary ring-offset-background")}
-                  style={{ backgroundColor: color }} />
-              ))}
+              {AREA_COLORS.map(({ value, label }) => {
+                const selected = selectedColor?.toUpperCase() === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-label={t(label)}
+                    title={t(label)}
+                    aria-pressed={selected}
+                    onClick={() => setValue("color", value, { shouldDirty: true })}
+                    className={cn("grid size-8 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4",
+                      selected && "ring-2 ring-offset-2 ring-primary ring-offset-background")}
+                    style={{ backgroundColor: value }}
+                  >
+                    {selected && <Check aria-hidden className="size-5 rounded-full bg-background p-0.5" />}
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </fieldset>
 
           <div className="space-y-2">
             <Label htmlFor="type">{t("areaDialog.type")}</Label>
@@ -194,6 +219,7 @@ export function AreaDialog({
               name="type"
               render={({ field }) => (
                 <AreaTypeSelector
+                  invalid={!!errors.type}
                   value={field.value || ""}
                   options={suggestedTypes}
                   onChange={(next) => field.onChange(next)}
@@ -201,12 +227,13 @@ export function AreaDialog({
                 />
               )}
             />
-            {errors.type && <p className="text-xs text-destructive">{String(errors.type.message)}</p>}
+            {errors.type && <p id="area-type-error" role="alert" className="text-sm text-destructive">{String(errors.type.message)}</p>}
           </div>
 
+          {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t("action.cancel")}</Button>
-            <Button type="submit" disabled={isLoading}>{area ? t("areaDialog.saveChanges") : t("areas.empty.actionCreate")}</Button>
+            <Button type="submit" disabled={isLoading}>{isLoading ? t("preferences.saving") : area ? t("areaDialog.saveChanges") : t("areas.empty.actionCreate")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -215,12 +242,14 @@ export function AreaDialog({
 }
 
 function AreaTypeSelector({
+  invalid,
   value,
   options,
   onChange,
   disabled,
 }: {
   value: string;
+  invalid: boolean;
   options: string[];
   onChange: (next: string) => void;
   disabled?: boolean;
@@ -245,7 +274,10 @@ function AreaTypeSelector({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        id="type"
         role="combobox"
+        aria-invalid={invalid}
+        aria-describedby={invalid ? "area-type-error" : undefined}
         disabled={disabled}
         className={cn(buttonVariants({ variant: "outline" }), "w-full justify-between text-sm font-normal")}
       >

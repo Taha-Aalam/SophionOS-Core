@@ -55,6 +55,7 @@ export function ApiKeyManager({
 }: ApiKeyManagerProps) {
   const { t } = useI18n();
   const [keys, setKeys] = useState<ApiKeyRecord[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [newKeyName, setNewKeyName] = useState("");
   const [creating, setCreating] = useState(false);
@@ -65,7 +66,9 @@ export function ApiKeyManager({
     try {
       const data = await apiFetch<ApiKeyRecord[]>("/api/v1/user/api-keys");
       setKeys(data ?? []);
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       toast.error(
         err instanceof Error ? err.message : t("apiKeyManager.failedToLoadApiKeys"),
       );
@@ -169,7 +172,7 @@ export function ApiKeyManager({
             </div>
             <Button type="submit" disabled={creating}>
               {creating ? (
-                <Loader2 className="size-4 animate-spin" />
+                <><Loader2 aria-hidden className="size-4 animate-spin" /> {t("preferences.saving")}</>
               ) : (
                 t("apiKeyCreateDialog.createKey")
               )}
@@ -189,6 +192,7 @@ export function ApiKeyManager({
               <Button
                 size="sm"
                 variant="outline"
+                aria-label={t("apiKeyCreateDialog.copyKey")}
                 onClick={() => void copy("revealed", revealedKey)}
               >
                 {copied === "revealed" ? (
@@ -205,6 +209,13 @@ export function ApiKeyManager({
 
         {loading ? (
           <p className="text-sm text-muted-foreground">{t("apiKeyManager.loadingKeys")}</p>
+        ) : loadFailed ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+            {t("apiKeyManager.failedToLoadApiKeys")}
+            <Button variant="outline" onClick={() => { setLoading(true); void loadKeys(); }}>
+              {t("action.retry")}
+            </Button>
+          </div>
         ) : activeKeys.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("apiKeyManager.noActiveKeysYet")}</p>
         ) : (
@@ -226,6 +237,7 @@ export function ApiKeyManager({
                 <Button
                   size="sm"
                   variant="ghost"
+                  aria-label={`${t("revokeKeyDialog.revokeKey")} ${k.name}`}
                   onClick={() => void revokeKey(k.id, k.name)}
                 >
                   <Trash2 className="size-4 text-destructive" />

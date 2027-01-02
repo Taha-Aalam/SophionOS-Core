@@ -174,7 +174,7 @@ export default function NewNotePage() {
     <div className="flex flex-col gap-6 p-6 content-column-grid mx-auto w-full">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon-sm" onClick={() => router.push(noteBackHref)}>
+          <Button variant="ghost" size="icon-sm" aria-label={t("action.back")} onClick={() => router.push(noteBackHref)}>
             <ArrowLeft className="size-4" />
           </Button>
           <h1 className="text-xl font-bold tracking-tight font-heading">{t("action.newNote")}</h1>

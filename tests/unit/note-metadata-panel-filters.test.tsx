@@ -197,6 +197,13 @@ function expectTextPresent(text: string) {
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe("NoteMetadataPanel: unassigned entities stay visible with area filter", () => {
+  it("names every picker independently of the selected value", () => {
+    renderPanel();
+    for (const name of ["Status", "Type", "Notebooks", "Areas", "Goals", "Projects", "Tasks"]) {
+      screen.getByRole("combobox", { name });
+    }
+  });
+
   it("without area filter, all goals/projects/tasks appear in dropdowns", async () => {
     const user = userEvent.setup();
     renderPanel();
