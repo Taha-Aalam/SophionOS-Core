@@ -27,13 +27,6 @@ vi.mock("@/components/providers/auth-provider", () => ({
   }),
 }));
 
-vi.mock("@/lib/stores/ui.store", () => ({
-  useUIStore: () => ({
-    openMobileNav: vi.fn(),
-    pageTitle: null,
-  }),
-}));
-
 vi.mock("@/lib/hooks/use-goals", () => ({
   useGoals: () => ({
     data: [],

@@ -129,7 +129,7 @@ export function AreaDetailContent() {
   const { user } = useAuth();
   const userId = user?.id;
   const areaIdentifier = params.id as string;
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
   const backHref = popReturnToHref(searchParams, "/areas");
   useEscapeBack(backHref);
   const areaReturnToChain = buildReturnToChain(searchParams);
@@ -336,11 +336,11 @@ export function AreaDetailContent() {
   const areaType = area ? normalizeAreaType(area.type) : "Personal";
 
   useEffect(() => {
-    if (area) {
+    if (area?.name != null) {
       setPageTitle(area.name);
     }
     return () => setPageTitle("");
-  }, [area, setPageTitle]);
+  }, [area?.name, setPageTitle]);
 
   const filteredGoals = useMemo(() => {
     const goals = areaData?.goals;

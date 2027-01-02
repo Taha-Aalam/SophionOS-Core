@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { create } from "zustand";
 
 interface UIState {
@@ -36,7 +35,3 @@ export const useUIStore = create<UIState>((set) => ({
   toggleCommandPalette: () =>
     set((state) => ({ commandPaletteOpen: !state.commandPaletteOpen, commandPaletteIntent: false })),
 }));
-
-export function UIProvider({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}

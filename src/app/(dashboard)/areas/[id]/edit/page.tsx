@@ -22,7 +22,7 @@ export default function EditAreaPage() {
   const userId = user?.id;
   const areaSlug = params.id as string;
 
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
 
   const { data: areas = [] } = useAreas();
   const { data: area, isLoading } = useArea(areaSlug);
@@ -31,11 +31,11 @@ export default function EditAreaPage() {
   const submittedRef = useRef(false);
 
   useEffect(() => {
-    if (area) {
+    if (area?.name != null) {
       setPageTitle(`Edit ${area.name}`);
     }
     return () => setPageTitle("");
-  }, [area, setPageTitle]);
+  }, [area?.name, setPageTitle]);
 
   const handleSubmit = async (data: CreateAreaInput) => {
     if (!area) return;

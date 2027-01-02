@@ -84,7 +84,7 @@ export function ContactDetailContent() {
   const returnToChain = buildReturnToChain(searchParams);
   useEscapeBack(backHref);
 
-  const { setPageTitle } = useUIStore();
+  const setPageTitle = useUIStore((s) => s.setPageTitle);
   const { data: contact, isLoading, error } = useContactBySlug(contactSlug);
 
   useEffect(() => {

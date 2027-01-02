@@ -72,7 +72,8 @@ function MobileNavLink({
 
 export function MobileNav() {
   const pathname = usePathname();
-  const { closeSidebar, isMobileNavOpen } = useUIStore();
+  const closeSidebar = useUIStore((s) => s.closeSidebar);
+  const isMobileNavOpen = useUIStore((s) => s.isMobileNavOpen);
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useI18n();
   const { signOut } = useAuth();
