@@ -148,7 +148,11 @@ describe("TaskProcessForm save payload", () => {
 
   it("processing a context-less task sends empty link arrays", async () => {
     const user = userEvent.setup();
-    renderForm(makeTask());
+    const task = makeTask();
+    renderForm(task);
+    expect(screen.getByRole("button", { name: `Process ${task.name}` })).toBeTruthy();
+    expect(screen.getByText(/Moves to To Do/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: /Process/i }));
 

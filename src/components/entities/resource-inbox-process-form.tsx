@@ -2,7 +2,7 @@
 import { useI18n } from "@/components/providers/i18n-provider";
 
 import React, { useMemo, useState } from "react";
-import { Link2, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -23,8 +23,6 @@ import {
   computeFilteredGoals,
   computeFilteredTasks,
 } from "@/lib/utils/resource-dialog-filters";
-
-const RESOURCE_ICON = Link2;
 
 interface ResourceInboxProcessFormProps {
   resource: Resource;
@@ -430,23 +428,21 @@ export function ResourceInboxProcessForm({
         }
       />
 
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <Badge
-          variant="secondary"
-          className="gap-1 bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
-        >
-          <RESOURCE_ICON size={12} /> {t("resourceInboxProcessForm.resource")}
-        </Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <p className="min-w-40 flex-1 text-xs leading-relaxed text-muted-foreground">
+          {t("inbox.resourceHint")}
+        </p>
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
-            className="h-8 text-xs"
+            className="min-h-11 text-xs sm:min-h-8"
+            aria-label={`${t("inboxTaskProcessForm.process")} ${resource.name}`}
             onClick={handleSave}
             disabled={updateResource.isPending}
           >
             {t("inboxTaskProcessForm.process")}
           </Button>
-          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="min-h-11 text-xs sm:min-h-8" onClick={onClose}>
             {t("action.cancel")}
           </Button>
         </div>

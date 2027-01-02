@@ -59,7 +59,7 @@ it.each([true, false])("keeps ready inbox rows on partial failure (projects load
   projects.mockReturnValue({ isLoading });
   render(<QueryClientProvider client={new QueryClient()}><InboxPage /></QueryClientProvider>);
   expect(screen.getByText("Available note")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Process" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Process Available note" })).toBeDisabled();
   expect(screen.queryByText("Inbox zero")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(retry).toHaveBeenCalledOnce();
