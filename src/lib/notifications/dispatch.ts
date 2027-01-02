@@ -39,6 +39,7 @@ export interface BriefDispatchDeps {
   sendEmail: (args: {
     to: string;
     mail: ComposedEmail;
+    idempotencyKey: string;
   }) => Promise<{ id: string | null }>;
   recordDelivery: (args: {
     userId: string;
@@ -230,7 +231,13 @@ export async function runBriefDispatch(
             localDate: due.localDate,
             narration,
           });
-          const sendResult = await deps.sendEmail({ to: email, mail });
+          // Two cron runs can pass the log check, or the log write can
+          // fail after delivery. Use the same identity at the provider.
+          const sendResult = await deps.sendEmail({
+            to: email,
+            mail,
+            idempotencyKey: `brief/${candidate.userId}/${due.kind}/${due.localDate}`,
+          });
           await bestEffortRecordDelivery(deps, candidate.userId, due.kind, due.localDate, {
             status: "sent",
             payload: {
@@ -364,7 +371,7 @@ export function createDefaultBriefDispatchDeps(
     loadToday: (userId) =>
       dashboardService.getToday(userId, { supabase: admin }),
     resolveEmail: resolveUserEmail,
-    sendEmail: ({ to, mail }) => sendBriefEmail({ to, mail }),
+    sendEmail: sendBriefEmail,
     recordDelivery: (args) => recordDeliveryDb(admin, args),
     narrate: (input) =>
       narrateBrief({ ...input, deadlineAt: runDeadlineAt }, { supabase: admin }),

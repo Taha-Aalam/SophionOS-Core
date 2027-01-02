@@ -89,6 +89,20 @@ describe("runBriefDispatch", () => {
     }
   });
 
+  it("reuses a delivery identity across overlapping runs and a failed log write", async () => {
+    const deps = makeDeps({
+      recordDelivery: async () => { throw new Error("log offline"); },
+    });
+    await Promise.all([runBriefDispatch(deps), runBriefDispatch(deps)]);
+    await runBriefDispatch(deps);
+    deps.now = new Date("2026-07-24T08:05:00Z");
+    await runBriefDispatch(deps);
+    const keys = vi.mocked(deps.sendEmail).mock.calls.map(([args]) => args.idempotencyKey);
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0], keys[0], expect.any(String)]);
+    expect(keys[3]).not.toBe(keys[0]);
+  });
+
   it("sends once and records sent when due and no prior delivery", async () => {
     const deps = makeDeps();
     const result = await runBriefDispatch(deps);
