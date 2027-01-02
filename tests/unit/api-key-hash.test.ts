@@ -92,6 +92,7 @@ describe("validateApiKey", () => {
       userId: "user_1",
       keyId: "k1",
       accessMode: "read_only",
+      interviewEnabled: false,
       clientType: "mcp",
       clientName: null,
     });

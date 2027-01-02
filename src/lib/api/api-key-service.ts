@@ -180,6 +180,7 @@ function normalizeRecord(data: unknown): ApiKeyRecord {
 }
 
 export interface ValidatedApiKey {
+  interviewEnabled: boolean;
   userId: string;
   keyId: string;
   accessMode: ApiKeyAccessMode | string;
@@ -207,7 +208,7 @@ export async function validateApiKey(
   const { data, error } = await admin
     .from("api_keys")
     .select(
-      "id, user_id, expires_at, revoked_at, access_mode, client_type, client_name",
+      "id, user_id, expires_at, revoked_at, access_mode, client_type, client_name, scopes",
     )
     .eq("key_hash", keyHash)
     .maybeSingle();
@@ -234,6 +235,7 @@ export async function validateApiKey(
   return {
     userId: data.user_id as string,
     keyId: data.id as string,
+    interviewEnabled: Array.isArray(data.scopes) && data.scopes.includes("interview:write"),
     accessMode: (data.access_mode as string) ?? "read_only",
     clientType: (data.client_type as string) ?? "unknown",
     clientName: (data.client_name as string | null) ?? null,

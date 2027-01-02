@@ -174,8 +174,21 @@ Sending requires a separate messaging integration.
 
 The health probe supplies effective permissions. A read-only connection exposes
 30 tools, limited writes expose 47, and full standard write access exposes the
-71 below. Reconnect after changing permissions. Older Core versions without
+71 standard tools below. Reconnect after changing permissions. Older Core versions without
 scope discovery default to read-only tools.
+
+**Interviews** (four additional tools, 75 total with opt-in)
+
+In Settings → AI Access, enable writes and explicitly allow interviews for a
+trusted full-write key. Reconnect, then use the `sophion-interview` and
+`sophion-consult` prompts. Without a prompt picker, ask the assistant to start
+or resume the interview with guidance. After consent, `interview_start`
+returns active answers. `interview_submit_turn` records answers or explicit
+skips. `interview_finalize` saves a reviewed report. `interview_abandon`
+closes an unfinished session and retains its history. Other interview-enabled
+keys can resume your answers. Approve any entity creation separately.
+Review reports at `/interviews`. The first consultation is available after
+the lifetime interview. Repeat consultations are available 90 days after completion.
 
 **Core PARA** (`tools/core.ts`, 17)
 
@@ -225,8 +238,8 @@ scope discovery default to read-only tools.
   and confirmed delivery through another channel. The server never sends.
 - `get_dashboard_activity` with `confirmed=true` reports successful API-key
   operations. Use a separate key per agent and filter with `agent="me"`.
-- For self-hosting, apply the three `20261225` Core migrations and upgrade the
-  API before connecting this version of the package.
+- For self-hosting, apply the three `20261225` Core migrations and
+  `20261228124215_interview_sessions.sql`, then upgrade the API before connecting this version of the package.
 
 ### Checkpoints
 

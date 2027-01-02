@@ -82,6 +82,7 @@ export const breadcrumbLabelKeys: Record<string, TranslationKey> = {
   areas: "nav.areas",
   contacts: "nav.contacts",
   dashboard: "nav.dashboard",
+  interviews: "interviews.title",
   "data-and-ai": "legal.dataAndAi",
   "forgot-password": "page.forgotPassword",
   goals: "nav.goals",

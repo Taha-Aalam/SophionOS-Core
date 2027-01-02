@@ -138,7 +138,7 @@ describe("GET /api/v1/user/export route", () => {
             return {
               select() {
                 return {
-                  eq: () =>
+                  eq: () => table === "interview_sessions" ? { order: () => ({ range: () => ({ data: [] }) }) } :
                     Promise.resolve({
                       data:
                         table === "tasks"
@@ -163,4 +163,25 @@ describe("GET /api/v1/user/export route", () => {
     expect(body.data.entities.tasks[0]).toMatchObject({ id: "t1" });
     expect(body.data.schema_version).toBe(PERSONAL_EXPORT_SCHEMA_VERSION);
   });
+});
+
+it("exports every owned private session only when requested and fails on read errors", async () => {
+  const range = vi.fn()
+    .mockResolvedValueOnce({ data: Array.from({ length: 100 }, () => ({ status: "active" })) })
+    .mockResolvedValueOnce({ data: [{ turns: [{ a: "private", secret: "redact" }], final_report: "Mine" }] })
+    .mockResolvedValueOnce({ error: { message: "offline" } });
+  const db = { from: (table: string) => ({ select: () => ({
+    eq: (column: string, id: string) => {
+      expect([column, id]).toEqual(["user_id", "owner"]);
+      return table === "interview_sessions" ? { order: () => ({ range }) } : { data: [] };
+    },
+  }) }) } as never;
+  expect(await exportPersonalDataForUser("owner", db)).not.toHaveProperty("interview_sessions");
+  expect(range).not.toHaveBeenCalled();
+  const options = { includePrivateSessions: true };
+  const result = await exportPersonalDataForUser("owner", db, options);
+  expect(result.interview_sessions).toHaveLength(101);
+  expect(result.interview_sessions?.[100]).toEqual({ turns: [{ a: "private" }], final_report: "Mine" });
+  expect(result.meta.files).toContain("interview-sessions.json");
+  await expect(exportPersonalDataForUser("owner", db, options)).rejects.toThrow();
 });

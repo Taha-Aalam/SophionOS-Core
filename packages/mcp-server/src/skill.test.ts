@@ -69,6 +69,8 @@ it.each(["read_only", "write_limited", "write_enabled"])("advertises usable acti
   try {
     const { tools } = await client.listTools();
     const names = tools.map(t => t.name);
+    expect(names.some(n => n.startsWith("interview_"))).toBe(false);
+    expect(client.getServerCapabilities()?.prompts).toBeUndefined();
     if (mode === "write_limited") {
       const work = tools.find(t => t.name === "record_task_work");
       expect(work?.inputSchema.properties?.action).toMatchObject({ const: "result" });

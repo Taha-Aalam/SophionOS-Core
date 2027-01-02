@@ -56,6 +56,7 @@ export const ACCOUNT_DELETION_TABLE_ORDER = [
   "user_entity_counts",
   "api_keys",
   "notification_deliveries",
+  "interview_sessions",
   "data_export_jobs",
   "audit_events",
 ] as const;

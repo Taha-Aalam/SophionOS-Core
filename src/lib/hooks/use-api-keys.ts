@@ -69,6 +69,7 @@ export function useApiKeys() {
         name?: string;
         access_mode?: "read_only" | "write_limited" | "write_enabled";
         client_name?: string | null;
+        scopes?: string[];
         expires_at?: string | null;
       },
     ) => {

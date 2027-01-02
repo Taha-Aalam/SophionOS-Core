@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { generateApiKey } from "@/lib/api/api-key-service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { SophionOSClient } from "./client.js";
+import { DIMENSIONS } from "./interview.js";
 import { createServer } from "./server.js";
 
 // Opt in only on an isolated, migrated local Supabase stack. Use the real
@@ -17,7 +18,7 @@ it.skipIf(process.env.SOPHIONOS_LOCAL_MCP_TEST !== "1")("shares confirmed outcom
   const clients: Client[] = [];
   let requests = 0;
   async function connect(name: string, accessMode: "write_enabled" | "write_limited" | "read_only" = "write_enabled") {
-    const { key, record } = await generateApiKey(user_id, { name, clientName: name, accessMode });
+    const { key, record } = await generateApiKey(user_id, { name, clientName: name, accessMode, scopes: ["interview:write"] });
     const api = new SophionOSClient({
       baseUrl: "http://localhost", apiKey: key,
       fetchImpl: async (url, init) => {
@@ -319,20 +320,44 @@ it.skipIf(process.env.SOPHIONOS_LOCAL_MCP_TEST !== "1")("shares confirmed outcom
     expect((await b("resume_task", { ...scope, ...plan })).brief.id).toBe(brief.id);
     await a("unlink_task", { entity: "note", id: separate.id, task_id: id });
     expect((await b("resume_task", otherScope)).handoff).toBeUndefined();
+    await a("interview_start", { kind: "consultation" }, "INTERVIEW_REQUIRED");
+    const { session_id } = await a("interview_start", { kind: "interview" });
+    const answer = { session_id, dimension: DIMENSIONS[0], q: "What matters?", a: "Time", expected_turn_count: 0 };
+    await a("interview_submit_turn", answer);
+    const resume = await b("interview_start", { kind: "interview" });
+    expect(resume).toMatchObject({ session_id, resumed: true, turn_count: 1, turns: [{ a: "Time" }] });
+    for (const [index, dimension] of DIMENSIONS.entries()) {
+      if (index) await b("interview_submit_turn", { ...answer, expected_turn_count: index, dimension, a: null });
+    }
+    const interviewReport = { final_report: "Two mornings", self_check: {
+      dimensions_covered: [DIMENSIONS[0]], dimensions_skipped: DIMENSIONS.slice(1),
+      key_contradictions_probed: 0, user_hesitations_explored: 0, open_risks: [], recommended_focus_areas: [],
+    } };
+    await b("interview_finalize", { session_id, expected_turn_count: 8, ...interviewReport });
+    const consultation = await a("interview_start", { kind: "consultation" });
+    expect(consultation.interview_context).toMatchObject(interviewReport);
+    expect(consultation.interview_context).not.toHaveProperty("turns");
+    await a("interview_abandon", { session_id: consultation.session_id, expected_turn_count: 0, confirmed: true });
+
     const outsider = "user_" + crypto.randomUUID();
     try {
+      const other = await db.from("interview_sessions").insert({ user_id: outsider, kind: "interview" }).select("id").single().throwOnError();
+      await a("interview_submit_turn", { ...answer, session_id: other.data.id }, "404");
       const foreign = await db.from("tasks").insert({ user_id: outsider, name: "Private" }).select("id").single().throwOnError();
       await a("create_handoff", { ...checkpoint, ...key(), task_id: foreign.data.id }, "404");
       await b("resume_task", { task_id: foreign.data.id }, "404");
       await expect(first.api.workspace.save({ ...checkpoint, ...key(), kind: "handoff", actor: "Someone else" }))
         .rejects.toMatchObject({ status: 400 });
+      await db.from("api_keys").update({ scopes: [] }).eq("id", first.keyId).throwOnError();
+      await a("interview_start", { kind: "consultation" }, "SCOPE_DENIED");
     } finally {
+      await db.from("interview_sessions").delete().eq("user_id", outsider).throwOnError();
       await db.from("tasks").delete().eq("user_id", outsider).throwOnError();
     }
   } finally {
     await Promise.all(clients.map(c => c.close()));
     await db.from("audit_events").delete().eq("clerk_user_id", user_id).throwOnError();
-    for (const table of ["notes", "resources", "tasks", "projects", "contacts", "topics", "areas", "api_keys", "user_settings", "subscriptions"]) {
+    for (const table of ["interview_sessions", "notes", "resources", "tasks", "projects", "contacts", "topics", "areas", "api_keys", "user_settings", "subscriptions"]) {
       await db.from(table).delete().eq("user_id", user_id).throwOnError();
     }
   }

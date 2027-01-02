@@ -20,9 +20,10 @@ names may change without a long deprecation window.
 
 Verified against this tree:
 
-- **Surface** varies by connection. The 92 REST route files under `src/app/api/v1`
+- **Surface** varies by connection. The 97 REST route files under `src/app/api/v1`
   support 30 read-only tools, 47 with limited write access and 71 with
-  full standard write access. See [MCP](mcp.md) for details.
+  full standard write access. Enabling interviews on a full-write key adds
+  four tools and two prompts. See [MCP](mcp.md) for details.
 - **Key handling**: API keys are stored as SHA-256 hashes, displayed once at
   creation, and revocable (`src/lib/api/api-key-service.ts`). A MCP client
   validates its key at startup with `GET /api/v1/mcp/health`
@@ -31,8 +32,8 @@ Verified against this tree:
   enabled access mode until you revoke it.
 - **Scope granularity**: three access-mode presets are enforced — `read_only`
   (12 scopes), `write_limited` (15) and `write_enabled` (21) — defined in
-  `src/lib/api/api-scopes.ts`. The per-key `scopes` column is not enforced yet;
-  authorization uses the mode preset (`src/lib/api/authorize-scope.ts`). A key
+  `src/lib/api/api-scopes.ts`. Only `interview:write` in the per-key `scopes`
+  column can add a grant, and only for full-write keys (`src/lib/api/authorize-scope.ts`). A key
   reaching a route with no permission-map entry is denied with 403
   `SCOPE_DENIED` (fail closed). Clerk sessions retain full dashboard authority.
 - **Destructive operations**: permanent delete from an API key or MCP is always
@@ -62,29 +63,14 @@ What the code does today:
   (`src/lib/api/subscription.ts`).
 - The same check runs in `GET /api/v1/mcp/health`, so a free-tier MCP key is
   refused at connection time, and on `POST /api/v1/user/api-keys`.
-- **No new account is auto-Pro today.** The original auto-provision RPC
-  (`20260701000003_provision_subscription_rpc.sql`) granted `authenticated`
-  EXECUTE and hard-coded `tier='pro','status='active'`. The backfill
-  (`20260701000002_backfill_pro_subscriptions.sql`) granted Pro only to users
-  who already had data when it ran — no one on a fresh database. Migration
-  `20260913000001_gate_provision_subscription.sql:19-22` then unconditionally
-  revoked EXECUTE from `PUBLIC`, `anon` and `authenticated`, leaving only
-  `service_role` (the billing webhook) able to provision. No later migration
-  restores the grant; `20261101000000_areas_seeded_marker.sql:11-12` records
-  explicitly that a new account has no `subscriptions` row.
-- **The app still calls the revoked RPC.** `src/components/providers/auth-provider.tsx:103`
-  calls `provisionSubscription()` on first sign-in; `src/lib/services/onboarding.service.ts:57`
-  calls `supabase.rpc("provision_subscription")`, which now fails with a
-  permission error. The auth provider catches and logs that error instead of
-  blocking sign-in, so a self-hoster gets a working dashboard but **no Pro
-  row** — API/MCP calls then fail with the 403s above. This is a code bug, not
-  a doc problem; it is reported to the owner, not fixed here.
-
-**No supported off-switch exists today.** There is no environment flag or
-shipped procedure in this tree that disables `requirePaidTier` for a
-self-hosted instance. Do not assume a manual database edit is a supported
-workaround: the provisioning RPC is deliberately restricted and no supported
-steps are provided. This is an owner decision to make, not an operator recipe.
+- Core migration `20261129000000_restore_provision_subscription.sql` restores
+  self-provisioning. The sign-in bootstrap creates an active Pro row for a
+  new user and leaves existing subscriptions unchanged. Missing migrations
+  or a failed bootstrap can still prevent API access.
+- Interview reports and answers are private to an account. Any full-write
+  key the owner explicitly enables for interviews can resume its active
+  sessions. Existing entity tools cannot determine what the user approved
+  in chat. Review the proposed changes before giving approval.
 
 ## Data layer
 

@@ -54,7 +54,8 @@ export function errorResult(err: unknown): ToolTextResult {
   const apiErr = err as Partial<SophionOSApiError>;
   const message =
     apiErr && typeof apiErr.status === "number"
-      ? `SophionOS API error (${apiErr.status} ${apiErr.code}): ${apiErr.message}`
+      ? `SophionOS API error (${apiErr.status} ${apiErr.code}): ${apiErr.message}` +
+        (apiErr.nextAvailableAt ? ` Next available at ${apiErr.nextAvailableAt}` : "")
       : `Unexpected error: ${(err as Error)?.message ?? String(err)}`;
   return { content: [{ type: "text", text: message }], isError: true };
 }
