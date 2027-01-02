@@ -54,6 +54,26 @@ describe('taskService', () => {
     expect(mockClient.from).toHaveBeenCalledWith('tasks');
   });
 
+  it('resumes a starter task after a committed insert instead of creating another row', async () => {
+    const starterTaskId = 'd84b2b22-079e-467c-bfd8-b9c554542882';
+    const input = { name: 'Retry' };
+    const db = {
+      from: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
+      insert: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: null, error: { code: '23505' } }),
+    };
+    vi.mocked(createClient).mockReturnValue(db as never);
+    const update = vi.spyOn(taskService, 'update').mockResolvedValue({ id: starterTaskId } as never);
+    try {
+      const result = await taskService.create(userId, input, { starterTaskId });
+      expect(result.id).toBe(starterTaskId);
+      expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ id: starterTaskId, user_id: userId }));
+      expect(update).toHaveBeenCalledWith(userId, starterTaskId, input, { starterTaskId });
+    } finally {
+      update.mockRestore();
+    }
+  });
+
   it('should throw ValidationError for empty name', async () => {
     const input = { name: '', priority: PRIORITY.HIGH };
     await expect(taskService.create(userId, input)).rejects.toThrow(ValidationError);
