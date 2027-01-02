@@ -18,7 +18,7 @@ import { ErrorState } from "@/components/views/error-state";
 import { formatDateHuman } from "@/lib/format";
 import { useAreas } from "@/lib/hooks/use-areas";
 import { useGoals } from "@/lib/hooks/use-goals";
-import { useMyDayAvailable, useMyDayTasks } from "@/lib/hooks/use-my-day";
+import { useMyDayTasks } from "@/lib/hooks/use-my-day";
 import { contentColumnGrid, sectionGap } from "@/components/ui/layout";
 import { cn } from "@/lib/utils";
 import { useProjects } from "@/lib/hooks/use-projects";
@@ -29,6 +29,7 @@ import {
   usePermanentDeleteTask,
   useRestoreTask,
   useUpdateTask,
+  useUncompleteTask,
 } from "@/lib/hooks/use-tasks";
 import type { Task } from "@/lib/types/domain.types";
 import {
@@ -90,12 +91,14 @@ function AvailableTaskRow({ task, areaName, projectName, onAddToDay }: Available
 export function MyDayContent() {
   const { t } = useI18n();
   const { data: myDay, isLoading: myDayLoading, isError: myDayError, refetch: refetchMyDay } = useMyDayTasks();
-  const { data: available, isLoading: availableLoading, isError: availableError, refetch: refetchAvailable } = useMyDayAvailable();
+  const { available } = myDay;
+  const [visibleCount, setVisibleCount] = useState(50);
 
   const { data: allAreas } = useAreas();
   const { data: allGoals } = useGoals({});
   const { data: allProjects } = useProjects({ status: "all" });
 
+  const uncompleteTask = useUncompleteTask();
   const completeTask = useCompleteTask();
   const focusTask = useFocusTask();
   const updateTask = useUpdateTask();
@@ -170,15 +173,12 @@ export function MyDayContent() {
 
   const today = formatDateHuman(new Date());
 
-  if (myDayError || availableError) {
+  if (myDayError) {
     return (
       <div className="flex flex-col items-center justify-center px-4 py-16">
         <ErrorState
           message="Failed to load My Day."
-          onRetry={() => {
-            if (myDayError) refetchMyDay();
-            if (availableError) refetchAvailable();
-          }}
+          onRetry={() => void refetchMyDay()}
         />
       </div>
     );
@@ -293,7 +293,7 @@ export function MyDayContent() {
                       }}
                       getLinkedProjectNames={(task) => getTaskLinkedProjectNames(task, projectNamesMap)}
                       onCompletionToggle={(id, isCompleted) => {
-                        if (isCompleted) { completeTask.mutate(id); } else { updateTask.mutate({ id, input: { completed_at: null, is_completed: false } }); }
+                        if (isCompleted) { completeTask.mutate(id); } else { uncompleteTask.mutate(id); }
                       }}
                       onFocusToggle={(id, focused) => focusTask.mutate({ id, is_focused: focused })}
                       onNameSave={(id, name) => updateTask.mutate({ id, input: { name } })}
@@ -337,7 +337,7 @@ export function MyDayContent() {
                       }}
                       getLinkedProjectNames={(task) => getTaskLinkedProjectNames(task, projectNamesMap)}
                       onCompletionToggle={(id, isCompleted) => {
-                        if (isCompleted) { completeTask.mutate(id); } else { updateTask.mutate({ id, input: { completed_at: null, is_completed: false } }); }
+                        if (isCompleted) { completeTask.mutate(id); } else { uncompleteTask.mutate(id); }
                       }}
                       onFocusToggle={(id, focused) => focusTask.mutate({ id, is_focused: focused })}
                       onNameSave={(id, name) => updateTask.mutate({ id, input: { name } })}
@@ -366,7 +366,7 @@ export function MyDayContent() {
               {t("myDayContent.starAnyTaskToAddItToYourFocusListForToday")}
             </p>
 
-            {availableLoading ? (
+            {isLoading ? (
               <div className="flex flex-col gap-1">
                 {Array.from({ length: 4 }).map((_, i) => (
                   <TaskRowSkeleton key={i} />
@@ -378,12 +378,15 @@ export function MyDayContent() {
               </p>
             ) : (
               <div className="flex flex-col overflow-hidden rounded-lg border border-border/60">
-                {available.length > 6 && (
+                {(available.length > 6 || availableSearch) && (
                   <div className="border-b border-border/40 px-4 py-2">
                     <input
                       type="text"
                       value={availableSearch}
-                      onChange={(e) => setAvailableSearch(e.target.value)}
+                      onChange={(e) => {
+                        setVisibleCount(50);
+                        setAvailableSearch(e.target.value);
+                      }}
                       placeholder={t("myDayContent.searchTasks")}
                       aria-label={t("myDayContent.searchTasks2")}
                       className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
@@ -393,7 +396,7 @@ export function MyDayContent() {
                 {filteredAvailable.length === 0 ? (
                   <p className="px-4 py-4 text-sm text-muted-foreground">{t("myDayContent.noMatches")}</p>
                 ) : (
-                  filteredAvailable.map((task) => (
+                  filteredAvailable.slice(0, visibleCount).map((task) => (
                     <AvailableTaskRow
                       key={task.id}
                       task={task}
@@ -405,13 +408,18 @@ export function MyDayContent() {
                     />
                   ))
                 )}
+                {filteredAvailable.length > visibleCount && (
+                  <Button variant="ghost" onClick={() => setVisibleCount((count) => count + 50)}>
+                    {t("activityHeatmap.more")} ({filteredAvailable.length - visibleCount})
+                  </Button>
+                )}
               </div>
             )}
           </section>
         )}
       </div>
 
-      <TaskDialog
+      {isDialogOpen && <TaskDialog
         open={isDialogOpen}
         onOpenChange={(open) => {
           setIsDialogOpen(open);
@@ -422,7 +430,7 @@ export function MyDayContent() {
         task={editingTask}
         onArchiveToggle={handleArchiveToggle}
         onPermanentDelete={handlePermanentDelete}
-      />
+      />}
     </div>
   );
 }
