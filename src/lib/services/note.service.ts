@@ -789,6 +789,8 @@ export const noteService = {
       const { error } = await (options?.supabase ?? createClient())
         .from("notes")
         .update({ status: derivedStatus })
+        .eq("status", note.status)
+        .eq("is_archived", false)
         .eq("id", noteId);
 
       if (error) {

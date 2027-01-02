@@ -1166,11 +1166,15 @@ export const taskService = {
     });
 
     if (derivedStatus !== task.status) {
-      const { error } = await (options?.supabase ?? createClient())
+      const write = (options?.supabase ?? createClient())
         .from("tasks")
         .update({ status: derivedStatus })
+        .eq("is_archived", false)
         .eq("id", taskId)
         .eq("user_id", userId);
+      const { error } = await (task.status === null
+        ? write.is("status", null)
+        : write.eq("status", task.status));
 
       if (error) {
         throw new DatabaseError(error.message);
@@ -1223,7 +1227,7 @@ export const taskService = {
       .select(TASK_SELECT)
       .eq("user_id", userId)
       .eq("is_archived", false)
-      .not("status", "in", `(${TASK_STATUS.TODO},${TASK_STATUS.IN_PROGRESS},${TASK_STATUS.COMPLETED},${TASK_STATUS.ARCHIVED})`);
+      .eq("status", TASK_STATUS.INBOX);
 
     if (error) {
       throw mapJunctionWriteError(error);
@@ -1288,15 +1292,17 @@ export const taskService = {
 
     let fixed = 0;
     for (const [status, ids] of idsByDerivedStatus) {
-      const { error: updateError } = await (options?.supabase ?? createClient())
+      const { count, error: updateError } = await supabase
         .from("tasks")
-        .update({ status })
+        .update({ status }, { count: "exact" })
+        .eq("status", TASK_STATUS.INBOX)
+        .eq("is_archived", false)
         .in("id", ids)
         .eq("user_id", userId);
       if (updateError) {
         throw mapJunctionWriteError(updateError);
       }
-      fixed += ids.length;
+      fixed += count ?? 0;
     }
 
     return fixed;
