@@ -55,7 +55,7 @@ describe("InboxBackfillProvider", () => {
     // The provider's on-mount effect is gated by a sessionStorage flag;
     // clear it so we don't inherit a flag from a prior run.
     if (typeof window !== "undefined" && window.sessionStorage) {
-      window.sessionStorage.removeItem("inbox-backfill:v3");
+      window.sessionStorage.removeItem("inbox-backfill:v3:test-user");
     }
 
     const queryClient = new QueryClient({
@@ -77,3 +77,47 @@ describe("InboxBackfillProvider", () => {
   });
 });
 
+
+it("queues a trailing sweep for writes during a slow run and refreshes partial successes", async () => {
+  vi.useFakeTimers();
+  const pending = Promise.withResolvers<number>();
+  taskBackfill.mockClear().mockReturnValueOnce(pending.promise);
+  projectBackfill.mockRejectedValueOnce(new Error("offline"));
+  window.sessionStorage.clear();
+  const client = new QueryClient();
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const view = render(
+    <QueryClientProvider client={client}>
+      <InboxBackfillProvider>inbox</InboxBackfillProvider>
+    </QueryClientProvider>,
+  );
+  try {
+    await client.getMutationCache().build(client, { mutationFn: async () => 1 }).execute(undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(taskBackfill).toHaveBeenCalledTimes(1);
+    // A second write before the queued pass starts needs no third pass.
+    await client.getMutationCache().build(client, { mutationFn: async () => 2 }).execute(undefined);
+    // A rejected service can have committed earlier batches.
+    pending.resolve(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect.soft(taskBackfill).toHaveBeenCalledTimes(2);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["tasks"] });
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
+
+it("keeps the completed sweep marker scoped to one account", async () => {
+  taskBackfill.mockClear();
+  window.sessionStorage.clear();
+  window.sessionStorage.setItem("inbox-backfill:v3:someone-else", "1");
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <InboxBackfillProvider>inbox</InboxBackfillProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(window.sessionStorage.getItem("inbox-backfill:v3:test-user")).toBe("1"));
+  expect(taskBackfill).toHaveBeenCalledWith("test-user");
+});
