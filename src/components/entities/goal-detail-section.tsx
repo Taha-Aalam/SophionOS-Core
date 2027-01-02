@@ -1,8 +1,8 @@
 "use client";
 import { useI18n } from "@/components/providers/i18n-provider";
 
-import React, { useMemo } from "react";
-import { FileText, Link as LinkIcon, LucideIcon, Plus } from "lucide-react";
+import type React from "react";
+import { FileText, Link as LinkIcon, Plus } from "lucide-react";
 
 import { EmptyState } from "@/components/views/empty-state";
 import { Button } from "@/components/ui/button";
@@ -17,15 +17,6 @@ const ACCENT_COLORS: Record<string, string> = {
   notes: "bg-purple-500",
   resources: "bg-orange-500",
   people: "bg-sky-500",
-};
-
-const DEFAULT_ICONS: Record<string, LucideIcon> = {
-  goals: FileText,
-  projects: FileText,
-  tasks: FileText,
-  notes: FileText,
-  resources: FileText,
-  people: FileText,
 };
 
 interface TabOption {
@@ -72,18 +63,7 @@ export function GoalDetailSection({
   const linkLabelText = linkLabel ?? t("goalDetailSection.linkExisting");
   const accentColor = ACCENT_COLORS[entityType] ?? "bg-primary";
 
-  const tabCountMap = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const tab of tabs) {
-      if (tab.count !== undefined) {
-        map.set(tab.value, tab.count);
-      }
-    }
-    return map;
-  }, [tabs]);
-
-  const activeTabCount = tabCountMap.get(activeTab);
-  const showTotal = tabs.some((t) => t.value === activeTab && t.count !== undefined);
+  const activeTabCount = tabs.find((tab) => tab.value === activeTab)?.count;
 
   return (
     <section id={id} className="scroll-mt-20">
@@ -100,9 +80,9 @@ export function GoalDetailSection({
             {heading ?? entityType}
           </h2>
           {/* Totals are desktop-only; hidden below sm (mobile) */}
-          {showTotal && (
+          {activeTabCount !== undefined && (
             <span className="hidden text-sm text-muted-foreground sm:inline">
-              {activeTabCount ?? 0} {t("goalDetailSection.total")}
+              {activeTabCount} {t("goalDetailSection.total")}
             </span>
           )}
         </div>
@@ -154,7 +134,7 @@ export function GoalDetailSection({
             children
           ) : (
             <EmptyState
-              icon={DEFAULT_ICONS[entityType] ?? FileText}
+              icon={FileText}
               title={emptyTitle}
               description={emptyDescription}
               actionLabel={onCreateNew ? createLabel : undefined}
