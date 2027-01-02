@@ -1144,6 +1144,13 @@ describe("taskService.update – recurring completion transition delegation", ()
     vi.mocked(createClient).mockReset();
   });
 
+  it("keeps the timestamp under control of the completion transition", () => {
+    expect(updateTaskSchema.safeParse({ completed_at: null }).success).toBe(false);
+    expect(updateTaskSchema.safeParse({ completed_at: new Date().toISOString() }).success).toBe(false);
+    expect(updateTaskSchema.safeParse({ status: "completed", completed_at: null }).success).toBe(false);
+    expect(updateTaskSchema.parse({ is_completed: false, completed_at: null })).toEqual({ is_completed: false });
+  });
+
   it("rejects conflicting completion instructions, including no-op status changes", () => {
     expect(updateTaskSchema.safeParse({ status: "todo", is_completed: true }).success).toBe(false);
     expect(updateTaskSchema.safeParse({ status: "completed", is_completed: false }).success).toBe(false);
@@ -1307,7 +1314,7 @@ describe("taskService.update – recurring completion transition delegation", ()
       .mockImplementationOnce(() => updateClient);   // uncomplete: final update
 
     const result = await taskService.update(userId, taskId, {
-      is_completed: false,
+      is_completed: false, completed_at: null, // dashboard reopen payload
     } as never);
 
     expect(rpcClient.rpc).toHaveBeenCalledWith("undo_complete_recurring_task", {

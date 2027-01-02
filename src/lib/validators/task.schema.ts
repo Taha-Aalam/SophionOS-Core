@@ -108,12 +108,19 @@ export const updateTaskSchema = z
     is_urgent: z.boolean().optional(),
     is_archived: z.boolean().optional(),
     goal_ids: z.array(z.string().uuid()).optional(),
-    completed_at: z.string().datetime().optional().nullable(),
+    // Legacy dashboard clients send null on reopen. Only the transition owns the timestamp.
+    completed_at: z.null().optional(),
     is_recurring: z.boolean().optional(),
     repeat_every: positiveRepeatEverySchema,
     repeat_cycle: normalizedRepeatCycleSchema,
   })
   .superRefine((data, ctx) => {
+    if (data.completed_at !== undefined) {
+      if (data.is_completed !== false && (data.status === undefined || data.status === TASK_STATUS.COMPLETED)) {
+        ctx.addIssue({ code: "custom", path: ["completed_at"], message: "Reopen the task to clear its completion time." });
+      }
+      delete data.completed_at;
+    }
     if (data.status !== undefined && data.is_completed !== undefined &&
         (data.status === TASK_STATUS.COMPLETED) !== data.is_completed) {
       ctx.addIssue({
