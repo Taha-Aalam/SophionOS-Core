@@ -886,6 +886,8 @@ const en = {
   "privacyCenter.doNotShareTheDownloadTreatExportFilesAsPri": "Do not share the download. Treat export files as private.",
   "privacyCenter.deleteYourAccountAndData": "Delete your account and data",
   "privacyCenter.twostageDeletionWithAGracePeriodApiKeysAre": "Two-stage deletion with a grace period. API keys are revoked immediately when you request deletion.",
+  "privacyCenter.partialDeletion": "Deletion stopped before all data could be removed. Some data may already be gone. Schedule deletion again to retry.",
+  "privacyCenter.processingDeletion": "Deletion is in progress. Check again for the result.",
   "privacyCenter.deletionCompleted": "Deletion completed",
   "privacyCenter.productDataForThisAccountWasPurged": "Product data for this account was purged",
   "privacyCenter.billinglegalRecordsMayRemainSignOutIfYouSt": ". Billing/legal records may remain. Sign out if you still have a session.",

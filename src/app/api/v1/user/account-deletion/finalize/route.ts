@@ -56,6 +56,9 @@ async function handlePost(request: NextRequest) {
     }
 
     const result = await finalizeAccountDeletion(userId, existing);
+    if (result.failed.length) {
+      return error(new AppError("Some product data could not be removed.", 500, "PARTIAL_PURGE"));
+    }
     return success({
       ...result,
       forced: force && !due,

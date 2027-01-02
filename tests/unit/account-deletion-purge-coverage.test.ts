@@ -39,6 +39,7 @@ vi.mock("@/lib/supabase/admin", () => ({
               : null;
             return {
               eq: () => ({
+                count: 1,
                 match() { return this; },
                 select: () => ({
                   maybeSingle: async () => ({ data: claimed, error: null }),

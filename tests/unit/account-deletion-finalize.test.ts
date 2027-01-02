@@ -6,30 +6,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const deleteCalls: Array<{ table: string; column: string; userId: string }> =
   [];
+let finishCount: number | null = 1;
+let finishError: string | null = null;
 const updates: Array<{ table: string; patch: Record<string, unknown> }> = [];
-
-function chainableEq(table: string, op: "delete" | "update", patch?: Record<string, unknown>) {
-  return {
-    eq(column: string, userId: string) {
-      if (op === "delete") {
-        deleteCalls.push({ table, column, userId });
-        // support second .eq for status filter on updates
-        return {
-          eq: () => Promise.resolve({ data: null, error: null }),
-          then: undefined,
-          // supabase returns promise-like after final eq for delete
-        };
-      }
-      // update().eq().eq()
-      return {
-        eq: () => {
-          updates.push({ table, patch: patch ?? {} });
-          return Promise.resolve({ data: null, error: null });
-        },
-      };
-    },
-  };
-}
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -57,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({
                   isClaim && scheduledRow?.status === "scheduled"
                     ? { id: scheduledRow.id, status: patch.status }
                     : null;
-                const result = Promise.resolve({ data: null, error: null });
+                const result = Promise.resolve({ data: null, count: finishCount, error: finishError ? { message: finishError } : null });
                 return {
                   then: result.then.bind(result),
                   match() { return this; },
@@ -122,6 +101,8 @@ import {
 let scheduledRow: AccountDeletionRequest | null = null;
 
 beforeEach(() => {
+  finishCount = 1;
+  finishError = null;
   deleteCalls.length = 0;
   updates.length = 0;
   scheduledRow = {
@@ -200,6 +181,16 @@ describe("finalizeAccountDeletion (shipped purge)", () => {
           u.patch.status === "completed",
       ),
     ).toBe(true);
+  });
+
+  it.each([null, 0, 2])("rejects an unconfirmed terminal write with count %s", async (count) => {
+    finishCount = count;
+    await expect(finalizeAccountDeletion("user_victim", scheduledRow!)).rejects.toThrow(/processing/);
+  });
+
+  it("surfaces failure to persist the terminal state", async () => {
+    finishError = "status write failed";
+    await expect(finalizeAccountDeletion("user_victim", scheduledRow!)).rejects.toThrow(finishError);
   });
 
   it("does not issue deletes for a different user id", async () => {

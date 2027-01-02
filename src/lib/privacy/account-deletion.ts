@@ -318,15 +318,18 @@ export async function finalizeAccountDeletion(
     metadata: { cleared_count: cleared.length, failed_count: failed.length },
   });
 
-  await admin
+  const { error: finishError, count } = await admin
     .from("account_deletion_requests")
     .update({
       status: failed.length ? "failed" : "completed",
-      completed_at: new Date().toISOString(),
+      completed_at: failed.length ? null : new Date().toISOString(),
       failure_code: failed.length ? "PARTIAL_PURGE" : null,
-    })
+    }, { count: "exact" })
     .eq("id", (claimed as { id: string }).id)
     .eq("status", "processing");
 
+  if (finishError || count !== 1) {
+    throw new DatabaseError(finishError?.message ?? "Deletion request no longer processing");
+  }
   return { cleared, failed };
 }
