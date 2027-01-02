@@ -51,8 +51,8 @@ importers:
         specifier: ^2.121.0
         version: 2.121.0
       '@tanstack/react-query':
-        specifier: ^5.108.9
-        version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^5.109.0
+        version: 5.109.0(@types/react@19.3.4)(react@19.3.1)
       '@tiptap/extension-link':
         specifier: ^3.35.3
         version: 3.35.3(@tiptap/core@3.35.3(@tiptap/pm@3.35.3))(@tiptap/pm@3.35.3)
@@ -81,8 +81,8 @@ importers:
         specifier: ^4.4.0
         version: 4.4.0
       lucide-react:
-        specifier: ^1.94.0
-        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       motion:
         specifier: ^15.0.3
         version: 15.0.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -105,8 +105,8 @@ importers:
         specifier: ^7.94.0
         version: 7.94.0(@types/react@19.3.4)(react@19.3.1)
       resend:
-        specifier: ^6.50.0
-        version: 6.50.0
+        specifier: ^6.51.2
+        version: 6.51.2
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1
@@ -123,8 +123,8 @@ importers:
         specifier: '>=4.6.6'
         version: 4.6.7
       zustand:
-        specifier: ^5.1.0
-        version: 5.1.0(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+        specifier: ^5.1.1
+        version: 5.1.1(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     devDependencies:
       '@next/bundle-analyzer':
         specifier: ^16.5.2
@@ -1680,11 +1680,11 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@tanstack/query-core@5.108.9':
-    resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
+  '@tanstack/query-core@5.109.0':
+    resolution: {integrity: sha512-D4HU6uqb2+PQfew0sr2nPJNrN3r10DNohrrlRoqaPXu8UznIt0VlIpfVRAlihfnmt3J0clIc/inD5qja5c2Weg==}
 
-  '@tanstack/react-query@5.108.9':
-    resolution: {integrity: sha512-YXyY8FDAJhBCoHvvHjbNCHsjIOgUMNMMmzrV+SMGzkMrLtxFOgPP7C0bvtEOQhYFmNqWVQa07xf93IbaX8aiww==}
+  '@tanstack/react-query@5.109.0':
+    resolution: {integrity: sha512-qjyRLMe2kAm2yfoKdj+epKcQ/OcFggVDvDAr1MHxrOnoRKTx9oHqdynnVXjuIG8NsP861td1QvwD4OTesUSdwg==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -3660,8 +3660,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.94.0:
-    resolution: {integrity: sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ==}
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -4227,8 +4227,8 @@ packages:
   reselect@5.4.0:
     resolution: {integrity: sha512-ctMQkknXkJENJBshtyFPQ649/icfW2AwdPI5yKPUaRXeCgjm0a+TSfVv+KCin5BrvMp6j58VCnfU4gDXiFEQEQ==}
 
-  resend@6.50.0:
-    resolution: {integrity: sha512-OU2ya9CVdbvWgZ4LkdI7B+joIsRp1CtS/auMSPxiDp05yQJrHH+f3IjkFIILc4DKaztrA/XMbS9dKYbC2kc1iw==}
+  resend@6.51.2:
+    resolution: {integrity: sha512-SG+QU7OrPSetQ+4IdL37cfn9wKC9XZeZvudV7cAcBopzZEvG1d/1lOigvcTyPuRROY4o7fqrXssi778D1+eu/w==}
     engines: {node: '>=20'}
     peerDependencies:
       '@react-email/render': '*'
@@ -4970,8 +4970,8 @@ packages:
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
-  zustand@5.1.0:
-    resolution: {integrity: sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA==}
+  zustand@5.1.1:
+    resolution: {integrity: sha512-gFaQOZA92bF7cdh3zdiL66Xu3tXPqiSTzCmQBUYqGwwOaEUX+khKyJfY4mSauIOuZ2fJ7f02roWTGBFwa5a0cg==}
     engines: {node: '>=12.20.0'}
     peerDependencies:
       '@types/react': '>=18.0.0'
@@ -5341,7 +5341,7 @@ snapshots:
 
   '@clerk/shared@4.55.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.9
+      '@tanstack/query-core': 5.109.0
       dequal: 2.0.3
       glob-to-regexp: 0.4.1
       js-cookie: 3.0.8
@@ -6303,11 +6303,11 @@ snapshots:
       postcss: 8.5.32
       tailwindcss: 4.3.5
 
-  '@tanstack/query-core@5.108.9': {}
+  '@tanstack/query-core@5.109.0': {}
 
-  '@tanstack/react-query@5.108.9(@types/react@19.3.4)(react@19.3.1)':
+  '@tanstack/react-query@5.109.0(@types/react@19.3.4)(react@19.3.1)':
     dependencies:
-      '@tanstack/query-core': 5.108.9
+      '@tanstack/query-core': 5.109.0
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
@@ -6798,7 +6798,7 @@ snapshots:
       react: 19.3.1
       react-compiler-runtime: 1.0.0(react@19.3.1)
       react-dom: 19.3.1(react@19.3.1)
-      zustand: 5.1.0(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+      zustand: 5.1.1(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
     optionalDependencies:
       '@types/react': 19.3.4
       '@types/react-dom': 19.3.0(@types/react@19.3.4)
@@ -8423,7 +8423,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.1):
+  lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -9015,7 +9015,7 @@ snapshots:
 
   reselect@5.4.0: {}
 
-  resend@6.50.0:
+  resend@6.51.2:
     dependencies:
       postal-mime: 2.7.6
       standardwebhooks: 1.1.1
@@ -9862,7 +9862,7 @@ snapshots:
 
   zod@4.6.7: {}
 
-  zustand@5.1.0(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
+  zustand@5.1.1(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1)):
     optionalDependencies:
       '@types/react': 19.3.4
       react: 19.3.1
