@@ -169,6 +169,14 @@ function isOverdue(task: Task, now: Date, timeZone?: string): boolean {
   return Boolean(due && startOfDayInTZ(due, timeZone) < startOfDayInTZ(now, timeZone));
 }
 
+export function dashboardQueue(tasks: Task[], now = new Date()) {
+  return tasks
+    .filter((task) => isTaskActive(task) && (isOverdue(task, now) || isDueToday(task, now)))
+    .sort((a, b) => parseDate(a.due_date)!.getTime() - parseDate(b.due_date)!.getTime())
+    .slice(0, 4)
+    .map((task) => ({ task, overdue: isOverdue(task, now) }));
+}
+
 function isCompletedThisWeek(task: Task, now: Date, timeZone?: string): boolean {
   const completed = parseDate(task.completed_at ?? task.updated_at);
   if (!completed || !isTaskCompleted(task)) return false;

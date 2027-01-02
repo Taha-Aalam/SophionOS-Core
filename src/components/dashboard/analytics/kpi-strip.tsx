@@ -73,8 +73,6 @@ export function KpiStrip({ kpis }: KpiStripProps) {
             key={item.key}
             className={cn(
               "group flex h-[5.5rem] flex-col justify-between rounded-xl border border-border/70 bg-card p-3.5 shadow-soft",
-              "transition-[transform,box-shadow,border-color] duration-200 ease-[var(--ease-out-quint)]",
-              "hover:border-border hover:shadow-soft-lg active:scale-[0.99]",
               isRisk && "border-analytics-risk/25",
             )}
           >

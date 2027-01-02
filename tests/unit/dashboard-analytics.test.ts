@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildDashboardAnalytics,
+  dashboardQueue,
   getGoalProgressBucket,
 } from "@/lib/analytics/dashboard-analytics";
 import { GOAL_TERM, NOTE_STATUS, PROJECT_STATUS, RESOURCE_STATUS, TASK_STATUS } from "@/lib/utils/constants";
@@ -328,4 +329,20 @@ describe("dashboard analytics", () => {
     expect(row!.daysOverdue).toBeGreaterThanOrEqual(0);
     expect(String(row!.daysOverdue)).not.toMatch(/Infinity/i);
   });
+});
+
+it("queues the oldest open work first and caps the dashboard at four", () => {
+  const tasks = [
+    task({ id: "done", due_date: "2026-07-10", is_completed: true }),
+    task({ id: "archived", due_date: "2026-07-11", status: TASK_STATUS.ARCHIVED }),
+    task({ id: "later", due_date: "2026-07-19" }),
+    task({ id: "undated" }),
+    task({ id: "today", due_date: "2026-07-18" }),
+    task({ id: "late", due_date: "2026-07-15" }),
+  ];
+  expect(dashboardQueue(tasks, now)).toEqual([
+    { task: tasks[5], overdue: true },
+    { task: tasks[4], overdue: false },
+  ]);
+  expect(dashboardQueue([...tasks, ...tasks, ...tasks], now)).toHaveLength(4);
 });
