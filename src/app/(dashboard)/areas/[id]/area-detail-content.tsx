@@ -894,8 +894,8 @@ export function AreaDetailContent() {
     deleteContact.mutate(contactId);
   };
 
-  const handleContactToggleFavorite = (contactId: string) => {
-    toggleContactFavorite.mutate(contactId);
+  const handleContactToggleFavorite = (id: string, favorite: boolean) => {
+    toggleContactFavorite.mutate({ id, favorite });
   };
 
   const handleContactArchive = (contactId: string, archive: boolean) => {

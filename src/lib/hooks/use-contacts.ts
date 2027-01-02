@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
@@ -8,6 +9,7 @@ import { AREA_DETAIL_QUERY_KEY } from "@/lib/hooks/use-areas";
 import { GOAL_DETAIL_QUERY_KEY } from "@/lib/hooks/use-goal-detail";
 import { PROJECTS_QUERY_KEY } from "@/lib/hooks/use-projects";
 import type {
+  Contact,
   CreateContactInput,
   CreateContactLogInput,
   UpdateContactInput,
@@ -15,13 +17,41 @@ import type {
 
 export const CONTACTS_QUERY_KEY = "contacts";
 
+type FavoriteChange = { id: string; favorite: boolean };
+const favoriteKey = (userId?: string) => [CONTACTS_QUERY_KEY, "favorite", userId];
+
+// Render pending intentions over the server data. Refetches can update any
+// other fields, and dropping a failed intention automatically undoes it.
+function useFavoriteSelector(userId?: string) {
+  const pending = useMutationState({
+    filters: { mutationKey: favoriteKey(userId), status: "pending" },
+    select: (mutation) => mutation.state.variables as FavoriteChange,
+  });
+  return useMemo(() => {
+    const changes = new Map(pending.map(({ id, favorite }) => [id, favorite]));
+    function contact<T extends Contact | null>(row: T): T {
+      if (!row || !changes.has(row.id)) return row;
+      return { ...row, favorite: changes.get(row.id)! };
+    }
+    function list(rows: Contact[]) {
+      return changes.size ? rows.map(contact) : rows;
+    }
+    function groups<T extends { contacts: Contact[] }>(rows: T[]) {
+      return changes.size ? rows.map((group) => ({ ...group, contacts: list(group.contacts) })) : rows;
+    }
+    return { contact, list, groups };
+  }, [pending]);
+}
+
 export function useContacts(
   filters?: { group?: string; archive?: boolean },
   options?: { enabled?: boolean },
 ) {
   const { user } = useAuth();
 
+  const select = useFavoriteSelector(user?.id).list;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, filters],
     queryFn: () => contactService.list(user!.id, filters),
     enabled: !!user && (options?.enabled ?? true),
@@ -33,7 +63,9 @@ export function useContacts(
 export function useContact(id: string) {
   const { user } = useAuth();
 
+  const select = useFavoriteSelector(user?.id).contact;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, id],
     queryFn: () => contactService.getById(user!.id, id),
     enabled: !!user && !!id,
@@ -83,7 +115,9 @@ export function useContactGoalLinks(contactId: string) {
 export function useContactBySlug(slug: string) {
   const { user } = useAuth();
 
+  const select = useFavoriteSelector(user?.id).contact;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, "slug", slug],
     queryFn: () => contactService.getBySlug(user!.id, slug),
     enabled: !!user && !!slug,
@@ -95,7 +129,9 @@ export function useContactBySlug(slug: string) {
 export function useContactsByProject(options?: { enabled?: boolean }) {
   const { user } = useAuth();
 
+  const select = useFavoriteSelector(user?.id).groups;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, "by-project"],
     queryFn: () => contactService.getContactsGroupedByProject(user!.id),
     enabled: !!user && (options?.enabled ?? true),
@@ -104,7 +140,9 @@ export function useContactsByProject(options?: { enabled?: boolean }) {
 
 export function useContactsByArea(options?: { enabled?: boolean }) {
   const { user } = useAuth();
+  const select = useFavoriteSelector(user?.id).groups;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, "by-area"],
     queryFn: () => contactService.getContactsGroupedByArea(user!.id),
     enabled: !!user && (options?.enabled ?? true),
@@ -113,7 +151,9 @@ export function useContactsByArea(options?: { enabled?: boolean }) {
 
 export function useContactsByGoal(options?: { enabled?: boolean }) {
   const { user } = useAuth();
+  const select = useFavoriteSelector(user?.id).groups;
   return useQuery({
+    select,
     queryKey: [CONTACTS_QUERY_KEY, "by-goal"],
     queryFn: () => contactService.getContactsGroupedByGoal(user!.id),
     enabled: !!user && (options?.enabled ?? true),
@@ -236,17 +276,54 @@ export function useDeleteContact() {
   });
 }
 
+// Only writes to the same contact need ordering. A failed write must not
+// prevent a subsequent explicit choice from reaching the server.
+const favoriteWrites = new Map<string, Promise<Contact>>();
+
+async function saveFavorite(userId: string, { id, favorite }: FavoriteChange) {
+  const key = `${userId}:${id}`;
+  const previous = favoriteWrites.get(key) ?? Promise.resolve();
+  const write = previous.catch(() => undefined)
+    .then(() => contactService.setFavorite(userId, id, favorite));
+  favoriteWrites.set(key, write);
+  try {
+    return await write;
+  } finally {
+    if (favoriteWrites.get(key) === write) favoriteWrites.delete(key);
+  }
+}
+
 export function useToggleContactFavorite() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => contactService.toggleFavorite(user!.id, id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [CONTACTS_QUERY_KEY] });
+    mutationKey: favoriteKey(user?.id),
+    mutationFn: (change: FavoriteChange) => saveFavorite(user!.id, change),
+    onSuccess: ({ id, favorite }) => {
+      // Commit only the confirmed field. Keep signed photos, links and
+      // concurrent edits intact even when a subsequent refresh fails.
+      const patch = (row: Contact) => row.id === id && "favorite" in row ? { ...row, favorite } : row;
+      queryClient.setQueriesData({
+        queryKey: [CONTACTS_QUERY_KEY],
+        predicate: ({ queryKey }) => queryKey.length === 2 || queryKey[1] === "slug",
+      }, (data: unknown) => {
+        if (Array.isArray(data)) {
+          return data.map((row) => Array.isArray(row.contacts)
+            ? { ...row, contacts: row.contacts.map(patch) }
+            : patch(row));
+        }
+        if (data && typeof data === "object" && "favorite" in data) return patch(data as Contact);
+        return data;
+      });
     },
     onError: (error: Error) => {
       toast.error(error.message);
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey: favoriteKey(user?.id) }) === 1) {
+        void queryClient.invalidateQueries({ queryKey: [CONTACTS_QUERY_KEY] });
+      }
     },
   });
 }

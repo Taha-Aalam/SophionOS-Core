@@ -25,7 +25,7 @@ interface ContactsFollowUpViewProps {
   sections: FollowUpSection[];
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, favorite: boolean) => void;
   onArchive: (id: string, archive: boolean) => void;
 }
 
@@ -39,7 +39,7 @@ function CollapsibleFollowUpSection({
   section: FollowUpSection;
   onEdit: (contact: Contact) => void;
   onDelete: (id: string) => void;
-  onToggleFavorite: (id: string) => void;
+  onToggleFavorite: (id: string, favorite: boolean) => void;
   onArchive: (id: string, archive: boolean) => void;
 }) {
   const [isOpen, setIsOpen] = useState(true);

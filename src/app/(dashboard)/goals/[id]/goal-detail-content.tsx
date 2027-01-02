@@ -947,8 +947,8 @@ export function GoalDetailContent() {
     await deleteContact.mutateAsync(id);
   }, [deleteContact]);
 
-  const handleContactToggleFavorite = useCallback(async (id: string) => {
-    await toggleContactFavorite.mutateAsync(id);
+  const handleContactToggleFavorite = useCallback((id: string, favorite: boolean) => {
+    toggleContactFavorite.mutate({ id, favorite });
   }, [toggleContactFavorite]);
 
   const handleContactArchive = useCallback(async (id: string, archive: boolean) => {
