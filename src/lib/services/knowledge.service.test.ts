@@ -3,16 +3,19 @@ import { describe, it, expect, vi } from "vitest";
 // Build a recording supabase client that captures the filter args passed to
 // `.ilike()` / `.or()` on each table, then returns empty rows.
 function makeRecordingClient() {
-  const calls: Record<string, { ilike?: [string, string]; or?: string; select?: string }> = {};
+  const calls: Record<string, { ilike?: [string, string]; or?: string; select?: string; archived?: boolean }> = {};
   const makeChain = (table: string) => {
-    const rec: { ilike?: [string, string]; or?: string; select?: string } = calls[table] ?? {};
+    const rec: { ilike?: [string, string]; or?: string; select?: string; archived?: boolean } = calls[table] ?? {};
     calls[table] = rec;
     const chain: Record<string, unknown> = {
       select: (s: string) => {
         rec.select = s;
         return chain;
       },
-      eq: () => chain,
+      eq: (field: string, value: boolean) => {
+        if (field === "is_archived") rec.archived = value;
+        return chain;
+      },
       ilike: (col: string, val: string) => {
         rec.ilike = [col, val];
         return chain;
@@ -40,6 +43,7 @@ describe("knowledgeService.search", () => {
     await knowledgeService.search("user-1", "react", { supabase: client as never });
 
     expect(calls.notes?.or).toBe('name.ilike."%react%",content.ilike."%react%"');
+    expect(calls.topics.archived).toBe(false);
     expect(calls.topics?.ilike?.[1]).toBe("%react%");
     expect(calls.resources?.or).toBe('name.ilike."%react%",url.ilike."%react%",reason.ilike."%react%"');
     // The resource select must not reference columns the table no longer has
