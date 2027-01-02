@@ -167,15 +167,21 @@ function dedupeProjectIds(projectIds: Array<string | null | undefined>): string[
   return Array.from(new Set(projectIds.filter((id): id is string => Boolean(id))));
 }
 
-function withPrimaryProjectLinks(tasks: Task[]): Task[] {
+type ProjectLinkSource = Pick<Task, "id" | "project_id">;
+type WithProjects<T> = T & { linkedProjectIds: string[] };
+
+function withPrimaryProjectLinks<T extends ProjectLinkSource>(tasks: T[]): WithProjects<T>[] {
   return tasks.map((task) => ({
     ...task,
     linkedProjectIds: dedupeProjectIds([task.project_id]),
   }));
 }
 
-async function hydrateTaskProjectLinks(tasks: Task[], options?: ServiceOptions): Promise<Task[]> {
-  if (tasks.length === 0) return tasks;
+async function hydrateTaskProjectLinks<T extends ProjectLinkSource>(
+  tasks: T[],
+  options?: ServiceOptions,
+): Promise<WithProjects<T>[]> {
+  if (tasks.length === 0) return [];
   const taskIds = tasks.map((task) => task.id);
 
   try {
@@ -300,6 +306,20 @@ export interface ListPageOptions {
 }
 
 export const taskService = {
+  async listForBrief(userId: string, today: string, options?: ServiceOptions) {
+    const { data, error } = await (options?.supabase ?? createClient())
+      .from("tasks")
+      .select("id,name,due_date,priority,is_focused,status,project_id")
+      .eq("user_id", userId)
+      .eq("is_archived", false)
+      .eq("is_completed", false)
+      .or(`due_date.lte.${today},is_focused.eq.true`)
+      .order("created_at", { ascending: false })
+      .limit(LIST_SAFETY_CAP);
+    if (error) throw new DatabaseError(error.message);
+    return hydrateTaskProjectLinks(data ?? [], options);
+  },
+
   async list(userId: string, options?: ServiceOptions & ListPageOptions): Promise<Task[]> {
     let query = (options?.supabase ?? createClient())
       .from("tasks")

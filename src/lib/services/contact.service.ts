@@ -517,6 +517,21 @@ export const contactService = {
     return grouped;
   },
 
+  async getBriefFollowUps(userId: string, options?: ServiceOptions) {
+    const { data, error } = await (options?.supabase ?? createClient())
+      .from("contacts")
+      .select("id,name,last_interaction_at,follow_up_interval_days")
+      .eq("user_id", userId)
+      .eq("archive", false)
+      .order("name")
+      .order("id")
+      .limit(LIST_SAFETY_CAP);
+    if (error) throw new DatabaseError(error.message);
+    return (data ?? []).filter(c =>
+      computeFollowUpStatus(c.last_interaction_at, c.follow_up_interval_days) === "FOLLOW UP",
+    );
+  },
+
   async getNeedFollowUp(
     userId: string, options?: ServiceOptions, filters?: { group?: string; archive?: boolean },
   ): Promise<Contact[]> {
