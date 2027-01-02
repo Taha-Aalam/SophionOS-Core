@@ -5,6 +5,7 @@ import React from "react";
 import {
   Archive,
   ArchiveRestore,
+  ExternalLink,
   Map as LucideMap,
   Pencil,
   Star,
@@ -19,7 +20,6 @@ import type { Resource } from "@/lib/types/domain.types";
 import { STATUS_COLORS, RESOURCE_TYPE_COLORS } from "@/lib/constants/entity-colors";
 
 import { DeleteEntityPopover } from "./delete-entity-popover";
-import { useClickableProps } from "@/components/ui/clickable";
 
 interface AreaInfo {
   name: string;
@@ -60,28 +60,20 @@ export function ResourceRow({
     onEdit?.(resource);
   };
 
-  const handleRowClick = () => {
-    const safeUrl = safeHttpUrl(resource.url);
-    if (safeUrl) {
-      window.open(safeUrl, "_blank", "noopener,noreferrer");
-    }
-  };
+  const safeUrl = safeHttpUrl(resource.url);
 
   return (
     <div
-      className="group flex cursor-pointer items-center gap-3 border-b border-border/40 px-4 py-2.5 transition-colors hover:bg-muted/30"
-      onClick={handleRowClick}
-      {...useClickableProps(handleRowClick)}
+      className="group flex items-center gap-3 border-b border-border/40 px-4 py-2.5 transition-colors hover:bg-muted/30"
     >
       {/* Save checkbox */}
       {onSaveStatusChange && (
-        <span onClick={(e) => e.stopPropagation()}>
-          <Checkbox
-            checked={resource.status === "completed"}
-            onCheckedChange={(checked) => onSaveStatusChange(resource.id, checked === true)}
-            className="shrink-0"
-          />
-        </span>
+        <Checkbox
+          aria-label={`${t("notes.tabs.completed")} · ${resource.name}`}
+          checked={resource.status === "completed"}
+          onCheckedChange={(checked) => onSaveStatusChange(resource.id, checked === true)}
+          className="size-6 shrink-0 after:-inset-2"
+        />
       )}
 
       {/* Status + Type — LEFT of name */}
@@ -102,8 +94,12 @@ export function ResourceRow({
 
       {/* Name + URL subtitle */}
       <div className="min-w-0 flex-1 self-center">
-        <span className="block font-medium max-md:text-sm max-md:leading-tight max-md:break-words md:truncate">
-          {resource.name}
+        <span className="block font-medium max-md:text-sm max-md:leading-tight wrap-anywhere md:truncate">
+          {safeUrl ? (
+            <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary focus-visible:outline-ring">
+              {resource.name} <ExternalLink className="inline size-3.5" aria-hidden />
+            </a>
+          ) : resource.name}
         </span>
         {resource.url ? (
           <span className="block truncate text-xs text-muted-foreground">{resource.url}</span>
@@ -171,15 +167,14 @@ export function ResourceRow({
       {/* Favorite — always visible when starred, hover-only otherwise (like note-row) */}
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
+        onClick={() => {
           onToggleFavorite(resource.id, !resource.favorite);
         }}
         className={cn(
           "shrink-0 rounded-md p-1.5 transition-colors",
           resource.favorite
             ? "text-amber-500"
-            : "text-muted-foreground/40 hover:text-amber-400",
+            : "text-muted-foreground hover:text-amber-400",
         )}
         aria-label={resource.favorite ? "Unfavorite" : "Favorite"}
       >
@@ -189,7 +184,6 @@ export function ResourceRow({
       {/* Action buttons — Edit, Archive, Delete */}
       <div
         className="flex shrink-0 items-center gap-0.5"
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Edit */}
         <button
