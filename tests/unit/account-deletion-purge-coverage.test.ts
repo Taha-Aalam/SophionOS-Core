@@ -17,7 +17,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const deleteCalls: Array<{ table: string; column: string; userId: string }> = [];
 const updates: Array<{ table: string; patch: Record<string, unknown> }> = [];
-const scheduledRow = { id: "del-1", status: "scheduled" };
+const scheduledRow = { id: "del-1", scheduled_for: "2026-01-01", status: "scheduled" };
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
@@ -39,6 +39,7 @@ vi.mock("@/lib/supabase/admin", () => ({
               : null;
             return {
               eq: () => ({
+                match() { return this; },
                 select: () => ({
                   maybeSingle: async () => ({ data: claimed, error: null }),
                 }),
@@ -96,7 +97,7 @@ describe("account-deletion purge covers every user-owned table (audit F3)", () =
     deleteCalls.length = 0;
     updates.length = 0;
 
-    const result = await finalizeAccountDeletion("user_victim");
+    const result = await finalizeAccountDeletion("user_victim", scheduledRow!);
 
     const providerDelete = deleteCalls.find((c) => c.table === "provider_credentials");
     expect(providerDelete).toBeDefined();

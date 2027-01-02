@@ -124,30 +124,14 @@ export async function requestAccountDeletion(
   const admin = createAdminClient();
   const scheduled_for = computeScheduledFor();
 
-  // Cancel any prior open request by replacing (unique on clerk_user_id).
-  const { data: existing } = await admin
-    .from("account_deletion_requests")
-    .select("id, status")
-    .eq("clerk_user_id", userId)
-    .maybeSingle();
-
-  if (existing && existing.status === "scheduled") {
-    const { data, error } = await admin
-      .from("account_deletion_requests")
-      .update({
-        requested_at: new Date().toISOString(),
-        scheduled_for,
-        cancelled_at: null,
-        completed_at: null,
-        status: "scheduled",
-        failure_code: null,
-      })
-      .eq("id", existing.id)
-      .select("*")
-      .single();
-    if (error) throw new DatabaseError(error.message);
+  // A retried request must not move the deadline or revive a claimed row.
+  const existing = await getAccountDeletionRequest(userId);
+  if (existing?.status === "processing") {
+    throw new AppError("Deletion already in progress", 409, "DELETION_IN_PROGRESS");
+  }
+  if (existing?.status === "scheduled") {
     await applyImmediateDeletionSideEffects(userId);
-    return data as AccountDeletionRequest;
+    return existing;
   }
 
   const { data, error } = await admin
@@ -258,7 +242,7 @@ export async function processDueAccountDeletion(
   if (!isAccountDeletionDue(row.scheduled_for, now)) {
     return { processed: false };
   }
-  const result = await finalizeAccountDeletion(userId);
+  const result = await finalizeAccountDeletion(userId, row);
   return { processed: true, result };
 }
 
@@ -269,6 +253,7 @@ export async function processDueAccountDeletion(
  */
 export async function finalizeAccountDeletion(
   userId: string,
+  expected: Pick<AccountDeletionRequest, "id" | "scheduled_for">,
 ): Promise<{ cleared: string[]; failed: string[] }> {
   const admin = createAdminClient();
   const { data: claimed, error: claimError } = await admin
@@ -276,6 +261,8 @@ export async function finalizeAccountDeletion(
     .update({ status: "processing" })
     .eq("clerk_user_id", userId)
     .eq("status", "scheduled")
+    // Claim only the schedule whose deadline or early confirmation was checked.
+    .match({ id: expected.id, scheduled_for: expected.scheduled_for })
     .select("id, status")
     .maybeSingle();
 
