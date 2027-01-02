@@ -92,10 +92,11 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
 }));
 
 import { Topbar } from "@/components/layout/topbar";
+import { QueryProvider } from "@/components/providers/query-provider";
 
 describe("Topbar profile dropdown", () => {
   it("renders name and email in the topbar profile trigger", () => {
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
 
     expect(html).toContain('data-slot="dropdown-menu-trigger"');
     expect(html).toContain("Test User");

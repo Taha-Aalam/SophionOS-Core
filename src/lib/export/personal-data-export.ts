@@ -33,6 +33,7 @@ export type PersonalDataExport = {
   /** Delivery log metadata (no full email payload bodies). */
   notification_deliveries?: unknown[];
   interview_sessions?: unknown[];
+  notifications?: unknown[];
   meta: {
     counts: Record<keyof PersonalExportEntityBucket, number>;
     files: string[];
@@ -79,6 +80,7 @@ export function buildPersonalDataExport(
         api_keys_metadata?: unknown[];
         notification_deliveries?: unknown[];
         interview_sessions?: unknown[];
+        notifications?: unknown[];
         exportedAt?: string;
       },
 ): PersonalDataExport {
@@ -122,6 +124,7 @@ export function buildPersonalDataExport(
     "api-keys-metadata.json",
   ];
   if (extras.interview_sessions) files.push("interview-sessions.json");
+  if (extras.notifications) files.push("notifications.json");
   if (deliveryMeta.length > 0) {
     files.push("notification-deliveries.json");
   }
@@ -135,6 +138,7 @@ export function buildPersonalDataExport(
     ai_access: stripSensitiveFields(extras.ai_access ?? null),
     api_keys_metadata: apiKeysMeta,
     notification_deliveries: deliveryMeta,
+    ...(extras.notifications && { notifications: extras.notifications.map(stripSensitiveFields) }),
     ...(extras.interview_sessions && { interview_sessions: extras.interview_sessions.map(stripSensitiveFields) }),
     meta: {
       counts,
@@ -191,19 +195,21 @@ export async function exportPersonalDataForUser(
   }
 
   // Both dashboard sessions and bearer keys use this exporter.
-  let interviewSessions: unknown[] | undefined;
-  if (options?.includePrivateSessions) {
-    interviewSessions = [];
+  async function privateRows(table: string, columns: string) {
+    if (!options?.includePrivateSessions) return undefined;
+    const rows: unknown[] = [];
     for (;;) {
-      const offset = interviewSessions.length;
-      const { data, error } = await supabase.from("interview_sessions")
-        .select("id,kind,status,turns,self_check,final_report,created_at,updated_at,completed_at")
-        .eq("user_id", userId).order("id").range(offset, offset + 99);
-      if (error || !data) throw new DatabaseError("Failed to export interview sessions");
-      interviewSessions.push(...data);
-      if (data.length < 100) break;
+      const { data, error } = await supabase.from(table).select(columns)
+        .eq("user_id", userId).order("id").range(rows.length, rows.length + 99);
+      if (error || !data) throw new DatabaseError(`Failed to export ${table}`);
+      rows.push(...data);
+      if (data.length < 100) return rows;
     }
   }
+  const interviewSessions = await privateRows("interview_sessions",
+    "id,kind,status,turns,self_check,final_report,created_at,updated_at,completed_at");
+  const notifications = await privateRows("notifications",
+    "id,kind,session_kind,event_key,created_at,read_at,dismissed_at");
 
   // Best-effort extras — missing tables/env/clients must not block core entity export.
   let settingsRows: unknown[] = [];
@@ -233,11 +239,12 @@ export async function exportPersonalDataForUser(
         /* optional */
       }
       try {
-        const { data: deliveries } = await admin
+        const query = admin
           .from("notification_deliveries")
           .select("id, kind, channel, local_date, status, error, created_at")
-          .eq("user_id", userId)
-          .order("created_at", { ascending: false });
+          .eq("user_id", userId);
+        if (!options?.includePrivateSessions) query.eq("channel", "email");
+        const { data: deliveries } = await query.order("created_at", { ascending: false });
         notificationDeliveries = deliveries ?? [];
       } catch {
         /* optional — table may not exist yet */
@@ -253,6 +260,7 @@ export async function exportPersonalDataForUser(
     api_keys_metadata: apiKeysMeta,
     notification_deliveries: notificationDeliveries,
     interview_sessions: interviewSessions,
+    notifications,
   });
   assertExportHasNoSecrets(payload);
   return payload;

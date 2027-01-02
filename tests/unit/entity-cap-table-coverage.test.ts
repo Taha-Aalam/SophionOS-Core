@@ -61,6 +61,7 @@ const EXEMPT_FROM_CAP: Record<string, true> = {
   account_deletion_requests: true,
   data_export_jobs: true,
   notification_deliveries: true,
+  notifications: true,
   support_tickets: true,
   support_ticket_messages: true,
   support_ticket_events: true,

@@ -7,6 +7,7 @@ import { Menu as MenuIcon } from "lucide-react";
 import { breadcrumbLabelKeys } from "@/components/layout/navigation";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { ProfileDropdown } from "@/components/layout/profile-dropdown";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import type { SubscriptionSummary } from "@/lib/api/subscription-summary";
 import { useUIStore } from "@/lib/stores/ui.store";
 
@@ -21,7 +22,7 @@ function Breadcrumb() {
   const { t } = useI18n();
 
   return (
-    <nav aria-label={t("chrome.breadcrumb")} className="flex items-center gap-1 text-sm">
+    <nav aria-label={t("chrome.breadcrumb")} className="flex min-w-0 items-center gap-1 overflow-hidden text-sm">
       {segments.map((segment, index) => {
         const isLast = index === segments.length - 1;
         const href = `/${segments.slice(0, index + 1).join("/")}`;
@@ -84,7 +85,7 @@ export function Topbar({
 
   return (
     <header className="flex h-12 items-center justify-between gap-4 border-b border-border bg-background px-4">
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"
           onClick={openMobileNav}
@@ -96,7 +97,10 @@ export function Topbar({
         <Breadcrumb />
       </div>
 
-      <ProfileDropdown className="me-1" initialSubscription={initialSubscription} />
+      <div className="me-1 flex shrink-0 items-center gap-2">
+        <NotificationBell />
+        <ProfileDropdown initialSubscription={initialSubscription} />
+      </div>
     </header>
   );
 }

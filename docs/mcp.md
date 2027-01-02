@@ -97,6 +97,20 @@ exports include saved sessions, including abandoned ones. Account deletion
 purges the stored sessions and export copies. Revoking a key does not erase
 data already shared with an external host or provider.
 
+### Dashboard reminders
+
+Open the bell beside your profile to see a reminder, mark it as read or
+dismiss it. Select the title for a command to copy or a sentence to use in
+your assistant. Opening a reminder leaves the session unchanged. You can
+always reach your reports at `/interviews` from Settings → MCP.
+
+With [daily delivery](#in-app-reminder-operations) enabled, active Pro,
+Lifetime and Max accounts receive one suggestion before their first interview.
+An interview or consultation with no saved activity for seven days gets a
+weekly reminder. Only the latest one appears. Dismissing it leaves future
+weeks eligible. A completed consultation gets one follow-up after 90 days.
+The first consultation is available immediately after the interview.
+
 ## Editing tasks
 
 Send only changed fields with `update_task`. If you send both `status` and
@@ -251,3 +265,26 @@ Revoke the key in Settings → AI Access / API keys. Disconnect the MCP server f
   a general per-tool permission editor.
 - Automated authz coverage and published prompt-injection threat notes.
 
+
+## In-app reminder operations
+
+Apply `20261228131839_interview_notifications.sql` after the session migration.
+Deploy the notification routes and dashboard before enabling delivery. The
+migration does not start a job. On a pg_cron installation using UTC, run as
+the migration owner once per environment.
+
+```sql
+select cron.schedule('sophionos-interview-reminders', '0 9 * * *',
+  $$select public.dispatch_interview_notifications();$$);
+```
+
+Without pg_cron, use one external scheduler to run
+`select public.dispatch_interview_notifications();` daily at 09:00 UTC as
+the owner or service role. Choose one scheduler. A run returns the number
+inserted. Retrying the same tick inserts zero unless new events became due.
+The first run includes existing eligible accounts. Verify in a disposable
+environment with `psql "$LOCAL_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/tests/interview_notifications.sql`.
+
+To stop delivery, disable the external job or run
+`select cron.unschedule('sophionos-interview-reminders');` first. Keep read,
+dismiss, export and deletion support for previously delivered reminders.

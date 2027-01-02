@@ -2,7 +2,7 @@
 
 ## Status: working today
 
-The HTTP API under `/api/v1` works today (97 route files on this tree). It is
+The HTTP API under `/api/v1` works today (99 route files on this tree). It is
 the same API the web app and the MCP server use. While the project is at `0.x`,
 routes, JSON shapes and pagination parameters can change without a long
 deprecation window; founding members help shape the surface. See
@@ -87,6 +87,22 @@ saved turns returns 400. A consultation before an interview returns 409
 `INTERVIEW_REQUIRED`. During cooldown, 409 `CONSULT_RATE_LIMITED` includes
 `error.next_available_at` in UTC.
 
+## In-app reminders
+
+Apply `20261228131839_interview_notifications.sql` after the interview migration.
+Both routes require a Clerk dashboard session. Bearer keys cannot list or
+change reminders.
+
+- `GET /api/v1/user/notifications?page=1` returns up to 20 current reminders
+  in `data`, unread first, then descending by creation time and ID. Each row
+  contains `id`, `kind`, `session_kind`, `created_at` and nullable `read_at`.
+  Dismissed, superseded and ineligible reminders are hidden.
+- `PATCH /api/v1/user/notifications/:id` takes exactly `{"action":"read"}` or
+  `{"action":"dismiss"}` as JSON and returns the owned ID. Retries preserve
+  the first timestamp. Missing and foreign IDs return 404.
+
+See [reminder operations](mcp.md#in-app-reminder-operations) for scheduling.
+
 ## Export
 
 ```http
@@ -95,7 +111,9 @@ Authorization: Bearer ***   # or Clerk session
 ```
 
 Returns JSON personal data for the authenticated user only. Only Clerk
-sessions receive `interview_sessions`, including active and abandoned turns.
+sessions receive `interview_sessions` (including active and abandoned turns),
+`notifications` (including dismissed reminders) and in-app delivery metadata.
+Bearer exports restrict delivery metadata to email.
 `POST /api/v1/user/data-export` is the session-authenticated export path.
 
 ## Stability

@@ -55,6 +55,7 @@ export const ACCOUNT_DELETION_TABLE_ORDER = [
   "api_rate_limits",
   "user_entity_counts",
   "api_keys",
+  "notifications",
   "notification_deliveries",
   "interview_sessions",
   "data_export_jobs",

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { Topbar } from "@/components/layout/topbar";
+import { QueryProvider } from "@/components/providers/query-provider";
 
 const mockUsePathname = vi.fn();
 const mockUseGoalsData = vi.fn();
@@ -76,7 +77,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue("Step 20 Command Center");
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("Step 20 Command Center");
   });
 
@@ -85,7 +86,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue(null);
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("step-20-command-center");
   });
 
@@ -94,7 +95,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue(null);
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("Goals");
   });
 
@@ -105,7 +106,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue("Goal Detail");
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("Goal Detail");
   });
 
@@ -114,7 +115,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue(null);
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("test-4");
     expect(html).not.toContain("copy");
   });
@@ -124,7 +125,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue("Restore Projects");
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("Restore Projects");
   });
 
@@ -133,7 +134,7 @@ describe("Topbar breadcrumb slug resolution", () => {
     mockUseGoalsData.mockReturnValue([]);
     mockUseUIStorePageTitle.mockReturnValue("Project Detail");
 
-    const html = renderToStaticMarkup(<Topbar />);
+    const html = renderToStaticMarkup(<QueryProvider><Topbar /></QueryProvider>);
     expect(html).toContain("Project Detail");
   });
 });

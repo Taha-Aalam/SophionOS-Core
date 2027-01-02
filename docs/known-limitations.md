@@ -20,7 +20,7 @@ names may change without a long deprecation window.
 
 Verified against this tree:
 
-- **Surface** varies by connection. The 97 REST route files under `src/app/api/v1`
+- **Surface** varies by connection. The 99 REST route files under `src/app/api/v1`
   support 30 read-only tools, 47 with limited write access and 71 with
   full standard write access. Enabling interviews on a full-write key adds
   four tools and two prompts. See [MCP](mcp.md) for details.
@@ -71,6 +71,11 @@ What the code does today:
   key the owner explicitly enables for interviews can resume its active
   sessions. Existing entity tools cannot determine what the user approved
   in chat. Review the proposed changes before giving approval.
+- Interview reminders appear in the dashboard when the daily database job
+  is enabled. The bell refreshes when opened or when the window regains focus.
+  Eligibility follows account status, so a reminder can appear before you
+  connect a key. [Set up interviews](mcp.md#interviews-and-consultations)
+  before using the command in an assistant.
 
 ## Data layer
 

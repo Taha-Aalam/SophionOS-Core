@@ -138,7 +138,7 @@ describe("GET /api/v1/user/export route", () => {
             return {
               select() {
                 return {
-                  eq: () => table === "interview_sessions" ? { order: () => ({ range: () => ({ data: [] }) }) } :
+                  eq: () => ["interview_sessions", "notifications"].includes(table) ? { order: () => ({ range: () => ({ data: [] }) }) } :
                     Promise.resolve({
                       data:
                         table === "tasks"
@@ -173,6 +173,7 @@ it("exports every owned private session only when requested and fails on read er
   const db = { from: (table: string) => ({ select: () => ({
     eq: (column: string, id: string) => {
       expect([column, id]).toEqual(["user_id", "owner"]);
+      if (table === "notifications") return { order: () => ({ range: () => ({ data: [{ id: "reminder" }] }) }) };
       return table === "interview_sessions" ? { order: () => ({ range }) } : { data: [] };
     },
   }) }) } as never;
@@ -180,8 +181,37 @@ it("exports every owned private session only when requested and fails on read er
   expect(range).not.toHaveBeenCalled();
   const options = { includePrivateSessions: true };
   const result = await exportPersonalDataForUser("owner", db, options);
+  expect(result.notifications).toEqual([{ id: "reminder" }]);
+  expect(result.meta.files).toContain("notifications.json");
   expect(result.interview_sessions).toHaveLength(101);
   expect(result.interview_sessions?.[100]).toEqual({ turns: [{ a: "private" }], final_report: "Mine" });
   expect(result.meta.files).toContain("interview-sessions.json");
   await expect(exportPersonalDataForUser("owner", db, options)).rejects.toThrow();
+});
+
+it("keeps in-app delivery metadata out of bearer exports", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://localhost");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  const email = { channel: "email" }, reminder = { channel: "in_app" };
+  const query = {
+    data: [email, reminder],
+    select: () => query,
+    eq: (field: string, value: string) => {
+      if (field === "channel") query.data = query.data.filter(row => row.channel === value);
+      return query;
+    },
+    order: () => query,
+  };
+  vi.doMock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: () => query }) }));
+  vi.resetModules();
+  try {
+    const { exportPersonalDataForUser: run } = await import("@/lib/export/personal-data-export");
+    const db = { from: () => ({ select: () => ({ eq: () => ({ data: [] }) }) }) } as never;
+    const result = await run("owner", db);
+    expect(result).not.toHaveProperty("notifications");
+    expect(result.notification_deliveries).toEqual([email]);
+  } finally {
+    vi.doUnmock("@/lib/supabase/admin");
+    vi.unstubAllEnvs();
+  }
 });

@@ -34,7 +34,7 @@
 <p align="center">
   SophionOS is the connected context layer for people who work with AI. Areas, goals,
   projects, tasks, notes and contacts live in one relational model. AI clients read and
-  update that same context over the REST API (97 route files) and MCP (up to 75 tools).
+  update that same context over the REST API (99 route files) and MCP (up to 75 tools).
 </p>
 
 <p align="center">
@@ -49,7 +49,7 @@
 - **Knowledge Hub** keeps notes, resources and topics searchable alongside the
   work they belong to.
 - **Contacts** carry roles, interactions and follow-ups attached to projects.
-- **API and MCP** expose the same data through 97 REST route files and up to
+- **API and MCP** expose the same data through 99 REST route files and up to
   75 MCP tools, depending on access mode and [interview opt-in](docs/mcp.md#interviews-and-consultations).
 
 ## Why SophionOS
