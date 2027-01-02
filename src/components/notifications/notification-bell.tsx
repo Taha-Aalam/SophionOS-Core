@@ -21,12 +21,14 @@ function Inbox({ userId }: { userId: string }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const dialogHeading = useRef<HTMLHeadingElement>(null);
-  const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string>();
-  const [copied, setCopied] = useState<boolean>();
+  const [view, setView] = useState<"closed" | "list" | {
+    id: string;
+    copy: "idle" | "pending" | "copied" | "failed";
+  }>("closed");
+  const detail = typeof view === "object" ? view : null;
   const unread = inbox.data?.some(item => !item.read_at);
   const Icon = unread ? BellDot : Bell;
-  const current = inbox.data?.find(item => item.id === selected);
+  const current = inbox.data?.find(item => item.id === detail?.id);
   const command = current?.session_kind === "consultation" ? "/sophion-consult" : "/sophion-interview";
 
   const title = ({ kind, session_kind }: NonNullable<typeof current>) => {
@@ -37,7 +39,7 @@ function Inbox({ userId }: { userId: string }) {
   const verb = current?.kind === "interview_resume_reminder" ? "resume" : "start";
   const reports = (
     <Link href="/interviews" className="w-fit rounded text-sm font-medium text-primary hover:underline"
-      onClick={() => { setOpen(false); setSelected(undefined); }}>
+      onClick={() => setView("closed")}>
       {t("bell.reports")}
     </Link>
   );
@@ -51,8 +53,8 @@ function Inbox({ userId }: { userId: string }) {
 
   return (
     <>
-      <Popover open={open} onOpenChange={value => {
-        setOpen(value);
+      <Popover open={view === "list"} onOpenChange={value => {
+        setView(previous => value ? "list" : previous === "list" ? "closed" : previous);
         if (value) void inbox.refetch();
       }}>
         <PopoverTrigger ref={trigger} render={<Button variant="ghost" size="icon" />}
@@ -70,9 +72,7 @@ function Inbox({ userId }: { userId: string }) {
                     <time dateTime={item.created_at}>{formatDate(item.created_at)}</time>
                   </div>
                   <button className="flex min-h-10 w-full items-center justify-between gap-2 rounded text-start font-medium hover:underline" onClick={() => {
-                    setOpen(false);
-                    setCopied(undefined);
-                    setSelected(item.id);
+                    setView({ id: item.id, copy: "idle" });
                     void inbox.refetch();
                   }}>
                     {title(item)}<ChevronRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden />
@@ -93,24 +93,26 @@ function Inbox({ userId }: { userId: string }) {
           <div className="border-t pt-3">{reports}</div>
         </PopoverContent>
       </Popover>
-      <Dialog open={!!selected} onOpenChange={value => { if (!value) setSelected(undefined); }}>
+      <Dialog open={!!detail} onOpenChange={value => { if (!value) setView("closed"); }}>
         <DialogContent initialFocus={dialogHeading} finalFocus={trigger} className="max-h-[90dvh] overflow-y-auto">
           <DialogTitle ref={dialogHeading} tabIndex={-1} className="pe-6 outline-none">
             {current && !status ? title(current) : t("settings.notifications.title")}
           </DialogTitle>
-          {status ?? (current ? (
+          {status ?? (current && detail ? (
             <>
               <DialogDescription>{t("bell.instructions")}</DialogDescription>
               <code className="select-all rounded-md bg-muted p-3">{command}</code>
-              <Button variant="outline" onClick={async () => {
+              <Button variant="outline" disabled={detail.copy === "pending"} onClick={async () => {
+                const pending = { id: detail.id, copy: "pending" } as const;
+                setView(pending);
                 try {
                   await navigator.clipboard.writeText(command);
-                  setCopied(true);
+                  setView(active => active === pending ? { ...pending, copy: "copied" } : active);
                 } catch {
-                  setCopied(false);
+                  setView(active => active === pending ? { ...pending, copy: "failed" } : active);
                 }
               }}><Copy aria-hidden />{t("bell.copy")}</Button>
-              {copied !== undefined && <p role="status">{copied ? t("bell.copied") : t("apiKeyCreateDialog.couldNotCopySelectAndCopyManually")}</p>}
+              {(detail.copy === "copied" || detail.copy === "failed") && <p role="status">{detail.copy === "copied" ? t("bell.copied") : t("apiKeyCreateDialog.couldNotCopySelectAndCopyManually")}</p>}
               <p className="select-text">{t("bell.ask")} <q>{t(`bell.${verb}.${current.session_kind}`)}</q></p>
             </>
           ) : <p>{t("bell.obsolete")}</p>)}

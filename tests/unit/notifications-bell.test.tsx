@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -109,4 +109,24 @@ it("clears the previous account’s dialog while the new account loads", async (
   expect(await screen.findByRole("status")).toHaveTextContent("Loading");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.getByRole("button", { name: "Notifications" })).toHaveFocus());
+});
+
+it("ignores a late clipboard result after reopening the same reminder", async () => {
+  const user = userEvent.setup();
+  const copy = Promise.withResolvers<void>();
+  vi.spyOn(navigator.clipboard, "writeText").mockReturnValueOnce(copy.promise);
+  render(tree());
+  const trigger = await screen.findByRole("button", { name: /Notifications.*unread/ });
+  async function openReminder() {
+    await user.click(trigger);
+    await user.click(await screen.findByRole("button", { name: "Resume your consultation" }));
+    await screen.findByText("/sophion-consult");
+  }
+  await openReminder();
+  await user.click(screen.getByRole("button", { name: "Copy command" }));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+  await openReminder();
+  await act(async () => copy.resolve());
+  expect(screen.queryByText(en["bell.copied"])).toBeNull();
 });
