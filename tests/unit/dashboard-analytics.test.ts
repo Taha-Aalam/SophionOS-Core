@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   buildDashboardAnalytics,
@@ -328,4 +328,22 @@ describe("dashboard analytics", () => {
     expect(row!.daysOverdue).toBeGreaterThanOrEqual(0);
     expect(String(row!.daysOverdue)).not.toMatch(/Infinity/i);
   });
+});
+
+it("reuses the date formatter across a heatmap and switches zones at midnight", () => {
+  const formatters = vi.spyOn(Intl, "DateTimeFormat");
+  try {
+    const input = {
+      now: new Date("2026-07-18T01:00:00Z"),
+      tasks: [task({ id: "t", due_date: "2026-07-17" })],
+      areas: [], projects: [], goals: [], notes: [], resources: [], topics: [], contacts: [],
+    };
+    for (const timeZone of ["America/New_York", "Asia/Kolkata", "America/New_York"]) {
+      const analytics = buildDashboardAnalytics({ ...input, timeZone });
+      expect(analytics.executionLoad.today).toBe(timeZone === "Asia/Kolkata" ? 0 : 1);
+    }
+    expect(formatters.mock.calls.filter(([locale]) => locale === "en-CA").length).toBeLessThanOrEqual(3);
+  } finally {
+    formatters.mockRestore();
+  }
 });
