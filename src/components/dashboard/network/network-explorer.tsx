@@ -25,7 +25,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,7 @@ import type {
 } from "@/lib/types/domain.types";
 
 interface NetworkExplorerProps {
+  partial?: boolean;
   areas: Area[];
   goals: Goal[];
   projects: Project[];
@@ -176,6 +177,10 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const refit = useRef<(() => void) | null>(null);
+  const moved = useRef(false);
+  const wasPartial = useRef(props.partial);
+
   const graph = useMemo(
     () =>
       buildNetworkGraph({
@@ -207,6 +212,14 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
   const query = search.trim().toLowerCase();
   const nodesById = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph.nodes]);
 
+  const virtualize = graph.nodes.length > 300;
+  useEffect(() => {
+    // A virtualized graph only has DOM bounds for visible cards. Fitting
+    // those would zoom into the last streamed column on a large account.
+    if (wasPartial.current && !props.partial && !virtualize && !moved.current) refit.current?.();
+    wasPartial.current = props.partial;
+  }, [props.partial, virtualize]);
+
   const flowNodes: FlowNode[] = useMemo(() => {
     const perColumn = new Map<number, number>();
     return graph.nodes.map((node) => {
@@ -219,10 +232,20 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         type: "graph",
         position: { x, y: row * 76 },
         data: { label: node.label, type: node.type, archived: node.archived },
+        // Without initial handle bounds React Flow mounts every offscreen
+        // card to measure it. Visible nodes still get real measurements.
+        ...(virtualize && {
+          initialWidth: 192,
+          initialHeight: 50,
+          handles: [
+            { type: "target" as const, position: Position.Left, x: -3, y: 22, width: 6, height: 6 },
+            { type: "source" as const, position: Position.Right, x: 189, y: 22, width: 6, height: 6 },
+          ],
+        }),
         style: { opacity: dimmed ? 0.3 : 1 },
       };
     });
-  }, [graph.nodes, query]);
+  }, [graph.nodes, query, virtualize]);
 
   const flowEdges = useMemo(
     () =>
@@ -269,9 +292,9 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         </Button>
         <div className="min-w-0">
           <h1 className="text-lg font-semibold tracking-tight text-foreground">{t("networkExplorer.contextNetwork")}</h1>
-          <p className="text-xs text-muted-foreground">
+          {!props.partial && <p className="text-xs text-muted-foreground">
             {graph.nodes.length} {t("networkExplorer.things")} {graph.edges.length} {t("networkExplorer.connectionsDragToExploreClickANodeForDetai")}
-          </p>
+          </p>}
         </div>
       </div>
 
@@ -323,7 +346,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
             return (
               <Badge key={type} variant="secondary" className="gap-1 tabular-nums">
                 <TypeIcon type={type} />
-                {TYPE_META[type].label}: {count}
+                {TYPE_META[type].label}{!props.partial && `: ${count}`}
               </Badge>
             );
           })}
@@ -338,7 +361,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
         <TabsContent value="map">
           {graph.nodes.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              {t("networkExplorer.nothingToShowTryEnablingArchivedNotebooksO")}
+              {props.partial ? t("networkExplorer.contextNetwork") : t("networkExplorer.nothingToShowTryEnablingArchivedNotebooksO")}
             </Card>
           ) : (
             <div className="h-[65vh] min-h-105 overflow-hidden rounded-xl border border-border/70 bg-card">
@@ -347,6 +370,9 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                 edges={flowEdges}
                 nodeTypes={nodeTypes}
                 onNodeClick={(_, node) => setSelectedId(node.id)}
+                onInit={(flow) => { refit.current = () => void flow.fitView(); }}
+                onMoveStart={(event) => { if (event) moved.current = true; }}
+                onlyRenderVisibleElements={virtualize}
                 fitView
                 minZoom={0.1}
                 maxZoom={2}
@@ -370,7 +396,7 @@ export function NetworkExplorer(props: NetworkExplorerProps) {
                   <li key={type}>
                     <h2 className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <TypeIcon type={type} />
-                      {TYPE_META[type].label} ({items.length})
+                      {TYPE_META[type].label}{!props.partial && ` (${items.length})`}
                     </h2>
                     <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3">
                       {items.map((item) => (

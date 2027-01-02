@@ -30,10 +30,9 @@ export default async function NetworkPage() {
   const supabase = await createClient();
   const queryClient = makeQueryClient();
 
-  // Same 8 prefetch queries as the dashboard (keys must match the client
-  // hooks exactly). Archived layers stream in client-side via the archived
-  // hooks so first paint stays fast.
-  await Promise.allSettled([
+  // Hand pending reads to HydrationBoundary. Each client observer joins
+  // its own promise instead of blocking the route on the slowest list.
+  void Promise.allSettled([
     queryClient.prefetchQuery({
       queryKey: [AREAS_QUERY_KEY, "list", userId, {}],
       queryFn: () => serverFetchAreas(supabase, userId),
@@ -69,7 +68,9 @@ export default async function NetworkPage() {
   ]);
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <HydrationBoundary state={dehydrate(queryClient, {
+      shouldDehydrateQuery: (query) => query.state.status !== "error",
+    })}>
       <NetworkContent />
     </HydrationBoundary>
   );

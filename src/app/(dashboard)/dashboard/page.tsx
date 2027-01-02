@@ -30,11 +30,9 @@ export default async function DashboardPage() {
   const supabase = await createClient();
   const queryClient = makeQueryClient();
 
-  // Prefetch all 8 dashboard queries server-side. Query keys MUST match the
-  // client hooks exactly (see Query Key Reference) or hydration silently no-ops
-  // and the client re-fetches. allSettled so one failed prefetch doesn't blank
-  // the page — the client hook will retry the missing one.
-  await Promise.allSettled([
+  // Hand pending reads to HydrationBoundary. Each client observer joins
+  // its own promise instead of blocking the route on the slowest list.
+  void Promise.allSettled([
     queryClient.prefetchQuery({
       queryKey: [AREAS_QUERY_KEY, "list", userId, {}],
       queryFn: () => serverFetchAreas(supabase, userId),
@@ -70,7 +68,9 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
+    <HydrationBoundary state={dehydrate(queryClient, {
+      shouldDehydrateQuery: (query) => query.state.status !== "error",
+    })}>
       <DashboardContent />
     </HydrationBoundary>
   );

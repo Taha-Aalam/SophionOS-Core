@@ -45,6 +45,7 @@ vi.mock("@/app/(dashboard)/dashboard/dashboard-content", () => ({
   DashboardContent: () => null,
 }));
 
+import { dehydrate } from "@tanstack/react-query";
 import { auth } from "@clerk/nextjs/server";
 import { makeQueryClient } from "@/lib/queries/server-query-client";
 
@@ -99,5 +100,10 @@ describe("dashboard page prefetch", () => {
     expect(keys).toContain(JSON.stringify(["contacts", { archive: false }]));
 
     expect(auth).toHaveBeenCalledTimes(1);
+    const options = vi.mocked(dehydrate).mock.calls[0][1];
+    const include = options!.shouldDehydrateQuery!;
+    expect(include({ state: { status: "pending" } } as never)).toBe(true);
+    expect(include({ state: { status: "success" } } as never)).toBe(true);
+    expect(include({ state: { status: "error" } } as never)).toBe(false);
   });
 });
