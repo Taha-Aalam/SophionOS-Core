@@ -107,7 +107,28 @@ function NavLink({
 export function Sidebar() {
   const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
-  const { isDesktopSidebarOpen, toggleDesktopSidebar, openCommandPalette } = useUIStore();
+  const { isDesktopSidebarOpen, toggleDesktopSidebar, openCommandPalette, setCommandPaletteIntent } = useUIStore();
+  const intent = useRef({ pointer: false, focus: false });
+  const intentTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => {
+    window.clearTimeout(intentTimer.current);
+    setCommandPaletteIntent(false);
+  }, [setCommandPaletteIntent]);
+
+  const setSearchIntent = (source: "pointer" | "focus", active: boolean) => {
+    intent.current[source] = active;
+    if (!active) {
+      if (!intent.current.pointer && !intent.current.focus) {
+        window.clearTimeout(intentTimer.current);
+        setCommandPaletteIntent(false);
+      }
+      return;
+    }
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData || !navigator.onLine) return;
+    window.clearTimeout(intentTimer.current);
+    intentTimer.current = window.setTimeout(() => setCommandPaletteIntent(true), 100);
+  };
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
 
@@ -499,6 +520,10 @@ export function Sidebar() {
           {isDesktopSidebarOpen ? (
             <button
               type="button"
+              onFocus={() => setSearchIntent("focus", true)}
+              onBlur={() => setSearchIntent("focus", false)}
+              onPointerEnter={() => setSearchIntent("pointer", true)}
+              onPointerLeave={() => setSearchIntent("pointer", false)}
               onClick={openCommandPalette}
               aria-label={t("chrome.search")}
               aria-keyshortcuts="meta+k ctrl+k"

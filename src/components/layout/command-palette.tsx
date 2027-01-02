@@ -76,9 +76,23 @@ function normalizeSearch(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase();
 }
 
+// A group shows at most five results. Stop scanning as soon as it is full.
+function firstMatches<T extends { name: string }>(
+  rows: T[] | undefined, query: string, visible: (row: T) => boolean,
+): T[] {
+  const matches: T[] = [];
+  if (!query || !rows) return matches;
+  for (const row of rows) {
+    if (visible(row) && row.name.toLowerCase().includes(query)) matches.push(row);
+    if (matches.length === 5) break;
+  }
+  return matches;
+}
+
 export function CommandPalette() {
   const commandPaletteOpen = useUIStore((state) => state.commandPaletteOpen);
   const toggleCommandPalette = useUIStore((state) => state.toggleCommandPalette);
+  const preparing = useUIStore((state) => state.commandPaletteIntent);
   const [hasOpened, setHasOpened] = useState(commandPaletteOpen);
 
   useKeyboardShortcut(
@@ -94,7 +108,7 @@ export function CommandPalette() {
   // preserve the dialog state and query subscriptions across closes: selecting a
   // result closes the palette before the associated editor is dismissed.
   if (commandPaletteOpen && !hasOpened) setHasOpened(true);
-  return hasOpened ? <CommandPaletteContent open={commandPaletteOpen} /> : null;
+  return hasOpened || preparing ? <CommandPaletteContent open={commandPaletteOpen} /> : null;
 }
 
 function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) {
@@ -108,14 +122,17 @@ function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) 
   const [editTask, setEditTask] = useState<Task | null>(null);
   const [editResource, setEditResource] = useState<Resource | null>(null);
 
-  const { data: tasks = [], isLoading: tasksLoading } = useTasks();
-  const { data: goals = [], isLoading: goalsLoading } = useGoals({ status: "all" });
-  const { data: projects = [], isLoading: projectsLoading } = useProjects({ status: "all" });
-  const { data: notes = [], isLoading: notesLoading } = useNotes();
-  const { data: resources = [], isLoading: resourcesLoading } = useResources({ status: "all" });
-  const { data: contacts = [], isLoading: contactsLoading } = useContacts();
-  const { data: areas = [], isLoading: areasLoading } = useAreas({ archive: false });
-  const { data: topics = [], isLoading: topicsLoading } = useTopics();
+  const tasks = useTasks();
+  const goals = useGoals({ status: "all" });
+  const projects = useProjects({ status: "all" });
+  const notes = useNotes();
+  const resources = useResources({ status: "all" });
+  const contacts = useContacts();
+  const areas = useAreas({ archive: false });
+  const topics = useTopics();
+  const sources = [tasks, goals, projects, notes, resources, contacts, areas, topics];
+  const searching = sources.some((source) => source.isLoading);
+  const failed = sources.filter((source) => source.isError);
 
   const { user } = useAuth();
   const createArea = useCreateArea(user?.id);
@@ -177,30 +194,14 @@ function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) 
       normalizeSearch(source).includes(q),
     );
 
-  const filteredTasks = hasQuery
-    ? tasks.filter((t) => !t.is_archived && t.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredGoals = hasQuery
-    ? goals.filter((g) => !g.is_archived && g.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredProjects = hasQuery
-    ? projects.filter((p) => !p.is_archived && p.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredNotes = hasQuery
-    ? notes.filter((n) => !n.is_archived && n.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredResources = hasQuery
-    ? resources.filter((r) => !r.is_archived && r.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredContacts = hasQuery
-    ? contacts.filter((c) => !c.archive && c.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredAreas = hasQuery
-    ? areas.filter((a) => !a.archive && a.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
-  const filteredTopics = hasQuery
-    ? topics.filter((t) => !t.inactive && t.name.toLowerCase().includes(q)).slice(0, 5)
-    : [];
+  const filteredTasks = firstMatches(tasks.data, q, (t) => !t.is_archived);
+  const filteredGoals = firstMatches(goals.data, q, (g) => !g.is_archived);
+  const filteredProjects = firstMatches(projects.data, q, (p) => !p.is_archived);
+  const filteredNotes = firstMatches(notes.data, q, (n) => !n.is_archived);
+  const filteredResources = firstMatches(resources.data, q, (r) => !r.is_archived);
+  const filteredContacts = firstMatches(contacts.data, q, (c) => !c.archive);
+  const filteredAreas = firstMatches(areas.data, q, (a) => !a.archive);
+  const filteredTopics = firstMatches(topics.data, q, (t) => !t.inactive);
 
   const filteredCore = coreNavItems.filter((i) => navMatches(i.labelKey, t(i.labelKey)));
   const filteredSystem = systemNavItems.filter((i) =>
@@ -220,10 +221,6 @@ function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) 
     filteredResources.length > 0 ||
     filteredTopics.length > 0 ||
     filteredContacts.length > 0;
-
-  const loadingEntities =
-    tasksLoading || goalsLoading || projectsLoading || notesLoading ||
-    resourcesLoading || contactsLoading || areasLoading || topicsLoading;
 
   const showEmptyState =
     hasQuery &&
@@ -440,97 +437,117 @@ function CommandPaletteContent({ open: commandPaletteOpen }: { open: boolean }) 
               </CommandGroup>
             )}
 
-            {showEmptyState && (
-              <CommandEmpty>
-                {loadingEntities ? t("common.loading") : t("chrome.noResults", { query })}
-              </CommandEmpty>
+            {hasQuery && searching && (
+              <p role="status" className="px-3 py-2 text-sm text-muted-foreground">{t("action.loading")}</p>
+            )}
+            {hasQuery && failed.length > 0 && (
+              <CommandItem value="retry" onSelect={() => failed.forEach((source) => void source.refetch())}>
+                {t("error.title")} · {t("action.retry")}
+              </CommandItem>
+            )}
+            {showEmptyState && !searching && failed.length === 0 && (
+              <CommandEmpty>{t("chrome.noResults", { query })}</CommandEmpty>
             )}
           </CommandList>
         </Command>
       </CommandDialog>
 
-      <AreaDialog
-        open={createEntity === "area"}
-        onOpenChange={(o) => {
-          if (!o) setCreateEntity(null);
-        }}
-        onSubmit={async (data) => {
-          await createArea.mutateAsync(data);
-          setCreateEntity(null);
-        }}
-        isLoading={createArea.isPending}
-      />
+      {createEntity === "area" && (
+        <AreaDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setCreateEntity(null);
+          }}
+          onSubmit={async (data) => {
+            await createArea.mutateAsync(data);
+            setCreateEntity(null);
+          }}
+          isLoading={createArea.isPending}
+        />
+      )}
 
-      <GoalDialog
-        open={createEntity === "goal"}
-        onOpenChange={(o) => {
-          if (!o) setCreateEntity(null);
-        }}
-        onSuccess={() => setCreateEntity(null)}
-      />
+      {createEntity === "goal" && (
+        <GoalDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setCreateEntity(null);
+          }}
+          onSuccess={() => setCreateEntity(null)}
+        />
+      )}
 
-      <ProjectDialog
-        open={createEntity === "project"}
-        onOpenChange={(o) => {
-          if (!o) setCreateEntity(null);
-        }}
-        onSuccess={() => setCreateEntity(null)}
-      />
+      {createEntity === "project" && (
+        <ProjectDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setCreateEntity(null);
+          }}
+          onSuccess={() => setCreateEntity(null)}
+        />
+      )}
 
-      <TaskDialog
-        open={createEntity === "task" || !!editTask}
-        onOpenChange={(o) => {
-          if (!o) {
+      {(createEntity === "task" || !!editTask) && (
+        <TaskDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) {
+              setCreateEntity(null);
+              setEditTask(null);
+            }
+          }}
+          task={editTask}
+          onSuccess={() => {
             setCreateEntity(null);
             setEditTask(null);
-          }
-        }}
-        task={editTask}
-        onSuccess={() => {
-          setCreateEntity(null);
-          setEditTask(null);
-        }}
-      />
+          }}
+        />
+      )}
 
-      <ContactDialog
-        open={createEntity === "contact"}
-        onOpenChange={(o) => {
-          if (!o) setCreateEntity(null);
-        }}
-        onSubmit={(values) => {
-          createContact.mutate(buildContactCreateInput(values));
-          setCreateEntity(null);
-        }}
-      />
+      {createEntity === "contact" && (
+        <ContactDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setCreateEntity(null);
+          }}
+          onSubmit={(values) => {
+            createContact.mutate(buildContactCreateInput(values));
+            setCreateEntity(null);
+          }}
+        />
+      )}
 
-      <ResourceDialog
-        open={createEntity === "resource" || !!editResource}
-        onOpenChange={(o) => {
-          if (!o) {
+      {(createEntity === "resource" || !!editResource) && (
+        <ResourceDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) {
+              setCreateEntity(null);
+              setEditResource(null);
+            }
+          }}
+          resource={editResource}
+          onSubmit={(input) => {
+            if (editResource) {
+              updateResource.mutate({ id: editResource.id, input });
+            } else {
+              createResource.mutate(input as Parameters<typeof createResource.mutate>[0]);
+            }
             setCreateEntity(null);
             setEditResource(null);
-          }
-        }}
-        resource={editResource}
-        onSubmit={(input) => {
-          if (editResource) {
-            updateResource.mutate({ id: editResource.id, input });
-          } else {
-            createResource.mutate(input as Parameters<typeof createResource.mutate>[0]);
-          }
-          setCreateEntity(null);
-          setEditResource(null);
-        }}
-        isPending={createResource.isPending || updateResource.isPending}
-      />
+          }}
+          isPending={createResource.isPending || updateResource.isPending}
+        />
+      )}
 
-      <TopicDialog
-        open={createEntity === "topic"}
-        onOpenChange={(o) => {
-          if (!o) setCreateEntity(null);
-        }}
-        onSuccess={() => setCreateEntity(null)}
-      />
+      {createEntity === "topic" && (
+        <TopicDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setCreateEntity(null);
+          }}
+          onSuccess={() => setCreateEntity(null)}
+        />
+      )}
     </>
   );
 }
