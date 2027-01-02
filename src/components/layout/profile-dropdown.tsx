@@ -121,7 +121,7 @@ export function ProfileDropdown({
                 aria-label={t("chrome.userMenu")}
                 className="flex items-center gap-2 rounded-xl p-1 pe-2 transition-colors outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent/60"
               >
-                <div className="flex min-w-0 flex-col items-start text-start leading-tight">
+                <div className="hidden min-w-0 flex-col items-start text-start leading-tight sm:flex">
                   <span className="flex max-w-[16rem] items-center gap-1.5">
                     <span className="truncate text-sm font-medium tracking-tight text-foreground">
                       {displayName}
@@ -181,6 +181,10 @@ export function ProfileDropdown({
             sideOffset={4}
             className="w-64 rounded-2xl p-2"
           >
+            <div className="mb-1 border-b px-3 py-2 sm:hidden">
+              <p className="truncate text-sm font-medium">{displayName}</p>
+              <p className="truncate text-xs text-muted-foreground">{email}</p>
+            </div>
             <div className="space-y-1">
               {menuItems.map((item) => (
                 <DropdownMenuItem

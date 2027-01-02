@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu as MenuIcon } from "lucide-react";
+import { ChevronRight, Menu as MenuIcon, Search } from "lucide-react";
 
 import { breadcrumbLabelKeys } from "@/components/layout/navigation";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -21,7 +22,7 @@ function Breadcrumb() {
   const { t } = useI18n();
 
   return (
-    <nav aria-label={t("chrome.breadcrumb")} className="flex items-center gap-1 text-sm">
+    <nav aria-label={t("chrome.breadcrumb")} className="flex min-w-0 flex-1 items-center gap-1 text-sm">
       {segments.map((segment, index) => {
         const isLast = index === segments.length - 1;
         const href = `/${segments.slice(0, index + 1).join("/")}`;
@@ -61,11 +62,16 @@ function Breadcrumb() {
           <React.Fragment key={href}>
             {!isLast ? (
               <>
-                <span className="capitalize text-muted-foreground">{label}</span>
-                <span className="text-muted-foreground">/</span>
+                <Link
+                  href={href}
+                  className="max-w-[32%] shrink-0 truncate rounded-sm py-2 text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {label}
+                </Link>
+                <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-muted-foreground rtl:rotate-180" />
               </>
             ) : (
-              <span className="capitalize font-medium">{label}</span>
+              <span aria-current="page" className="truncate font-medium">{label}</span>
             )}
           </React.Fragment>
         );
@@ -79,12 +85,12 @@ export function Topbar({
 }: {
   initialSubscription?: SubscriptionSummary | null;
 }) {
-  const { openMobileNav } = useUIStore();
+  const { openMobileNav, openCommandPalette } = useUIStore();
   const { t } = useI18n();
 
   return (
-    <header className="flex h-12 items-center justify-between gap-4 border-b border-border bg-background px-4">
-      <div className="flex items-center gap-3">
+    <header className="flex h-12 items-center gap-1 border-b border-border bg-background px-2 sm:gap-4 sm:px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-3">
         <button
           type="button"
           onClick={openMobileNav}
@@ -96,7 +102,15 @@ export function Topbar({
         <Breadcrumb />
       </div>
 
-      <ProfileDropdown className="me-1" initialSubscription={initialSubscription} />
+      <button
+        type="button"
+        onClick={openCommandPalette}
+        aria-label={t("chrome.search")}
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground lg:hidden"
+      >
+        <Search className="size-4" />
+      </button>
+      <ProfileDropdown className="me-1 shrink-0" initialSubscription={initialSubscription} />
     </header>
   );
 }
