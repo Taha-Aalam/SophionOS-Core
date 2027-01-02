@@ -50,7 +50,7 @@ export async function hydrateResourceLinks(supabase: SupabaseClient, resources: 
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function hydrateProject(supabase: SupabaseClient, project: any): Promise<any> {
+async function hydrateProject(supabase: SupabaseClient, project: any) {
   const projectId: string = project.id
   // These six sources are independent (all keyed by projectId), so degrade with
   // allSettled — a rejected rollup query yields an empty slice instead of
@@ -190,15 +190,25 @@ async function hydrateProject(supabase: SupabaseClient, project: any): Promise<a
     progress = project.progress ?? 0
   }
 
-  return {
+  // The relations cache stores explicit junctions only. The project card
+  // also includes the legacy primary area, even if there is no junction.
+  const areaIds = areaLinkRows.map((r: { area_id: string }) => r.area_id)
+  const hydrated = {
     ...project,
     progress,
-    linkedAreaIds: dedupe([project.area_id, ...areaLinkRows.map((r: { area_id: string }) => r.area_id)]),
+    linkedAreaIds: dedupe([project.area_id, ...areaIds]),
     linkedGoalIds,
     goalCount,
     taskCount: activeTaskCount,
     noteCount: activeNoteCount,
     resourceCount: activeResourceCount,
+  }
+  return {
+    project: hydrated,
+    relations: areasResult.status === "fulfilled" && !areasResult.value.error
+      && goalsResult.status === "fulfilled" && !goalsResult.value.error
+      ? { goal_ids: linkedGoalIds, area_ids: areaIds }
+      : null,
   }
 }
 
@@ -230,20 +240,6 @@ export async function serverFetchProjectByIdentifier(
 
   if (!project) return null
   return hydrateProject(supabase, project)
-}
-
-export async function serverFetchProjectWithRelations(
-  supabase: SupabaseClient,
-  projectId: string,
-): Promise<{ goal_ids: string[]; area_ids: string[] }> {
-  const [goalResult, areaResult] = await Promise.all([
-    supabase.from("goal_projects").select("goal_id").eq("project_id", projectId),
-    supabase.from("project_areas").select("area_id").eq("project_id", projectId),
-  ])
-  return {
-    goal_ids: (goalResult.data ?? []).map((r: { goal_id: string }) => r.goal_id),
-    area_ids: (areaResult.data ?? []).map((r: { area_id: string }) => r.area_id),
-  }
 }
 
 export async function serverFetchResourcesByProject(
